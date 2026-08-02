@@ -252,6 +252,8 @@ export async function joinControllerSession(
         emit: (event, data) => session.sendInput(String(event), data),
         playerIndex: session.playerIndex,
         room,
+        onMessage: (listener) =>
+          session.on("message", ({ type, data }) => listener(type, data)),
       });
       session.setRenderer(() => {
         cleanup();

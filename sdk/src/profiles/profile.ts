@@ -5,6 +5,12 @@ export interface RenderContext<E extends EventMap = EventMap> {
   emit<K extends keyof E>(event: K, data: E[K]): void;
   playerIndex: number;
   room: string;
+  /**
+   * Subscribe to custom host messages (`player.send(...)`), so a profile's
+   * UI can be reconfigured live by the game (e.g. the tilt profile swapping
+   * its buttons for a gear strip). Returns an unsubscribe function.
+   */
+  onMessage?: (listener: (type: string, data?: unknown) => void) => () => void;
 }
 
 /**

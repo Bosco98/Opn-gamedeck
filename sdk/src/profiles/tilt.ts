@@ -24,11 +24,21 @@ export type TiltEvents = {
   buttonUp: { button: TiltButton };
   /** Triggers. value 1 on press, 0 on release. */
   trigger: { side: "left" | "right"; value: number };
+  /** Direct gear select from the manual-gearbox strip (1-based). */
+  gear: { gear: number };
 };
 
+/**
+ * Host messages the tilt UI reacts to (send with `player.send(type, data)`):
+ *
+ *   "tilt:layout" { gears: number }  — gears > 0 swaps the A/B buttons for a
+ *                                       1..N gear strip; 0 restores A/B.
+ *   "tilt:gear"   { gear: number }   — sync the highlighted gear (the host
+ *                                       is authoritative, e.g. on race start).
+ */
 export const tiltProfile: ControllerProfile<TiltEvents> = {
   id: "tilt",
-  version: 1,
+  version: 2,
   render: renderTilt,
 };
 
@@ -180,6 +190,34 @@ const CSS = `
 }
 .oct-trigger-left { background: #ff5a5f; }
 .oct-trigger-right { background: #46d369; }
+.oct-gears {
+  display: flex;
+  gap: clamp(8px, 2vmin, 14px);
+  justify-content: center;
+}
+.oct-gears[hidden] { display: none; }
+.oct-gear {
+  width: clamp(50px, 12vmin, 78px);
+  aspect-ratio: 1;
+  border-radius: 16px;
+  border: 1px solid rgba(255,255,255,.16);
+  padding: 0;
+  font-family: inherit;
+  font-size: clamp(18px, 4.4vmin, 30px);
+  font-weight: 800;
+  color: rgba(255,255,255,.55);
+  background: rgba(255,255,255,.07);
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow: 0 4px 0 rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.12);
+}
+.oct-gear.oct-gear-on {
+  background: #ffd042;
+  border-color: #ffd042;
+  color: rgba(0,0,0,.7);
+  box-shadow: 0 4px 0 rgba(0,0,0,.4), 0 0 18px rgba(255,208,66,.45), inset 0 1px 0 rgba(255,255,255,.35);
+}
+.oct-gear:active { transform: translateY(3px); }
 .oct-overlay {
   position: absolute;
   inset: 0;
@@ -281,6 +319,7 @@ function renderTilt(container: HTMLElement, ctx: RenderContext<TiltEvents>): () 
         <div class="oct-gauge" data-oc="gauge">
           <div class="oct-needle"></div>
         </div>
+        <div class="oct-gears" data-oc="gears" hidden></div>
         <div class="oct-hint">TILT TO STEER · TAP GAUGE TO RECENTER</div>
       </div>
       <div class="oct-side">
@@ -431,6 +470,59 @@ function renderTilt(container: HTMLElement, ctx: RenderContext<TiltEvents>): () 
     }
   }
 
+  /* --- Manual gearbox strip (host-toggled via "tilt:layout") --- */
+  const gearsEl = container.querySelector<HTMLElement>('[data-oc="gears"]')!;
+  const buttonsEl = container.querySelector<HTMLElement>(".oct-buttons")!;
+  let currentGear = 1;
+
+  const highlightGear = (gear: number) => {
+    currentGear = gear;
+    for (const el of gearsEl.querySelectorAll<HTMLElement>(".oct-gear")) {
+      el.classList.toggle("oct-gear-on", Number(el.dataset.gear) === gear);
+    }
+  };
+
+  const setGearLayout = (gears: number) => {
+    if (gears <= 0) {
+      gearsEl.hidden = true;
+      gearsEl.innerHTML = "";
+      buttonsEl.style.visibility = "";
+      hint.hidden = false;
+      return;
+    }
+    gearsEl.innerHTML = Array.from(
+      { length: gears },
+      (_, i) => `<button class="oct-gear" data-gear="${i + 1}">${i + 1}</button>`,
+    ).join("");
+    // visibility (not display) so the GAS trigger doesn't jump around.
+    buttonsEl.style.visibility = "hidden";
+    hint.hidden = true;
+    gearsEl.hidden = false;
+    highlightGear(currentGear);
+
+    for (const el of gearsEl.querySelectorAll<HTMLElement>(".oct-gear")) {
+      el.addEventListener("pointerdown", () => {
+        const gear = Number(el.dataset.gear);
+        if (gear === currentGear) return;
+        highlightGear(gear);
+        hapticTap(14);
+        ctx.emit("gear", { gear });
+      }, { signal });
+    }
+  };
+
+  const offMessage = ctx.onMessage?.((type, data) => {
+    if (type === "tilt:layout") {
+      const gears = Number((data as { gears?: number })?.gears ?? 0);
+      currentGear = 1;
+      setGearLayout(gears);
+    } else if (type === "tilt:gear") {
+      const gear = Number((data as { gear?: number })?.gear ?? 1);
+      if (!gearsEl.hidden) highlightGear(gear);
+      else currentGear = gear;
+    }
+  });
+
   /* --- Triggers --- */
   for (const el of container.querySelectorAll<HTMLElement>("[data-trigger]")) {
     const side = el.dataset.trigger as "left" | "right";
@@ -456,6 +548,7 @@ function renderTilt(container: HTMLElement, ctx: RenderContext<TiltEvents>): () 
 
   return () => {
     abort.abort();
+    offMessage?.();
     clearTimeout(sensorTimer);
     container.innerHTML = "";
     container.classList.remove("oct-tilt");
