@@ -12,6 +12,7 @@
  *   cd sdk && npm run build
  *   cd console && npm run build
  *   cd game-racing && npm run build     (the platformer needs no build)
+ *   cd game-fighter && npm run build
  */
 import http from "node:http";
 import { promises as fs } from "node:fs";
@@ -27,8 +28,12 @@ const MOUNTS = [
   { prefix: "/opencontrol.js", dir: path.join(ROOT, "sdk/dist"), strip: "/" },
   { prefix: "/platformer/", dir: path.join(ROOT, "game-platformer") },
   { prefix: "/racing/", dir: path.join(ROOT, "game-racing/dist") },
+  { prefix: "/fighter/", dir: path.join(ROOT, "game-fighter/dist") },
   { prefix: "/", dir: path.join(ROOT, "console/dist") },
 ];
+
+// Games are optional nested checkouts, so only the deck itself is required —
+// a missing cartridge just 404s under its own prefix.
 
 const REQUIRED = [
   { file: "sdk/dist/opencontrol.js", fix: "cd sdk && npm install && npm run build" },
