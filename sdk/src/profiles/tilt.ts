@@ -249,6 +249,18 @@ const CSS = `
   font-size: 12px;
   color: rgba(255,255,255,.5);
 }
+.oct-skip {
+  border: 1px solid rgba(255,255,255,.25);
+  border-radius: 999px;
+  padding: 10px 22px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  color: rgba(255,255,255,.7);
+  background: transparent;
+  -webkit-tap-highlight-color: transparent;
+}
 .oct-overlay-error { color: #ff8a8e; font-size: 13px; font-weight: 600; }
 `;
 
@@ -334,6 +346,7 @@ function renderTilt(container: HTMLElement, ctx: RenderContext<TiltEvents>): () 
       <button class="oct-enable" data-oc="enable">ENABLE TILT STEERING</button>
       <div class="oct-overlay-note">Uses your phone's motion sensor to steer</div>
       <div class="oct-overlay-error" data-oc="perm-error"></div>
+      <button class="oct-skip" data-oc="skip">SKIP — USE THE BUTTONS</button>
     </div>
   `;
 
@@ -389,7 +402,7 @@ function renderTilt(container: HTMLElement, ctx: RenderContext<TiltEvents>): () 
       if (gotReading) return;
       status.textContent = "TILT N/A";
       status.classList.add("oct-chip-warn");
-      hint.textContent = "NO MOTION SENSOR — NEEDS A PHONE OVER HTTPS";
+      hint.textContent = "NO MOTION SENSOR — USE THE BUTTONS, OR ARROW KEYS + SPACE";
     }, SENSOR_TIMEOUT_MS);
   };
 
@@ -414,9 +427,29 @@ function renderTilt(container: HTMLElement, ctx: RenderContext<TiltEvents>): () 
       ? rawRequestPermission.bind(DeviceOrientationEvent)
       : undefined;
 
+  // The overlay covers the whole controller, so without an escape hatch a
+  // player who can't (or won't) grant motion access can't reach the buttons
+  // at all — no ready-up, no menu, nothing. Skipping leaves everything but
+  // steering usable, and the gauge stays tappable to re-request.
+  const skip = container.querySelector<HTMLElement>('[data-oc="skip"]')!;
+  skip.addEventListener("click", () => {
+    overlay.hidden = true;
+    status.textContent = "BUTTONS";
+    hint.textContent = "TILT OFF — TAP GAUGE TO ENABLE STEERING";
+  }, { signal });
+  for (const type of ["touchstart", "touchend"] as const) {
+    skip.addEventListener(type, (event) => event.stopPropagation(), { signal });
+  }
+
   if (typeof requestPermission === "function") {
     overlay.hidden = false;
     const enable = container.querySelector<HTMLElement>('[data-oc="enable"]')!;
+    // After skipping, the gauge is the way back to the permission prompt.
+    // pointerdown, not click: the container's touch guards preventDefault()
+    // touch events, so no synthetic click ever reaches an element inside.
+    gauge.addEventListener("pointerdown", () => {
+      if (!gotReading && overlay.hidden) overlay.hidden = false;
+    }, { signal });
     // requestPermission() must run during a user gesture, and iOS only counts
     // click/touchend-time events — calling it from pointerdown/touchstart
     // throws NotAllowedError. But the container's touch-guards preventDefault()
@@ -545,6 +578,60 @@ function renderTilt(container: HTMLElement, ctx: RenderContext<TiltEvents>): () 
       }, { signal });
     }
   }
+
+  /* --- Keyboard fallback (desktop / no motion sensor) --- */
+  // Steering is stepped rather than analog: a key is either held or not.
+  let keySteer = 0;
+  const heldKeys = new Set<string>();
+  const applyKeySteer = () => {
+    const value = (heldKeys.has("right") ? 1 : 0) - (heldKeys.has("left") ? 1 : 0);
+    if (value === keySteer) return;
+    keySteer = value;
+    ctx.emit("tilt", { value });
+    const range = gauge.clientWidth / 2 - needle.offsetWidth / 2 - 4;
+    needle.style.transform = `translate(-50%, -50%) translateX(${value * range}px)`;
+  };
+
+  const keyAction = (key: string): string | null => {
+    switch (key) {
+      case "ArrowLeft": case "a": case "A": return "left";
+      case "ArrowRight": case "d": case "D": return "right";
+      case "ArrowUp": case "w": case "W": return "gas";
+      case "ArrowDown": case "s": case "S": return "brake";
+      case " ": case "Enter": return "a";
+      case "b": case "B": case "Shift": return "b";
+      case "1": case "2": case "3": case "4": return `gear${key}`;
+      default: return null;
+    }
+  };
+
+  addEventListener("keydown", (event) => {
+    const action = keyAction(event.key);
+    if (!action || event.repeat) return;
+    event.preventDefault();
+    // Any key press means this is a keyboard, so stop demanding motion access.
+    if (!overlay.hidden) overlay.hidden = true;
+    if (action.startsWith("gear")) {
+      ctx.emit("gear", { gear: Number(action.slice(4)) });
+      highlightGear(Number(action.slice(4)));
+      return;
+    }
+    heldKeys.add(action);
+    if (action === "left" || action === "right") applyKeySteer();
+    else if (action === "gas") ctx.emit("trigger", { side: "right", value: 1 });
+    else if (action === "brake") ctx.emit("trigger", { side: "left", value: 1 });
+    else ctx.emit("buttonDown", { button: action as TiltButton });
+  }, { signal });
+
+  addEventListener("keyup", (event) => {
+    const action = keyAction(event.key);
+    if (!action || !heldKeys.delete(action)) return;
+    event.preventDefault();
+    if (action === "left" || action === "right") applyKeySteer();
+    else if (action === "gas") ctx.emit("trigger", { side: "right", value: 0 });
+    else if (action === "brake") ctx.emit("trigger", { side: "left", value: 0 });
+    else ctx.emit("buttonUp", { button: action as TiltButton });
+  }, { signal });
 
   return () => {
     abort.abort();
