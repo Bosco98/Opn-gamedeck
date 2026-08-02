@@ -18,9 +18,10 @@ only thing a game needs is the SDK and an entry in the deck's registry.
 | **this repo** — [`sdk/`](sdk/) + [`console/`](console/) | The `@bosco98/opencontrol-sdk` TypeScript SDK (published to **GitHub Packages** on every `sdk/` change) and the Opn-gamedeck console shell + universal phone controller |
 | [game-platformer](https://github.com/Bosco98/game-platformer) | *Skyline Scramble* — plain HTML/JS platformer (classic profile, vendored IIFE bundle) → [Pages](https://bosco98.github.io/game-platformer/) |
 | [game-racing](https://github.com/Bosco98/game-racing) | *Tilt Grand Prix* — React racing game (tilt profile, SDK from GitHub Packages) → [Pages](https://bosco98.github.io/game-racing/) |
+| [game-fighter](https://github.com/Bosco98/game-fighter) | *Night Market Throwdown* — React 1v1 fighting game (classic profile, SDK from GitHub Packages) → [Pages](https://bosco98.github.io/game-fighter/) |
 
-> The `game-platformer/` and `game-racing/` folders in a local checkout are
-> nested clones of those repos, gitignored here.
+> The `game-platformer/`, `game-racing/` and `game-fighter/` folders in a local
+> checkout are nested clones of those repos, gitignored here.
 
 ## Quick start — run the deck locally
 

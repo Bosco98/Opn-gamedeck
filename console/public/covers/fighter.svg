@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+  <defs>
+    <linearGradient id="night" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a1150"/>
+      <stop offset="1" stop-color="#0d0a1e"/>
+    </linearGradient>
+    <radialGradient id="hazeL" cx="22%" cy="60%" r="45%">
+      <stop offset="0" stop-color="#ff2fa0" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ff2fa0" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="hazeR" cx="78%" cy="60%" r="45%">
+      <stop offset="0" stop-color="#25e6ff" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#25e6ff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="320" height="200" fill="url(#night)"/>
+  <rect width="320" height="200" fill="url(#hazeL)"/>
+  <rect width="320" height="200" fill="url(#hazeR)"/>
+
+  <!-- lantern string -->
+  <path d="M-4 26 Q160 54 324 26" fill="none" stroke="#3a2f55" stroke-width="2"/>
+  <g>
+    <ellipse cx="42" cy="38" rx="8" ry="10" fill="#ff5d5d"/>
+    <ellipse cx="96" cy="45" rx="7" ry="9" fill="#ffb130"/>
+    <ellipse cx="160" cy="48" rx="8" ry="10" fill="#ff2fa0"/>
+    <ellipse cx="224" cy="45" rx="7" ry="9" fill="#25e6ff"/>
+    <ellipse cx="278" cy="38" rx="8" ry="10" fill="#ffb130"/>
+  </g>
+
+  <!-- market stalls, background silhouette -->
+  <g fill="#150f2e">
+    <rect x="0" y="96" width="58" height="70"/>
+    <rect x="262" y="96" width="58" height="70"/>
+    <path d="M-2 96 L60 96 L52 82 L6 82 Z"/>
+    <path d="M322 96 L260 96 L268 82 L314 82 Z"/>
+  </g>
+  <g fill="#ff9d4d" opacity="0.5">
+    <rect x="10" y="106" width="16" height="10" rx="2"/>
+    <rect x="292" y="106" width="16" height="10" rx="2"/>
+  </g>
+
+  <!-- ground -->
+  <rect x="0" y="164" width="320" height="36" fill="#120d26"/>
+  <rect x="0" y="164" width="320" height="2" fill="#ff2fa0" opacity="0.5"/>
+
+  <!-- left fighter: forward stance, rim-lit magenta -->
+  <g fill="#0b0818" stroke="#ff2fa0" stroke-width="2" stroke-linejoin="round">
+    <path d="M96 164 L104 132 L98 116 L108 100 L122 100 L130 112 L150 108 L152 116 L128 126 L124 140 L134 164 L120 164 L112 146 L106 164 Z"/>
+    <circle cx="113" cy="88" r="11"/>
+  </g>
+
+  <!-- right fighter: mirrored, rim-lit cyan -->
+  <g fill="#0b0818" stroke="#25e6ff" stroke-width="2" stroke-linejoin="round">
+    <path d="M224 164 L216 132 L222 116 L212 100 L198 100 L190 112 L170 108 L168 116 L192 126 L196 140 L186 164 L200 164 L208 146 L214 164 Z"/>
+    <circle cx="207" cy="88" r="11"/>
+  </g>
+
+  <!-- clash spark between them -->
+  <g stroke="#ffd166" stroke-width="3" stroke-linecap="round" opacity="0.95">
+    <line x1="160" y1="98" x2="160" y2="80"/>
+    <line x1="160" y1="126" x2="160" y2="144"/>
+    <line x1="146" y1="112" x2="130" y2="112"/>
+    <line x1="174" y1="112" x2="190" y2="112"/>
+    <line x1="150" y1="102" x2="140" y2="92"/>
+    <line x1="170" y1="102" x2="180" y2="92"/>
+    <line x1="150" y1="122" x2="140" y2="132"/>
+    <line x1="170" y1="122" x2="180" y2="132"/>
+  </g>
+  <circle cx="160" cy="112" r="9" fill="#fff3c4"/>
+  <circle cx="160" cy="112" r="16" fill="#ffb130" opacity="0.28"/>
+</svg>

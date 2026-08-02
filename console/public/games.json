@@ -23,6 +23,15 @@
       "url": "https://bosco98.github.io/game-racing/",
       "profile": "tilt",
       "maxPlayers": 8
+    },
+    {
+      "id": "fighter",
+      "title": "Night Market Throwdown",
+      "tagline": "Two phones enter · 1v1 street fighting",
+      "cover": "covers/fighter.svg",
+      "url": "https://bosco98.github.io/game-fighter/",
+      "profile": "classic",
+      "maxPlayers": 8
     }
   ]
 }
