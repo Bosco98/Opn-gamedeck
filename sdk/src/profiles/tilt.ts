@@ -91,6 +91,7 @@ const CSS = `
   gap: 16px;
 }
 .oct-center {
+  position: relative;
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -218,43 +219,51 @@ const CSS = `
   box-shadow: 0 4px 0 rgba(0,0,0,.4), 0 0 18px rgba(255,208,66,.45), inset 0 1px 0 rgba(255,255,255,.35);
 }
 .oct-gear:active { transform: translateY(3px); }
+/**
+ * Sits over the steering gauge only — never over the triggers or buttons.
+ * A player who can't grant motion access (or is on a laptop) must still be
+ * able to press A, so the game's own menus stay reachable.
+ */
 .oct-overlay {
   position: absolute;
-  inset: 0;
-  background: rgba(10,11,14,.9);
+  inset: -8px 0;
+  background: rgba(10,11,14,.94);
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 18px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 14px;
+  gap: 10px;
   z-index: 10;
-  padding: 24px;
+  padding: 14px;
   text-align: center;
 }
 .oct-overlay[hidden] { display: none; }
 .oct-enable {
   border: none;
   border-radius: 999px;
-  padding: 16px 32px;
+  padding: 12px 24px;
   font-family: inherit;
-  font-size: 16px;
+  font-size: 13px;
   font-weight: 800;
-  letter-spacing: .1em;
+  letter-spacing: .08em;
   color: rgba(0,0,0,.65);
   background: #46d369;
   -webkit-tap-highlight-color: transparent;
   box-shadow: 0 5px 0 rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.3);
 }
 .oct-overlay-note {
-  font-size: 12px;
+  font-size: 11px;
   color: rgba(255,255,255,.5);
+  max-width: 260px;
 }
 .oct-skip {
   border: 1px solid rgba(255,255,255,.25);
   border-radius: 999px;
-  padding: 10px 22px;
+  padding: 8px 18px;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: .08em;
   color: rgba(255,255,255,.7);
@@ -333,6 +342,12 @@ function renderTilt(container: HTMLElement, ctx: RenderContext<TiltEvents>): () 
         </div>
         <div class="oct-gears" data-oc="gears" hidden></div>
         <div class="oct-hint">TILT TO STEER · TAP GAUGE TO RECENTER</div>
+        <div class="oct-overlay" data-oc="overlay" hidden>
+          <button class="oct-enable" data-oc="enable">ENABLE TILT STEERING</button>
+          <div class="oct-overlay-note">Steering uses your phone's motion sensor. The buttons work either way.</div>
+          <div class="oct-overlay-error" data-oc="perm-error"></div>
+          <button class="oct-skip" data-oc="skip">SKIP — USE THE BUTTONS</button>
+        </div>
       </div>
       <div class="oct-side">
         <div class="oct-buttons">
@@ -341,12 +356,6 @@ function renderTilt(container: HTMLElement, ctx: RenderContext<TiltEvents>): () 
         </div>
         <button class="oct-trigger oct-trigger-right" data-trigger="right">GAS</button>
       </div>
-    </div>
-    <div class="oct-overlay" data-oc="overlay" hidden>
-      <button class="oct-enable" data-oc="enable">ENABLE TILT STEERING</button>
-      <div class="oct-overlay-note">Uses your phone's motion sensor to steer</div>
-      <div class="oct-overlay-error" data-oc="perm-error"></div>
-      <button class="oct-skip" data-oc="skip">SKIP — USE THE BUTTONS</button>
     </div>
   `;
 
