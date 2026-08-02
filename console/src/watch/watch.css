@@ -1,0 +1,203 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --bg: #07080b;
+  --panel: rgba(255, 255, 255, 0.045);
+  --line: rgba(255, 255, 255, 0.12);
+  --text: #e8eaf0;
+  --dim: #9aa1af;
+  --accent: #7ee787;
+}
+
+html, body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  overflow: hidden;
+}
+
+.hidden { display: none !important; }
+
+/* --- Room prompt --- */
+.prompt {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+}
+.prompt .brand {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  color: var(--accent);
+  text-transform: uppercase;
+}
+.prompt h1 { font-size: 20px; font-weight: 700; }
+.prompt p { font-size: 13px; color: var(--dim); max-width: 300px; }
+.prompt input {
+  width: 220px;
+  padding: 12px;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.prompt button {
+  padding: 12px 28px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #07080b;
+  background: var(--accent);
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+/* --- Stage --- */
+.stage {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: #000;
+}
+
+.stage .screen {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  object-fit: contain;
+  background: #000;
+  /* Nothing to show until a stream lands — avoids a white flash. */
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+.stage.is-live .screen { opacity: 1; }
+
+/* --- Status overlay --- */
+.status {
+  position: absolute;
+  inset: 0 0 56px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+  background: radial-gradient(80% 90% at 50% 40%, #10131a 0%, var(--bg) 70%);
+}
+.status .brand {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  color: var(--accent);
+  text-transform: uppercase;
+}
+.status-title { font-size: 20px; font-weight: 700; }
+.status-detail { font-size: 13px; color: var(--dim); max-width: 340px; line-height: 1.5; }
+
+/* --- Bottom bar --- */
+.bar {
+  flex: 0 0 auto;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 14px;
+  background: rgba(7, 8, 11, 0.92);
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+.bar-left, .bar-right { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.bar-left { overflow: hidden; }
+
+.live-dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #3a3f4b;
+}
+.stage.is-live .live-dot {
+  background: #ff5a5f;
+  box-shadow: 0 0 0 0 rgba(255, 90, 95, 0.6);
+  animation: pulse 2s infinite;
+}
+@keyframes pulse {
+  70% { box-shadow: 0 0 0 7px rgba(255, 90, 95, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 90, 95, 0); }
+}
+
+.bar .room { letter-spacing: 0.18em; color: var(--dim); white-space: nowrap; }
+.bar .room b { color: var(--text); letter-spacing: 0.24em; }
+.bar .meta {
+  color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bar button, .bar .saver {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.bar button:hover, .bar .saver:hover { background: rgba(255, 255, 255, 0.09); }
+.bar .saver input { accent-color: var(--accent); cursor: pointer; }
+
+/* --- "Grab a controller" card --- */
+.play-card {
+  position: absolute;
+  right: 14px;
+  bottom: 66px;
+  width: 280px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 18px;
+  text-align: center;
+  background: #0d1016;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
+}
+.play-title { font-size: 15px; font-weight: 700; }
+.play-card p { font-size: 12px; color: var(--dim); line-height: 1.5; }
+.play-card canvas { border-radius: 8px; background: #fff; padding: 8px; }
+.play-link {
+  font-size: 11px;
+  color: var(--accent);
+  word-break: break-all;
+  text-decoration: none;
+}
+.play-note { font-size: 11px; opacity: 0.75; }
+
+@media (max-width: 620px) {
+  .bar { height: auto; flex-direction: column; align-items: stretch; gap: 8px; padding: 10px 12px; }
+  .bar-right { justify-content: space-between; }
+  .status { inset: 0 0 110px 0; }
+  .play-card { left: 14px; right: 14px; width: auto; bottom: 120px; }
+}

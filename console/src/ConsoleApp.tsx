@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { connectToBridgedGame } from "@bosco98/opencontrol-sdk";
 import { CartridgeHost } from "./cartridge-host";
+import { CastHost, type CastState } from "./broadcast/cast-host";
+import type { RungSetting } from "./broadcast/protocol";
 import { DeckSession, type RosterPlayer } from "./deck-session";
 import { INPUT_HOME } from "./oc-messages";
 import { loadRegistry, type GameEntry } from "./registry";
@@ -33,6 +35,7 @@ export function ConsoleApp() {
   const [activeGame, setActiveGame] = useState<GameEntry | null>(null);
   const [curtain, setCurtain] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [cast, setCast] = useState<CastState | null>(null);
 
   // Mirrors for values read inside long-lived input handlers.
   const phaseRef = useRef(phase);
@@ -42,6 +45,7 @@ export function ConsoleApp() {
   const activeGameRef = useRef(activeGame);
   const deckRef = useRef(deck);
   const cartridgeRef = useRef<CartridgeHost | null>(null);
+  const castRef = useRef<CastHost | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const goTo = (next: Phase) => {
@@ -72,6 +76,16 @@ export function ConsoleApp() {
       deckRef.current = session;
       setDeck(session);
 
+      // Casting is opt-in and starts from its own button — getDisplayMedia
+      // needs a live user gesture, and this one expired awaiting the session.
+      const castHost = new CastHost(session.code, () => ({
+        phase: phaseRef.current,
+        game: activeGameRef.current?.title ?? null,
+      }));
+      castHost.onChange(() => setCast(castHost.state));
+      castRef.current = castHost;
+      setCast(castHost.state);
+
       let lastCount = 0;
       session.onRosterChange(() => {
         const next = session.roster;
@@ -91,6 +105,21 @@ export function ConsoleApp() {
       showToast("Couldn't start the deck — check your connection and tap again");
     }
   };
+
+  /* ---------------- casting ---------------- */
+
+  // Casting deliberately outlives cartridge swaps and ejects — the only things
+  // that end it are the host stopping it or Chrome's own "Stop sharing" bar.
+  const startCast = () => void castRef.current?.start();
+  const stopCast = () => castRef.current?.stop();
+  const setCastRung = (setting: RungSetting) => castRef.current?.setRung(setting);
+
+  // Keep the watch page's "Playing Tilt Grand Prix" line honest.
+  useEffect(() => {
+    castRef.current?.notifyContext();
+  }, [phase, activeGame]);
+
+  useEffect(() => () => castRef.current?.stop(), []);
 
   /* ---------------- menu input (crown phone; keyboard mirrors it) ---------------- */
 
@@ -222,11 +251,31 @@ export function ConsoleApp() {
       )}
 
       {phase === "lobby" && deck && (
-        <Lobby joinUrl={deck.joinUrl} roster={roster} maxPlayers={MAX_PLAYERS} />
+        <Lobby
+          joinUrl={deck.joinUrl}
+          roster={roster}
+          maxPlayers={MAX_PLAYERS}
+          cast={cast}
+          watchUrl={castRef.current?.watchUrl ?? ""}
+          castSupported={CastHost.supported()}
+          onStartCast={startCast}
+          onStopCast={stopCast}
+          onRung={setCastRung}
+        />
       )}
       {phase === "library" && <Library games={games} cursor={cursor} />}
       {phase === "ingame" && activeGame && (
         <GameStage game={activeGame} curtain={curtain} onIframe={handleIframe} />
+      )}
+
+      {/* Stays up in-game too, where the topbar is hidden: everyone in the
+          room deserves to know the screen is going out to strangers. */}
+      {cast?.status === "live" && (
+        <div className="live-badge" title={`${cast.viewers} watching`}>
+          <span className="live-dot" />
+          LIVE
+          {cast.viewers > 0 && <b>{cast.viewers}</b>}
+        </div>
       )}
 
       {toast && <div className="shell-toast">{toast}</div>}

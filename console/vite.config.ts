@@ -20,6 +20,7 @@ export default defineConfig({
       input: {
         main: resolve(__dirname, "index.html"),
         controller: resolve(__dirname, "controller.html"),
+        watch: resolve(__dirname, "watch.html"),
       },
     },
   },

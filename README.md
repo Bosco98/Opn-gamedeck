@@ -47,6 +47,39 @@ PeerJS handshake needs anyway. Local checkouts of the games are also served at
 `/platformer/` and `/racing/` if you want to switch an entry to a relative URL
 while developing a game.
 
+## Sharing the screen (spectators)
+
+Anyone can already **play** from anywhere — the controller page is public HTTPS and
+PeerJS brokers through a public server, so `controller.html?room=ABCD` works from across
+the world. What they couldn't do was *see* the screen. That's what casting adds.
+
+In the lobby, hit **Start casting** and pick **This Tab**. The deck prints a second QR and
+a `watch.html?room=ABCD` link — share it and people can watch from any browser. The watch
+page is watch-only, but it offers a one-tap link to grab a controller, so someone can watch
+on a laptop and play from their phone.
+
+A `● LIVE` badge stays visible the whole time, including in-game, so everyone in the room
+knows the screen is going out.
+
+**Resolution** is the knob, since there's no media server — the deck fans video out from
+whatever upstream it has. **Auto** (the default) watches the encoder's own
+`qualityLimitationReason` and steps 360p ↔ 720p, dropping fast when a viewer struggles and
+reclaiming slowly so it can't oscillate; it also caps itself by viewer count, since
+upstream splits N ways. Pin a rung manually if you'd rather. Framerate stays at 30 —
+for games, losing frames feels far worse than losing pixels. Each viewer can also flip on
+**Data saver** to take one rung below everyone else without dragging the room down.
+
+Limits worth knowing:
+
+- **Casting needs a desktop browser.** Chrome/Edge are best (they can capture tab audio).
+  Firefox is video-only. Safari can only share a whole screen. Mobile browsers have no
+  `getDisplayMedia` at all, so the button hides itself.
+- **5 watchers max**, on purpose. Going beyond a handful needs a media server (SFU).
+- **~250ms of latency.** Fine for watching. A remote player using the controller link will
+  feel it, most on the platformer and the tilt racing.
+- **The room code is the only key.** Anyone with the link can watch, and anyone with the
+  code can take one of the 8 player slots.
+
 ## How the console works
 
 - The console owns the **one real session** (PeerJS/WebRTC). Phones join once;

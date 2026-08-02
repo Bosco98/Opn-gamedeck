@@ -201,6 +201,136 @@ html, body, #root {
 }
 .hint b { color: var(--accent); }
 
+/* --- Cast card (share the screen) --- */
+.cast-card {
+  width: clamp(210px, 20vw, 260px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 22px;
+  text-align: center;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+}
+.cast-card.is-live { border-color: rgba(255, 90, 95, 0.4); }
+.cast-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.cast-card.is-live .cast-head { color: var(--text); }
+.cast-note { font-size: 12px; color: var(--dim); line-height: 1.5; }
+.cast-card canvas { border-radius: 10px; background: #fff; padding: 7px; }
+.cast-url {
+  font-size: 10px;
+  color: var(--dim);
+  word-break: break-all;
+  line-height: 1.4;
+}
+.cast-warn {
+  font-size: 11px;
+  line-height: 1.45;
+  color: #ffd042;
+  background: rgba(255, 208, 66, 0.1);
+  border: 1px solid rgba(255, 208, 66, 0.3);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+.cast-error { font-size: 11px; color: #ff5a5f; line-height: 1.45; }
+
+.cast-btn {
+  width: 100%;
+  padding: 11px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: inherit;
+  color: #07080b;
+  background: var(--accent);
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.cast-btn:disabled { opacity: 0.5; cursor: default; }
+.cast-btn.ghost {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line);
+}
+.cast-btn.ghost:hover { background: rgba(255, 255, 255, 0.11); }
+.cast-actions { display: flex; gap: 8px; width: 100%; }
+
+.cast-rungs {
+  display: flex;
+  gap: 5px;
+  width: 100%;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+  margin-top: 2px;
+}
+.rung {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 7px 2px;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: inherit;
+  color: var(--dim);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.rung:hover { color: var(--text); }
+.rung.active {
+  color: var(--accent);
+  background: rgba(126, 231, 135, 0.09);
+  border-color: rgba(126, 231, 135, 0.32);
+}
+.rung-hint { font-size: 9px; font-weight: 600; opacity: 0.7; }
+
+/* Live badge — deliberately also visible in-game, over the cartridge. */
+.live-badge {
+  position: fixed;
+  top: 14px;
+  right: 16px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: var(--text);
+  background: rgba(7, 8, 11, 0.72);
+  border: 1px solid rgba(255, 90, 95, 0.45);
+  border-radius: 999px;
+  pointer-events: none;
+}
+.live-badge b { color: var(--dim); font-weight: 700; letter-spacing: 0; }
+.live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ff5a5f;
+  box-shadow: 0 0 0 0 rgba(255, 90, 95, 0.6);
+  animation: live-pulse 2s infinite;
+}
+@keyframes live-pulse {
+  70% { box-shadow: 0 0 0 7px rgba(255, 90, 95, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 90, 95, 0); }
+}
+
 /* --- Library --- */
 .library {
   flex: 1;
