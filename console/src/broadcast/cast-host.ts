@@ -128,14 +128,7 @@ export class CastHost {
     this.emit();
 
     try {
-      const stream = await navigator.mediaDevices.getDisplayMedia({
-        video: {
-          width: { ideal: CAPTURE_RUNG.width },
-          height: { ideal: CAPTURE_RUNG.height },
-          frameRate: { ideal: CAPTURE_FPS, max: CAPTURE_FPS },
-        },
-        audio: true,
-      });
+      const stream = await startCapture();
       this.adoptStream(stream);
       await this.openPeer();
 
@@ -377,6 +370,52 @@ function sendTo(conn: DataConnection, message: CastMessage): void {
     if (conn.open) conn.send(JSON.stringify(message));
   } catch {
     /* connection died mid-send; the close handler will clean it up */
+  }
+}
+
+function baseCaptureOptions(): DisplayMediaStreamOptions {
+  return {
+    video: {
+      width: { ideal: CAPTURE_RUNG.width },
+      height: { ideal: CAPTURE_RUNG.height },
+      frameRate: { ideal: CAPTURE_FPS, max: CAPTURE_FPS },
+    },
+    audio: true,
+  };
+}
+
+/**
+ * Chrome defaults `selfBrowserSurface` to "exclude", which hides the deck's own
+ * tab from the picker — the one tab anyone actually wants to cast. So ask for
+ * the current tab explicitly: `preferCurrentTab` collapses the picker into a
+ * single "Share this tab?" confirm. (The confirm itself can't be skipped —
+ * every browser requires a user grant before handing over pixels.)
+ *
+ * Both hints are Chromium-only and neither is in the Screen Capture spec, so
+ * `startCapture` falls back to the plain options if a browser rejects them.
+ * Firefox and Safari just ignore the unknown members and show their normal
+ * picker, which is why the lobby keeps its whole-screen notice.
+ */
+function preferredCaptureOptions(): DisplayMediaStreamOptions {
+  return {
+    ...baseCaptureOptions(),
+    preferCurrentTab: true,
+    selfBrowserSurface: "include",
+  } as DisplayMediaStreamOptions;
+}
+
+/**
+ * A TypeError here means the browser rejected the option dictionary itself
+ * (unknown or contradictory members) rather than the user declining, so it's
+ * safe — and worth it — to retry once without the hints. Any other rejection is
+ * the user's answer and must not trigger a second prompt.
+ */
+async function startCapture(): Promise<MediaStream> {
+  try {
+    return await navigator.mediaDevices.getDisplayMedia(preferredCaptureOptions());
+  } catch (err) {
+    if (!(err instanceof TypeError)) throw err;
+    return await navigator.mediaDevices.getDisplayMedia(baseCaptureOptions());
   }
 }
 

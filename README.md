@@ -54,8 +54,11 @@ Anyone can already **play** from anywhere — the controller page is public HTTP
 PeerJS brokers through a public server, so `controller.html?room=ABCD` works from across
 the world. What they couldn't do was *see* the screen. That's what casting adds.
 
-In the lobby, hit **Start casting** and pick **This Tab**. The deck prints a second QR and
-a `watch.html?room=ABCD` link — share it and people can watch from any browser. The watch
+In the lobby, hit **Start casting** and confirm the prompt. On Chromium the deck asks for
+*this tab* specifically, so the prompt is a single "Share this tab?" confirm rather than a
+source picker — worth knowing that Chrome otherwise hides the current tab from that picker,
+which made the tab you actually want unpickable. The deck then prints a second QR and a
+`watch.html?room=ABCD` link — share it and people can watch from any browser. The watch
 page is watch-only, but it offers a one-tap link to grab a controller, so someone can watch
 on a laptop and play from their phone.
 
@@ -72,9 +75,11 @@ for games, losing frames feels far worse than losing pixels. Each viewer can als
 
 Limits worth knowing:
 
-- **Casting needs a desktop browser.** Chrome/Edge are best (they can capture tab audio).
-  Firefox is video-only. Safari can only share a whole screen. Mobile browsers have no
-  `getDisplayMedia` at all, so the button hides itself.
+- **Casting needs a desktop browser.** Chrome/Edge are best — they pin the cast to the
+  deck's own tab and can capture its audio. Firefox is video-only and can't share a single
+  tab; Safari can only share a whole screen. On those two the lobby warns that the whole
+  desktop is going out. Mobile browsers have no `getDisplayMedia` at all, so the button
+  hides itself.
 - **5 watchers max**, on purpose. Going beyond a handful needs a media server (SFU).
 - **~250ms of latency.** Fine for watching. A remote player using the controller link will
   feel it, most on the platformer and the tilt racing.

@@ -152,10 +152,13 @@ function CastCard({ cast, watchUrl, supported, onStart, onStop, onRung }: CastCa
         Casting · {cast.viewers === 1 ? "1 watching" : `${cast.viewers} watching`}
       </div>
 
-      {/* Whole-screen sharing leaks everything else on their desktop. */}
+      {/* Whole-screen sharing leaks everything else on their desktop. Chrome
+          gets pinned to this tab automatically, so this is the fallback
+          browsers that can't share a single tab land on. */}
       {cast.wholeScreen && (
         <div className="cast-warn">
-          You're sharing your whole screen — stop and pick <b>This Tab</b> instead.
+          Your browser can't share a single tab, so everything on your screen is
+          going out. Chrome keeps it to just the deck.
         </div>
       )}
 
