@@ -1,0 +1,6 @@
+{
+  "files": ["console/*.html", "game-racing/*.html"],
+  "insertBefore": "</body>",
+  "commentSyntax": "html",
+  "cspChecked": true
+}
