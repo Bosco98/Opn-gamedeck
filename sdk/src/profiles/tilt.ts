@@ -234,18 +234,23 @@ const CSS = `
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 9px;
   z-index: 10;
   padding: 14px;
   text-align: center;
 }
 .oct-overlay[hidden] { display: none; }
+.oct-overlay-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: #f4f6fa;
+}
 .oct-enable {
   border: none;
   border-radius: 999px;
   padding: 12px 24px;
   font-family: inherit;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 800;
   letter-spacing: .08em;
   color: rgba(0,0,0,.65);
@@ -253,24 +258,26 @@ const CSS = `
   -webkit-tap-highlight-color: transparent;
   box-shadow: 0 5px 0 rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.3);
 }
+.oct-enable:disabled { opacity: .65; }
 .oct-overlay-note {
-  font-size: 11px;
-  color: rgba(255,255,255,.5);
-  max-width: 260px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: rgba(255,255,255,.78);
+  max-width: 340px;
 }
+.oct-overlay-note.oct-overlay-warn { color: #ffb454; }
 .oct-skip {
   border: 1px solid rgba(255,255,255,.25);
   border-radius: 999px;
   padding: 8px 18px;
   font-family: inherit;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: .08em;
   color: rgba(255,255,255,.7);
   background: transparent;
   -webkit-tap-highlight-color: transparent;
 }
-.oct-overlay-error { color: #ff8a8e; font-size: 13px; font-weight: 600; }
 `;
 
 function ensureStyles(): void {
@@ -323,6 +330,16 @@ function readSteeringAngle(event: DeviceOrientationEvent): number | null {
   }
 }
 
+function motionSettingsHelp(): string {
+  if (/iPad|iPhone|iPod/.test(navigator.userAgent)) {
+    return "On iPhone or iPad: open Settings → Apps → Safari → Motion & Orientation Access, turn it on, return here, then tap Try again.";
+  }
+  if (/Android/.test(navigator.userAgent)) {
+    return "In Chrome: tap the site controls beside the address bar → Permissions → Motion sensors → Allow, then tap Try again.";
+  }
+  return "Allow motion sensors for this site in your browser settings, return here, then tap Try again.";
+}
+
 function renderTilt(container: HTMLElement, ctx: RenderContext<TiltEvents>): () => void {
   ensureStyles();
   container.classList.add("oct-tilt");
@@ -332,7 +349,7 @@ function renderTilt(container: HTMLElement, ctx: RenderContext<TiltEvents>): () 
     <div class="oct-top">
       <span class="oct-chip">P${ctx.playerIndex + 1}</span>
       <span class="oct-chip">${room}</span>
-      <span class="oct-chip" data-oc="status">TILT</span>
+      <span class="oct-chip" data-oc="status">TILT OFF</span>
     </div>
     <div class="oct-main">
       <button class="oct-trigger oct-trigger-left" data-trigger="left">BRAKE</button>
@@ -342,11 +359,11 @@ function renderTilt(container: HTMLElement, ctx: RenderContext<TiltEvents>): () 
         </div>
         <div class="oct-gears" data-oc="gears" hidden></div>
         <div class="oct-hint">TILT TO STEER · TAP GAUGE TO RECENTER</div>
-        <div class="oct-overlay" data-oc="overlay" hidden>
-          <button class="oct-enable" data-oc="enable">ENABLE TILT STEERING</button>
-          <div class="oct-overlay-note">Steering uses your phone's motion sensor. The buttons work either way.</div>
-          <div class="oct-overlay-error" data-oc="perm-error"></div>
-          <button class="oct-skip" data-oc="skip">SKIP — USE THE BUTTONS</button>
+        <div class="oct-overlay" data-oc="overlay" role="dialog" aria-labelledby="oct-motion-title">
+          <div class="oct-overlay-title" id="oct-motion-title" data-oc="motion-title">Turn on tilt steering?</div>
+          <div class="oct-overlay-note" data-oc="motion-help" aria-live="polite">Hold your phone sideways like a steering wheel. Tap Enable, then choose Allow if your phone asks. Brake and Gas stay available.</div>
+          <button class="oct-enable" data-oc="enable">ENABLE TILT</button>
+          <button class="oct-skip" data-oc="skip">NOT NOW</button>
         </div>
       </div>
       <div class="oct-side">
@@ -371,11 +388,16 @@ function renderTilt(container: HTMLElement, ctx: RenderContext<TiltEvents>): () 
   const needle = container.querySelector<HTMLElement>(".oct-needle")!;
   const status = container.querySelector<HTMLElement>('[data-oc="status"]')!;
   const hint = container.querySelector<HTMLElement>(".oct-hint")!;
+  const overlay = container.querySelector<HTMLElement>('[data-oc="overlay"]')!;
+  const motionTitle = container.querySelector<HTMLElement>('[data-oc="motion-title"]')!;
+  const motionHelp = container.querySelector<HTMLElement>('[data-oc="motion-help"]')!;
+  const enable = container.querySelector<HTMLButtonElement>('[data-oc="enable"]')!;
 
   let neutral: number | null = null; // first reading calibrates "straight ahead"
   let lastRaw = 0;
   let current = 0;
   let gotReading = false;
+  let sensorListening = false;
   let sensorTimer: ReturnType<typeof setTimeout> | undefined;
 
   const emitTilt = (value: number) => {
@@ -391,6 +413,8 @@ function renderTilt(container: HTMLElement, ctx: RenderContext<TiltEvents>): () 
       gotReading = true;
       clearTimeout(sensorTimer);
       status.textContent = "TILT ON";
+      status.classList.remove("oct-chip-warn");
+      overlay.hidden = true;
     }
     lastRaw = raw;
     if (neutral === null) neutral = raw;
@@ -406,12 +430,22 @@ function renderTilt(container: HTMLElement, ctx: RenderContext<TiltEvents>): () 
   };
 
   const startSensor = () => {
-    addEventListener("deviceorientation", onOrientation, { signal });
+    if (!sensorListening) {
+      sensorListening = true;
+      addEventListener("deviceorientation", onOrientation, { signal });
+    }
+    clearTimeout(sensorTimer);
     sensorTimer = setTimeout(() => {
       if (gotReading) return;
       status.textContent = "TILT N/A";
       status.classList.add("oct-chip-warn");
-      hint.textContent = "NO MOTION SENSOR — USE THE BUTTONS, OR ARROW KEYS + SPACE";
+      hint.textContent = "TILT OFF — TAP THE GAUGE TO TRY AGAIN";
+      motionTitle.textContent = "Tilt isn't responding";
+      motionHelp.textContent = motionSettingsHelp();
+      motionHelp.classList.add("oct-overlay-warn");
+      enable.textContent = "TRY AGAIN";
+      enable.disabled = false;
+      overlay.hidden = false;
     }, SENSOR_TIMEOUT_MS);
   };
 
@@ -421,9 +455,7 @@ function renderTilt(container: HTMLElement, ctx: RenderContext<TiltEvents>): () 
     hapticTap(8);
   }, { signal });
 
-  /* --- iOS motion permission flow --- */
-  const overlay = container.querySelector<HTMLElement>('[data-oc="overlay"]')!;
-  const permissionError = container.querySelector<HTMLElement>('[data-oc="perm-error"]')!;
+  /* --- Motion permission flow --- */
   // iOS exposes DeviceOrientationEvent.requestPermission as a static method that
   // must run with DeviceOrientationEvent as its `this`. Bind it — calling a
   // detached reference throws an illegal-invocation TypeError on WebKit.
@@ -436,58 +468,47 @@ function renderTilt(container: HTMLElement, ctx: RenderContext<TiltEvents>): () 
       ? rawRequestPermission.bind(DeviceOrientationEvent)
       : undefined;
 
-  // The overlay covers the whole controller, so without an escape hatch a
-  // player who can't (or won't) grant motion access can't reach the buttons
-  // at all — no ready-up, no menu, nothing. Skipping leaves everything but
-  // steering usable, and the gauge stays tappable to re-request.
+  // The overlay sits over steering only, so Brake, Gas, A, and B remain usable
+  // while the player decides whether to enable the motion sensor.
   const skip = container.querySelector<HTMLElement>('[data-oc="skip"]')!;
   skip.addEventListener("click", () => {
     overlay.hidden = true;
-    status.textContent = "BUTTONS";
+    status.textContent = "TILT OFF";
     hint.textContent = "TILT OFF — TAP GAUGE TO ENABLE STEERING";
   }, { signal });
   for (const type of ["touchstart", "touchend"] as const) {
     skip.addEventListener(type, (event) => event.stopPropagation(), { signal });
   }
 
-  if (typeof requestPermission === "function") {
-    overlay.hidden = false;
-    const enable = container.querySelector<HTMLElement>('[data-oc="enable"]')!;
-    // After skipping, the gauge is the way back to the permission prompt.
-    // pointerdown, not click: the container's touch guards preventDefault()
-    // touch events, so no synthetic click ever reaches an element inside.
-    gauge.addEventListener("pointerdown", () => {
-      if (!gotReading && overlay.hidden) overlay.hidden = false;
-    }, { signal });
-    // requestPermission() must run during a user gesture, and iOS only counts
-    // click/touchend-time events — calling it from pointerdown/touchstart
-    // throws NotAllowedError. But the container's touch-guards preventDefault()
-    // touch events (installTouchGuards), which suppresses the synthetic click.
-    // So: keep this button's touch events away from the container guards so a
-    // real click fires, and request permission from that click.
-    for (const type of ["touchstart", "touchend"] as const) {
-      enable.addEventListener(type, (event) => event.stopPropagation(), { signal });
-    }
-    enable.addEventListener("click", () => {
-      requestPermission()
-        .then((state) => {
-          if (state === "granted") {
-            overlay.hidden = true;
-            startSensor();
-          } else {
-            permissionError.textContent = "Motion access denied — enable it in Settings › Apps › Safari › Motion & Orientation Access.";
-          }
-        })
-        .catch((err: unknown) => {
-          // Surface the real reason instead of a generic message. Most often
-          // this is Settings › Safari › Motion & Orientation Access turned off.
-          const detail = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
-          permissionError.textContent = `Could not request motion access — ${detail}`;
-        });
-    }, { signal });
-  } else {
-    startSensor();
+  // After skipping, the gauge is the way back to the permission prompt.
+  gauge.addEventListener("pointerdown", () => {
+    if (!gotReading && overlay.hidden) overlay.hidden = false;
+  }, { signal });
+  // iOS only allows requestPermission() from a click/touchend-time gesture.
+  // Keep this button's touch events away from the container guards so the
+  // synthetic click is not suppressed.
+  for (const type of ["touchstart", "touchend"] as const) {
+    enable.addEventListener(type, (event) => event.stopPropagation(), { signal });
   }
+  enable.addEventListener("click", async () => {
+    enable.disabled = true;
+    enable.textContent = "CHECKING…";
+    motionHelp.classList.remove("oct-overlay-warn");
+    try {
+      const state = typeof requestPermission === "function"
+        ? await requestPermission()
+        : "granted";
+      if (state !== "granted") throw new Error("permission denied");
+      overlay.hidden = true;
+      startSensor();
+    } catch {
+      motionTitle.textContent = "Tilt needs permission";
+      motionHelp.textContent = motionSettingsHelp();
+      motionHelp.classList.add("oct-overlay-warn");
+      enable.textContent = "TRY AGAIN";
+      enable.disabled = false;
+    }
+  }, { signal });
 
   /* --- A/B buttons --- */
   for (const el of container.querySelectorAll<HTMLElement>("[data-btn]")) {

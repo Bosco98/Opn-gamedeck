@@ -154,6 +154,8 @@ function startController(
           emit: (event, data) => session.sendInput(String(event), data),
           playerIndex: session.playerIndex,
           room: session.room,
+          onMessage: (listener) =>
+            session.on("message", ({ type, data }) => listener(type, data)),
         }) ?? null;
     } catch (err) {
       console.error(err);
@@ -200,8 +202,9 @@ function renderChrome(overlay: HTMLElement, session: ControllerSession) {
 
   const settingsBtn = document.createElement("button");
   settingsBtn.className = "settings-btn";
-  settingsBtn.setAttribute("aria-label", "Controller size");
-  settingsBtn.textContent = "⚙";
+  settingsBtn.setAttribute("aria-label", "Open control size settings");
+  settingsBtn.setAttribute("aria-expanded", "false");
+  settingsBtn.innerHTML = `<span aria-hidden="true">⚙</span><span>SIZE</span>`;
   overlay.append(crownBadge, settingsBtn, homeBtn);
 
   wireSettings(overlay, settingsBtn);
@@ -287,16 +290,22 @@ function applyStoredScale(): void {
   applyScale(storedScale());
 }
 
-/** Gear button + slider panel to resize the on-screen controls. */
+/** Settings button + slider panel to resize the on-screen controls. */
 function wireSettings(overlay: HTMLElement, button: HTMLElement): void {
   const panel = document.createElement("div");
   panel.className = "settings-panel hidden";
+  panel.id = "control-size-settings";
   panel.innerHTML = `
-    <label class="settings-label">Controller size <span class="settings-value"></span></label>
+    <label class="settings-label" for="control-size-slider">
+      Control size <span class="settings-value"></span>
+    </label>
+    <p class="settings-help">Drag the slider to resize Brake, Gas, and the game buttons.</p>
     <input class="settings-slider" type="range"
-      min="${SCALE_MIN}" max="${SCALE_MAX}" step="0.05" />
+      id="control-size-slider" min="${SCALE_MIN}" max="${SCALE_MAX}" step="0.05" />
+    <div class="settings-range" aria-hidden="true"><span>Smaller</span><span>Larger</span></div>
   `;
   overlay.appendChild(panel);
+  button.setAttribute("aria-controls", panel.id);
 
   const slider = panel.querySelector<HTMLInputElement>(".settings-slider")!;
   const value = panel.querySelector<HTMLElement>(".settings-value")!;
@@ -318,6 +327,7 @@ function wireSettings(overlay: HTMLElement, button: HTMLElement): void {
   button.addEventListener("pointerdown", (event) => {
     event.stopPropagation(); // don't let the document dismiss handler see this tap
     panel.classList.toggle("hidden");
+    button.setAttribute("aria-expanded", String(!panel.classList.contains("hidden")));
   });
   // Tapping anywhere else — including the controls in the sibling profile
   // mount — dismisses the panel so it never sits over the game.
@@ -325,6 +335,7 @@ function wireSettings(overlay: HTMLElement, button: HTMLElement): void {
     if (panel.classList.contains("hidden")) return;
     if (panel.contains(event.target as Node)) return;
     panel.classList.add("hidden");
+    button.setAttribute("aria-expanded", "false");
   });
 }
 
