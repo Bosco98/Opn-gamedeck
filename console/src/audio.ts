@@ -8,8 +8,21 @@
 let ctx: AudioContext | null = null;
 
 export function unlockAudio(): void {
-  ctx ??= new AudioContext();
-  if (ctx.state === "suspended") void ctx.resume();
+  if (!ctx) {
+    ctx = new AudioContext();
+    // Going fullscreen, switching cartridges, or backgrounding the deck can
+    // suspend the context. Without this the UI sounds never come back.
+    ctx.addEventListener("statechange", resumeAudio);
+    for (const event of ["visibilitychange", "fullscreenchange", "webkitfullscreenchange"]) {
+      document.addEventListener(event, resumeAudio);
+    }
+  }
+  resumeAudio();
+}
+
+function resumeAudio(): void {
+  // "interrupted" is Safari-only, hence the widened check.
+  if (ctx && ctx.state !== "running" && !document.hidden) void ctx.resume();
 }
 
 interface Note {
