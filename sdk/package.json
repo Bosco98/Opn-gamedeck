@@ -1,6 +1,6 @@
 {
   "name": "@bosco98/opencontrol-sdk",
-  "version": "0.1.5",
+  "version": "0.2.0",
   "description": "Turn any phone into a programmable controller for your web app. Sessions, controller profiles, device capabilities and networking — abstracted away.",
   "repository": {
     "type": "git",
@@ -26,7 +26,8 @@
   "scripts": {
     "build": "tsup",
     "dev": "tsup --watch",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node --test"
   },
   "keywords": [
     "controller",

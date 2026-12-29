@@ -51,15 +51,15 @@ function main(): void {
 
 function renderJoinScreen(root: HTMLElement) {
   const screen = document.createElement("div");
-  screen.className = "screen";
+  screen.className = "screen room-entry";
   screen.innerHTML = `
-    <div class="brand">Opn-gamedeck</div>
-    <h1>Join the deck</h1>
-    <p>Enter the room code on the big screen — you only do this once.</p>
-    <input class="name" maxlength="14" placeholder="Your name" autocomplete="off" />
-    <input class="code" maxlength="4" placeholder="ABCD" autocomplete="off" autocapitalize="characters" />
+    <div class="brand">OpenDeck</div>
+    <h1>Join a game</h1>
+    <p>Enter the room code from the big screen.</p>
+    <input class="name" aria-label="Your name" maxlength="14" placeholder="Your name" autocomplete="off" />
+    <input class="code" aria-label="Room code" maxlength="4" placeholder="ABCD" autocomplete="off" autocapitalize="characters" />
     <button>Join</button>
-    <div class="error"></div>
+    <div class="error" role="alert"></div>
   `;
   document.body.appendChild(screen);
 
@@ -131,6 +131,7 @@ function startController(
   profileMount.className = "profile-mount";
   const overlay = document.createElement("div");
   overlay.className = "overlay";
+  lock.surface.classList.add("remote");
   lock.surface.append(profileMount, overlay);
 
   const chrome = renderChrome(overlay, session);
@@ -140,8 +141,22 @@ function startController(
   document.body.appendChild(banner);
 
   let crowned = false;
+  let leader: number | undefined;
+  let display: ProfilePayload = { profile: MENU_PROFILE };
   let currentProfile: string | null = null;
   let cleanupProfile: (() => void) | null = null;
+
+  function updateView() {
+    const surface = lock.surface;
+    const menu = currentProfile === MENU_PROFILE;
+    const lobby = display.view === "lobby";
+    surface.dataset.game = display.gameId ?? "";
+    surface.dataset.view = menu ? display.view ?? "library" : "ingame";
+    surface.dataset.lead = String(crowned);
+    chrome.update(crowned, leader, menu, lobby, display);
+    const confirm = profileMount.querySelector<HTMLButtonElement>('[data-btn="confirm"]');
+    if (confirm) confirm.textContent = lobby ? "Browse games" : "Play";
+  }
 
   const renderProfile = (id: string) => {
     if (id === currentProfile) return;
@@ -161,16 +176,25 @@ function startController(
       console.error(err);
       chrome.toast(`Unknown controller "${id}"`);
     }
-    chrome.setHomeVisible(crowned && id !== MENU_PROFILE);
+    if (id === MENU_PROFILE) {
+      for (const dir of ["left", "right"]) {
+        const arrow = profileMount.querySelector<HTMLButtonElement>(`[data-dir="${dir}"]`)!;
+        arrow.setAttribute("aria-label", dir === "left" ? "Previous game" : "Next game");
+        arrow.textContent = dir === "left" ? "‹" : "›";
+      }
+      profileMount.querySelector('[data-btn="back"]')!.textContent = "Back";
+    }
   };
 
   session.on("message", ({ type, data }) => {
     if (type === MSG_PROFILE) {
-      renderProfile((data as ProfilePayload).profile);
+      display = data as ProfilePayload;
+      renderProfile(display.profile);
+      updateView();
     } else if (type === MSG_CROWN) {
       crowned = (data as CrownPayload).crown;
-      chrome.setCrown(crowned);
-      chrome.setHomeVisible(crowned && currentProfile !== MENU_PROFILE);
+      leader = (data as CrownPayload).leader;
+      updateView();
     } else if (type === MSG_TOAST) {
       chrome.toast((data as ToastPayload).text);
     }
@@ -179,6 +203,7 @@ function startController(
   session.on("disconnect", () => banner.classList.remove("hidden"));
   session.on("reconnect", () => banner.classList.add("hidden"));
   session.on("close", ({ reason }) => {
+    chrome.dispose();
     banner.remove();
     cleanupProfile?.();
     lock.surface.textContent = "";
@@ -187,36 +212,53 @@ function startController(
   });
 
   renderProfile(MENU_PROFILE);
+  updateView();
 }
 
 /** The console's own controller chrome: crown badge, Home hold, toasts. */
 function renderChrome(overlay: HTMLElement, session: ControllerSession) {
-  const crownBadge = document.createElement("div");
-  crownBadge.className = "crown-badge hidden";
-  crownBadge.textContent = "👑";
+  overlay.innerHTML = `
+    <div class="identity"><strong>OpenDeck</strong><span class="room-id"></span></div>
+    <div class="role"></div>
+    <div class="remote-copy" aria-live="polite"><strong></strong><span></span></div>
+  `;
+  overlay.querySelector(".room-id")!.textContent = session.room;
+  const role = overlay.querySelector<HTMLElement>(".role")!;
+  const title = overlay.querySelector<HTMLElement>(".remote-copy strong")!;
+  const detail = overlay.querySelector<HTMLElement>(".remote-copy span")!;
+  const lifetime = new AbortController();
 
   const homeBtn = document.createElement("button");
   homeBtn.className = "home-btn hidden";
-  homeBtn.innerHTML = `<span class="ring"></span>⌂`;
+  homeBtn.setAttribute("aria-label", "Hold for one second to return to the library");
+  homeBtn.innerHTML = `<span class="ring"></span><svg width="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10L12 3l9 7v11h-7v-7h-4v7H3Z"/></svg>`;
   homeBtn.style.setProperty("--held", "0");
 
   const settingsBtn = document.createElement("button");
   settingsBtn.className = "settings-btn";
   settingsBtn.setAttribute("aria-label", "Open control size settings");
   settingsBtn.setAttribute("aria-expanded", "false");
-  settingsBtn.innerHTML = `<span aria-hidden="true">⚙</span><span>SIZE</span>`;
-  overlay.append(crownBadge, settingsBtn, homeBtn);
+  settingsBtn.innerHTML = `<svg width="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 6h4m4 0h10M1 14h10m4 0h4"/><circle cx="7" cy="6" r="2"/><circle cx="13" cy="14" r="2"/></svg> Size`;
+  overlay.append(settingsBtn, homeBtn);
 
-  wireSettings(overlay, settingsBtn);
-  wireHomeHold(homeBtn, () => session.sendInput(INPUT_HOME, {}));
+  wireSettings(overlay, settingsBtn, lifetime.signal);
+  const cancelHold = wireHomeHold(homeBtn, () => session.sendInput(INPUT_HOME, {}));
 
   let toastTimer: ReturnType<typeof setTimeout> | null = null;
   return {
-    setCrown(on: boolean) {
-      crownBadge.classList.toggle("hidden", !on);
+    dispose() {
+      lifetime.abort();
+      cancelHold();
+      if (toastTimer) clearTimeout(toastTimer);
     },
-    setHomeVisible(on: boolean) {
-      homeBtn.classList.toggle("hidden", !on);
+    update(lead: boolean, leader: number | undefined, menu: boolean, lobby: boolean, display: ProfilePayload) {
+      role.textContent = `P${session.playerIndex + 1}${lead ? " · Lead" : ""}`;
+      homeBtn.classList.toggle("hidden", !lead || menu);
+      if (!lead || menu) cancelHold();
+      title.textContent = lobby ? "Lobby" : display.title ?? "Game library";
+      detail.textContent = !menu ? (lead ? "Hold Home to exit" : "") :
+        !lead ? (leader ? `P${leader} controls the menu` : "Waiting for the lead player") :
+        lobby ? "You control the menu" : "Choose a game";
     },
     toast(text: string) {
       overlay.querySelector(".toast")?.remove();
@@ -231,7 +273,7 @@ function renderChrome(overlay: HTMLElement, session: ControllerSession) {
 }
 
 /** Hold-to-confirm so a mid-game thumb can't accidentally exit for everyone. */
-function wireHomeHold(button: HTMLElement, onHome: () => void): void {
+function wireHomeHold(button: HTMLElement, onHome: () => void) {
   let pointer: number | null = null;
   let raf = 0;
   let start = 0;
@@ -261,11 +303,12 @@ function wireHomeHold(button: HTMLElement, onHome: () => void): void {
     start = performance.now();
     raf = requestAnimationFrame(tick);
   });
-  for (const type of ["pointerup", "pointercancel"] as const) {
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"] as const) {
     button.addEventListener(type, (event) => {
       if (event.pointerId === pointer) release();
     });
   }
+  return release;
 }
 
 /* ------------------------------------------------------------------ */
@@ -291,7 +334,7 @@ function applyStoredScale(): void {
 }
 
 /** Settings button + slider panel to resize the on-screen controls. */
-function wireSettings(overlay: HTMLElement, button: HTMLElement): void {
+function wireSettings(overlay: HTMLElement, button: HTMLElement, signal: AbortSignal): void {
   const panel = document.createElement("div");
   panel.className = "settings-panel hidden";
   panel.id = "control-size-settings";
@@ -299,7 +342,7 @@ function wireSettings(overlay: HTMLElement, button: HTMLElement): void {
     <label class="settings-label" for="control-size-slider">
       Control size <span class="settings-value"></span>
     </label>
-    <p class="settings-help">Drag the slider to resize Brake, Gas, and the game buttons.</p>
+    <p class="settings-help">Adjust the buttons and pedals to fit your hands.</p>
     <input class="settings-slider" type="range"
       id="control-size-slider" min="${SCALE_MIN}" max="${SCALE_MAX}" step="0.05" />
     <div class="settings-range" aria-hidden="true"><span>Smaller</span><span>Larger</span></div>
@@ -336,7 +379,7 @@ function wireSettings(overlay: HTMLElement, button: HTMLElement): void {
     if (panel.contains(event.target as Node)) return;
     panel.classList.add("hidden");
     button.setAttribute("aria-expanded", "false");
-  });
+  }, { signal });
 }
 
 /** Keep the phone screen on while playing (best effort). */

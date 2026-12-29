@@ -26,7 +26,7 @@ export type HostSessionEvents<E extends EventMap> = {
   leave: Player<E>;
   /** A player lost connection; their slot is held for the reconnect window. */
   disconnect: Player<E>;
-  /** A disconnected player came back. */
+  /** A player resumed a slot after a drop or page reload. */
   reconnect: Player<E>;
   /** The session was closed. */
   close: undefined;
@@ -131,6 +131,8 @@ export class HostSession<E extends EventMap = EventMap> {
         return;
       }
 
+      // A previous connection can still have queued input or a goodbye.
+      if (player.connection !== connection) return;
       if (message.t === "input") {
         if (player.status === "connected") player.handleInput(message.event, message.data);
       } else if (message.t === "bye") {
@@ -160,9 +162,13 @@ export class HostSession<E extends EventMap = EventMap> {
       const playerId = this.resumeTokens.get(message.resume);
       const existing = playerId ? this.playersById.get(playerId) : undefined;
       if (existing) {
-        const wasReconnecting = existing.status === "reconnecting";
-        existing.connection?.close(); // stale connection, e.g. quick page refresh
+        const previous = existing.connection;
         existing.connection = connection;
+        // Replace first because some adapters report close synchronously.
+        if (previous) {
+          previous.send(JSON.stringify({ t: "closed" }));
+          previous.close();
+        }
         existing.status = "connected";
         const timer = this.removalTimers.get(existing.id);
         if (timer) {
@@ -170,7 +176,7 @@ export class HostSession<E extends EventMap = EventMap> {
           this.removalTimers.delete(existing.id);
         }
         this.sendWelcome(existing, message.resume);
-        if (wasReconnecting) this.emitter.emit("reconnect", existing);
+        this.emitter.emit("reconnect", existing);
         return existing;
       }
     }

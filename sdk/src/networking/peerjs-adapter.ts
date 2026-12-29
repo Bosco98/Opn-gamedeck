@@ -1,4 +1,4 @@
-import { Peer } from "peerjs";
+import PeerJS from "peerjs";
 import type { DataConnection } from "peerjs";
 import { ConnectionTimeoutError, RoomNotFoundError, RoomUnavailableError } from "../errors";
 import type { HostTransport, NetworkAdapter, NetworkConnection, Unsubscribe } from "./adapter";
@@ -16,6 +16,9 @@ const JOIN_TIMEOUT_MS = 15_000;
 function roomToPeerId(roomId: string): string {
   return ID_PREFIX + roomId.toLowerCase();
 }
+
+// Node loads the CommonJS package. Browser bundlers use the ESM constructor.
+const Peer = (PeerJS as unknown as { Peer?: typeof PeerJS }).Peer ?? PeerJS;
 
 type PeerOptions = NonNullable<ConstructorParameters<typeof Peer>[1]>;
 

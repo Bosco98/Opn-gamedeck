@@ -1,0 +1,42 @@
+@import "@fontsource/anton/latin-400.css";
+@import "@fontsource-variable/dm-sans/wght.css";
+
+/* Room entry for controllers and spectators. */
+:is(.prompt, .screen.room-entry) {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  overflow-y: auto;
+  padding: 24px;
+  gap: 14px;
+  background: linear-gradient(#06131a99, #06131afa 60%), url("/covers/platformer.webp") 65% center / cover;
+  color: #fffbf0;
+  text-align: center;
+  font: 500 16px/1.4 "DM Sans Variable", sans-serif;
+}
+:is(.prompt, .screen.room-entry) .brand {
+  font: 400 30px/1.2 Anton, sans-serif;
+  text-transform: uppercase;
+  transform: skewX(-6deg);
+  margin-bottom: 1em;
+}
+:is(.prompt, .screen.room-entry) h1 { font: 400 44px/1.1 Anton, sans-serif; text-transform: uppercase; }
+:is(.prompt, .screen.room-entry) p { max-width: 260px; color: #d0dfdf; margin-bottom: 10px; }
+:is(.prompt, .screen.room-entry) :is(input,button) {
+  width: min(100%, 290px);
+  padding: 14px;
+  border-radius: 9px;
+  font: inherit;
+  text-align: center;
+  flex-shrink: 0;
+}
+:is(.prompt, .screen.room-entry) input { border: 1px solid #ffffff55; background: #081317c9; color: inherit; }
+:is(.prompt, .screen.room-entry) input::placeholder { color: #b0bcbf; }
+:is(.prompt, .screen.room-entry) input.code { font-size: 24px; font-weight: 700; letter-spacing: .3em; text-transform: uppercase; }
+:is(.prompt, .screen.room-entry) button { color: #081317; background: #fffbf0; border: none; font-weight: 800; cursor: pointer; }
+:is(.prompt, .screen.room-entry) button:disabled { opacity: .65; }
+:is(.prompt, .screen.room-entry) :focus-visible { outline: 3px solid #ffbc56; outline-offset: 3px; }
+.screen .error { color: #ffbd98; }

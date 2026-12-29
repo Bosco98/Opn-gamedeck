@@ -42,7 +42,7 @@ const MAX_PLAYERS = 8;
 export class DeckSession {
   readonly session: HostSession;
 
-  private currentProfile = MENU_PROFILE;
+  private display: ProfilePayload = { profile: MENU_PROFILE, view: "lobby" };
   private crownId: string | null = null;
   private rosterListeners = new Set<() => void>();
   private crownInputListeners = new Set<(event: string, data: unknown) => void>();
@@ -98,8 +98,13 @@ export class DeckSession {
   }
 
   /** Tell every phone (now and on future joins/reconnects) which UI to render. */
+  setMenu(view: "library" | "lobby", game: { id: string; title: string }): void {
+    this.display = { profile: MENU_PROFILE, view, gameId: game.id, title: game.title };
+    for (const player of this.session.players) this.sendProfile(player);
+  }
+
   setProfile(profile: string): void {
-    this.currentProfile = profile;
+    this.display = { ...this.display, profile, view: "ingame" };
     for (const player of this.session.players) this.sendProfile(player);
   }
 
@@ -115,14 +120,16 @@ export class DeckSession {
     });
     this.sendProfile(player);
     this.refresh();
+    if (this.crownId !== player.id) this.sendCrown(player);
   }
 
   private sendProfile(player: Player): void {
-    player.send(MSG_PROFILE, { profile: this.currentProfile } satisfies ProfilePayload);
+    player.send(MSG_PROFILE, this.display);
   }
 
   private sendCrown(player: Player): void {
-    player.send(MSG_CROWN, { crown: player.id === this.crownId } satisfies CrownPayload);
+    const lead = this.session.players.find(p => p.id === this.crownId);
+    player.send(MSG_CROWN, { crown: player.id === this.crownId, leader: lead && lead.index + 1 } satisfies CrownPayload);
   }
 
   /** Recompute the crown and notify the UI + any phones whose crown flag flipped. */

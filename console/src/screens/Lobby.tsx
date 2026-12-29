@@ -5,6 +5,7 @@ import { RUNGS, type RungSetting } from "../broadcast/protocol";
 import type { RosterPlayer } from "../deck-session";
 
 interface Props {
+  onBrowse: () => void;
   joinUrl: string;
   roster: RosterPlayer[];
   maxPlayers: number;
@@ -18,6 +19,7 @@ interface Props {
 
 /** Join screen: QR + room code on the left, live player roster on the right. */
 export function Lobby({
+  onBrowse,
   joinUrl,
   roster,
   maxPlayers,
@@ -32,15 +34,17 @@ export function Lobby({
 
   useEffect(() => {
     if (canvasRef.current) {
-      void QRCode.toCanvas(canvasRef.current, joinUrl, { width: 220, margin: 0 });
+      void QRCode.toCanvas(canvasRef.current, joinUrl, { width: 480, margin: 4 });
     }
   }, [joinUrl]);
 
   return (
     <div className="lobby">
       <div className="join-card">
-        <canvas ref={canvasRef} />
-        <div className="url">{joinUrl}</div>
+        <h2>Join the game</h2>
+        <p>Scan this code with your phone.</p>
+        <canvas ref={canvasRef} aria-label="Scan to join" />
+        <a className="url" href={joinUrl} target="_blank" rel="noreferrer">Open controller</a>
       </div>
 
       <div className="players">
@@ -54,7 +58,7 @@ export function Lobby({
           >
             <span className="dot" style={{ background: player.color }} />
             <span className="who">
-              {player.crown ? "👑 " : ""}
+              {player.crown ? "Lead · " : ""}
               {player.name}
             </span>
             <span className="tag">
@@ -62,9 +66,10 @@ export function Lobby({
             </span>
           </div>
         ))}
-        {roster.length === 0 && <div className="empty-slots">Scan the code to plug in</div>}
+        {roster.length === 0 && <div className="empty-slots">Waiting for players…</div>}
+        <button className="primary" onClick={onBrowse}>Browse games</button>
+        <p>{roster.some(p => p.crown) ? "The lead player can press A to browse." : "You can also press Enter to browse."}</p>
       </div>
-
       <CastCard
         cast={cast}
         watchUrl={watchUrl}
@@ -74,15 +79,6 @@ export function Lobby({
         onRung={onRung}
       />
 
-      <div className="hint">
-        {roster.length === 0 ? (
-          <>Scan with your phone — it becomes the controller</>
-        ) : (
-          <>
-            <b>P1</b> press <b>A</b> to open the game library
-          </>
-        )}
-      </div>
     </div>
   );
 }
@@ -135,10 +131,10 @@ function CastCard({ cast, watchUrl, supported, onStart, onStop, onRung }: CastCa
       <div className="cast-card">
         <div className="cast-head">Share the screen</div>
         <div className="cast-note">
-          Let people watch from anywhere. They can grab a controller too.
+          Share a link with spectators.
         </div>
         <button className="cast-btn" onClick={onStart} disabled={cast?.status === "starting"}>
-          {cast?.status === "starting" ? "Waiting for you…" : "▶ Start casting"}
+          {cast?.status === "starting" ? "Waiting for you…" : "Start casting"}
         </button>
         {cast?.error && <div className="cast-error">{cast.error}</div>}
       </div>

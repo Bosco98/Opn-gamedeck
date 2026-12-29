@@ -25,7 +25,7 @@ export function GameStage({ game, curtain, onIframe }: Props) {
       {curtain && (
         <div className="curtain">
           <div className="wordmark">
-            <span className="opn">Opn</span>-gamedeck
+            Open<span>Deck</span>
           </div>
           <div className="loading">Inserting {game.title}…</div>
         </div>

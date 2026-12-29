@@ -80,6 +80,7 @@ class MemoryRoom implements HostTransport {
 
   accept(hostEnd: MemoryConnection): void {
     this.connections.add(hostEnd);
+    hostEnd.onClose(() => this.connections.delete(hostEnd));
     queueMicrotask(() => {
       for (const handler of [...this.connectionHandlers]) handler(hostEnd);
     });

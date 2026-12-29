@@ -13,12 +13,16 @@ export const OC_PREFIX = "oc:";
 export const MSG_PROFILE = "oc:profile";
 export interface ProfilePayload {
   profile: string;
+  view?: "lobby" | "library" | "ingame";
+  gameId?: string;
+  title?: string;
 }
 
 /** Host → controller: you do / don't hold the crown (player 1 rights). */
 export const MSG_CROWN = "oc:crown";
 export interface CrownPayload {
   crown: boolean;
+  leader?: number;
 }
 
 /** Host → controller: transient notice ("game is full", …). */

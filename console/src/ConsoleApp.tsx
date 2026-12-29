@@ -7,7 +7,6 @@ import { DeckSession, type RosterPlayer } from "./deck-session";
 import { INPUT_HOME } from "./oc-messages";
 import { loadRegistry, type GameEntry } from "./registry";
 import { sounds, unlockAudio } from "./audio";
-import { BootSplash } from "./screens/BootSplash";
 import { GameStage } from "./screens/GameStage";
 import { Library } from "./screens/Library";
 import { Lobby } from "./screens/Lobby";
@@ -49,10 +48,14 @@ export function ConsoleApp() {
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const goTo = (next: Phase) => {
+    if (next === "library" || next === "lobby") {
+      deckRef.current?.setMenu(next, gamesRef.current[cursorRef.current]);
+    }
     phaseRef.current = next;
     setPhase(next);
   };
   const moveCursorTo = (index: number) => {
+    if (phaseRef.current === "library") deckRef.current?.setMenu("library", gamesRef.current[index]);
     cursorRef.current = index;
     setCursor(index);
   };
@@ -65,14 +68,29 @@ export function ConsoleApp() {
 
   /* ---------------- power on ---------------- */
 
+  // Show the catalog before opening the network session.
+  const catalog = useRef<Promise<GameEntry[]> | null>(null);
+  function getGames() {
+    return catalog.current ??= loadRegistry().then(entries => {
+      if (!entries.length) throw new Error("No games available");
+      gamesRef.current = entries;
+      setGames(entries);
+      return entries;
+    }).catch(error => {
+      catalog.current = null;
+      throw error;
+    });
+  }
+
+  useEffect(() => { void getGames().catch(console.error); }, []);
+
   const powerOn = async () => {
     setStarting(true);
     unlockAudio();
     void document.documentElement.requestFullscreen?.().catch(() => {});
     try {
-      const [session, registry] = await Promise.all([DeckSession.create(), loadRegistry()]);
-      gamesRef.current = registry;
-      setGames(registry);
+      await getGames();
+      const session = await DeckSession.create();
       deckRef.current = session;
       setDeck(session);
 
@@ -101,8 +119,9 @@ export function ConsoleApp() {
       goTo("lobby");
     } catch (err) {
       console.error(err);
+      showToast("Check your connection and try again.");
+    } finally {
       setStarting(false);
-      showToast("Couldn't start the deck — check your connection and tap again");
     }
   };
 
@@ -159,9 +178,23 @@ export function ConsoleApp() {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const key = event.key;
-      if (key === "ArrowLeft") handleMenuInput("navigate", { dir: "left" });
-      else if (key === "ArrowRight") handleMenuInput("navigate", { dir: "right" });
-      else if (key === "Enter") handleMenuInput("confirm", {});
+      if (key === "Enter" && event.repeat) {
+        event.preventDefault();
+        return;
+      }
+      if (key === "Enter" && event.target instanceof Element && event.target.closest("button, a")) return;
+      if ((key === "ArrowLeft" || key === "ArrowRight") &&
+          (phaseRef.current === "library" || phaseRef.current === "boot")) {
+        event.preventDefault();
+        navigate(key === "ArrowLeft" ? "left" : "right");
+        document.querySelector<HTMLButtonElement>(".primary")?.focus({ preventScroll: true });
+        return;
+      }
+      if (phaseRef.current === "boot") {
+        if (key === "Enter" && !event.repeat) document.querySelector<HTMLButtonElement>(".primary")?.click();
+        return;
+      }
+      if (key === "Enter") handleMenuInput("confirm", {});
       else if (key === "Backspace") handleMenuInput("back", {});
       else if (key === "Escape" && phaseRef.current === "ingame") {
         // Phones in play own the eject decision; Esc only works without them.
@@ -195,11 +228,13 @@ export function ConsoleApp() {
     if (!iframe || !game || !session) return;
     if (bridgedIframeRef.current === iframe) return;
     bridgedIframeRef.current = iframe;
+    // The same game can open again before the previous bridge settles.
+    const current = () => bridgedIframeRef.current === iframe;
 
     void (async () => {
       try {
         const bridge = await connectToBridgedGame(iframe, { origin: game.origin });
-        if (phaseRef.current !== "ingame" || activeGameRef.current !== game) {
+        if (!current()) {
           bridge.close();
           return;
         }
@@ -212,8 +247,9 @@ export function ConsoleApp() {
         cartridgeRef.current = cartridge;
         cartridge.start();
         session.setProfile(game.profile);
-        setTimeout(() => setCurtain(false), CURTAIN_MAX_MS);
+        setTimeout(() => { if (current()) setCurtain(false); }, CURTAIN_MAX_MS);
       } catch (err) {
+        if (!current()) return;
         console.error(err);
         eject("Couldn't start the game");
       }
@@ -227,7 +263,6 @@ export function ConsoleApp() {
     activeGameRef.current = null;
     setActiveGame(null);
     setCurtain(false);
-    deckRef.current?.setProfile("menu");
     sounds.back();
     goTo("library");
     if (message) showToast(message);
@@ -236,13 +271,25 @@ export function ConsoleApp() {
   /* ---------------- render ---------------- */
 
   return (
-    <div className="shell">
-      {phase === "boot" && <BootSplash starting={starting} onPowerOn={() => void powerOn()} />}
+    <div className={`shell phase-${phase}`}>
+      {phase !== "ingame" && games[cursor] && (
+        <img className="art" key={games[cursor].id} src={games[cursor].cover} alt="" />
+      )}
+      {(phase === "boot" || phase === "library") && (
+        <Library
+          games={games}
+          cursor={cursor}
+          starting={starting}
+          onSelect={moveCursorTo}
+          onConfirm={() => phase === "boot" ? void powerOn() : launch(games[cursor])}
+          onBack={phase === "library" ? () => handleMenuInput("back", {}) : undefined}
+        />
+      )}
 
       {phase !== "boot" && phase !== "ingame" && deck && (
         <div className="topbar">
           <div className="wordmark">
-            <span className="opn">Opn</span>-gamedeck
+            Open<span>Deck</span>
           </div>
           <div className="room">
             ROOM <b>{deck.code}</b>
@@ -252,6 +299,7 @@ export function ConsoleApp() {
 
       {phase === "lobby" && deck && (
         <Lobby
+          onBrowse={() => handleMenuInput("confirm", {})}
           joinUrl={deck.joinUrl}
           roster={roster}
           maxPlayers={MAX_PLAYERS}
@@ -263,7 +311,6 @@ export function ConsoleApp() {
           onRung={setCastRung}
         />
       )}
-      {phase === "library" && <Library games={games} cursor={cursor} />}
       {phase === "ingame" && activeGame && (
         <GameStage game={activeGame} curtain={curtain} onIframe={handleIframe} />
       )}

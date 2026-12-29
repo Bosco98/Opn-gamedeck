@@ -59,10 +59,10 @@ function renderRoomPrompt(): void {
   const screen = document.createElement("div");
   screen.className = "prompt";
   screen.innerHTML = `
-    <div class="brand">Opn-gamedeck</div>
-    <h1>Watch a deck</h1>
+    <div class="brand">OpenDeck</div>
+    <h1>Watch a game</h1>
     <p>Enter the room code shown on the big screen.</p>
-    <input class="code" maxlength="4" placeholder="ABCD" autocomplete="off" autocapitalize="characters" />
+    <input class="code" aria-label="Room code" maxlength="4" placeholder="ABCD" autocomplete="off" autocapitalize="characters" />
     <button>Watch</button>
   `;
   document.body.appendChild(screen);
@@ -227,7 +227,7 @@ function renderStage(room: string) {
     <video class="screen" autoplay playsinline muted></video>
 
     <div class="status">
-      <div class="brand">Opn-gamedeck</div>
+      <div class="brand">OpenDeck</div>
       <div class="status-title"></div>
       <div class="status-detail"></div>
     </div>

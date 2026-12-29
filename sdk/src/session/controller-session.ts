@@ -118,15 +118,21 @@ export class ControllerSession {
 
   /** @internal */
   attach(connection: NetworkConnection, welcome: WelcomeMessage, buffered: HostMessage[]): void {
+    const initial = !this.playerId;
     this.connection = connection;
     this.playerId = welcome.playerId;
     this.playerIndex = welcome.index;
     this.resumeToken = welcome.resume;
     storeResumeToken(this.room, welcome.resume);
 
+    // Allow callers awaiting join() to subscribe before the first delivery.
+    // Keep later messages in order until the initial queue drains.
+    let pending = initial && buffered.length > 0;
     const offMessage = connection.onMessage((raw) => {
       const message = parseMessage<HostMessage>(raw);
-      if (message) this.handleMessage(message);
+      if (!message) return;
+      if (pending) buffered.push(message);
+      else this.handleMessage(message);
     });
     const offClose = connection.onClose(() => this.handleConnectionLost(connection));
     this.detachConnection = () => {
@@ -134,7 +140,15 @@ export class ControllerSession {
       offClose();
     };
 
-    for (const message of buffered) this.handleMessage(message);
+    const flush = () => {
+      pending = false;
+      for (const message of buffered.splice(0)) {
+        if (this.connection !== connection) break;
+        this.handleMessage(message);
+      }
+    };
+    if (pending) setTimeout(flush, 0);
+    else flush();
   }
 
   /** @internal */
@@ -177,6 +191,10 @@ export class ControllerSession {
     while (this.status === "reconnecting" && Date.now() < deadline) {
       try {
         const connection = await this.adapter.join(this.room);
+        if (this.status !== "reconnecting") {
+          connection.close();
+          return;
+        }
         const { welcome, takeover } = await handshake(connection, {
           t: "hello",
           profile: this.profile,
@@ -190,7 +208,7 @@ export class ControllerSession {
         const buffered = takeover();
         this.status = "connected";
         this.attach(connection, welcome, buffered);
-        this.emitter.emit("reconnect", undefined);
+        if (this.connection === connection) this.emitter.emit("reconnect", undefined);
         return;
       } catch (error) {
         if (error instanceof JoinRejectedError) break; // host said no — retrying won't help
@@ -239,26 +257,35 @@ export async function joinControllerSession(
   session.attach(connection, welcome, takeover());
 
   if (options.mount) {
-    const profile = getProfile(options.controller);
-    if (profile.render) {
-      let surface = options.mount;
-      let uninstallLandscape: (() => void) | null = null;
-      if (options.landscape ?? true) {
-        const lock = installLandscapeLock(options.mount);
-        surface = lock.surface;
-        uninstallLandscape = lock.cleanup;
+    let uninstallLandscape: (() => void) | undefined;
+    try {
+      const profile = getProfile(options.controller);
+      if (profile.render) {
+        let surface = options.mount;
+        if (options.landscape ?? true) {
+          const lock = installLandscapeLock(options.mount);
+          surface = lock.surface;
+          uninstallLandscape = lock.cleanup;
+        }
+        const cleanup = profile.render(surface, {
+          emit: (event, data) => session.sendInput(String(event), data),
+          playerIndex: session.playerIndex,
+          room,
+          onMessage: (listener) =>
+            session.on("message", ({ type, data }) => listener(type, data)),
+        });
+        session.setRenderer(() => {
+          try {
+            cleanup();
+          } finally {
+            uninstallLandscape?.();
+          }
+        });
       }
-      const cleanup = profile.render(surface, {
-        emit: (event, data) => session.sendInput(String(event), data),
-        playerIndex: session.playerIndex,
-        room,
-        onMessage: (listener) =>
-          session.on("message", ({ type, data }) => listener(type, data)),
-      });
-      session.setRenderer(() => {
-        cleanup();
-        uninstallLandscape?.();
-      });
+    } catch (error) {
+      session.leave();
+      uninstallLandscape?.();
+      throw error;
     }
   }
 

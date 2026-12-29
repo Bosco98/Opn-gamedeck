@@ -6,7 +6,7 @@ import { syntheticRotation } from "../ui/landscape";
  * Tilt profile — gyro steering (hold the phone like a steering wheel) +
  * left/right triggers + A/B buttons. Built for racing games.
  *
- * Steering comes from `deviceorientation`. On browsers that gate motion
+ * Steering comes from `deviceorientation` or a touch slider. On browsers that gate motion
  * sensors behind a permission prompt (iOS Safari), the UI shows an
  * "enable tilt" overlay first — the permission request must run inside
  * a user gesture.
@@ -359,11 +359,12 @@ function renderTilt(container: HTMLElement, ctx: RenderContext<TiltEvents>): () 
         </div>
         <div class="oct-gears" data-oc="gears" hidden></div>
         <div class="oct-hint">TILT TO STEER · TAP GAUGE TO RECENTER</div>
+        <button class="oct-touch-mode" hidden>Switch to tilt</button>
         <div class="oct-overlay" data-oc="overlay" role="dialog" aria-labelledby="oct-motion-title">
           <div class="oct-overlay-title" id="oct-motion-title" data-oc="motion-title">Turn on tilt steering?</div>
-          <div class="oct-overlay-note" data-oc="motion-help" aria-live="polite">Hold your phone sideways like a steering wheel. Tap Enable, then choose Allow if your phone asks. Brake and Gas stay available.</div>
-          <button class="oct-enable" data-oc="enable">ENABLE TILT</button>
-          <button class="oct-skip" data-oc="skip">NOT NOW</button>
+          <div class="oct-overlay-note" data-oc="motion-help" aria-live="polite">Hold your phone sideways. Allow motion access to steer by tilting, or use touch controls.</div>
+          <button class="oct-enable" data-oc="enable">Enable tilt</button>
+          <button class="oct-skip" data-oc="skip">Use touch steering</button>
         </div>
       </div>
       <div class="oct-side">
@@ -406,6 +407,12 @@ function renderTilt(container: HTMLElement, ctx: RenderContext<TiltEvents>): () 
     ctx.emit("tilt", { value });
   };
 
+  const showSteering = (value: number) => {
+    const range = gauge.clientWidth / 2 - needle.offsetWidth / 2 - 4;
+    needle.style.transform = `translate(-50%, -50%) translateX(${value * range}px)`;
+    emitTilt(value);
+  };
+
   const onOrientation = (event: DeviceOrientationEvent) => {
     const raw = readSteeringAngle(event);
     if (raw === null) return;
@@ -424,9 +431,7 @@ function renderTilt(container: HTMLElement, ctx: RenderContext<TiltEvents>): () 
     if (Math.abs(value) < TILT_DEADZONE) value = 0;
     value = Math.round(value * 100) / 100;
 
-    const range = gauge.clientWidth / 2 - needle.offsetWidth / 2 - 4;
-    needle.style.transform = `translate(-50%, -50%) translateX(${value * range}px)`;
-    emitTilt(value);
+    showSteering(value);
   };
 
   const startSensor = () => {
@@ -471,19 +476,60 @@ function renderTilt(container: HTMLElement, ctx: RenderContext<TiltEvents>): () 
   // The overlay sits over steering only, so Brake, Gas, A, and B remain usable
   // while the player decides whether to enable the motion sensor.
   const skip = container.querySelector<HTMLElement>('[data-oc="skip"]')!;
+  const switchToTilt = container.querySelector<HTMLButtonElement>(".oct-touch-mode")!;
+  let steeringPointer: number | null = null;
+
+  const releaseSteering = () => {
+    steeringPointer = null;
+    showSteering(0);
+  };
+  const steer = (event: PointerEvent) => {
+    const box = gauge.getBoundingClientRect();
+    const offset = syntheticRotation() === 90
+      ? event.clientY - box.top - box.height / 2
+      : event.clientX - box.left - box.width / 2;
+    const range = Math.max(1, gauge.clientWidth / 2 - needle.offsetWidth / 2 - 4);
+    showSteering(Math.max(-1, Math.min(1, offset / range)));
+  };
+  gauge.addEventListener("pointerdown", (event) => {
+    if (switchToTilt.hidden || steeringPointer !== null) return;
+    steeringPointer = event.pointerId;
+    gauge.setPointerCapture(event.pointerId);
+    steer(event);
+  }, { signal });
+  gauge.addEventListener("pointermove", (event) => {
+    if (event.pointerId === steeringPointer) steer(event);
+  }, { signal });
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"] as const) {
+    gauge.addEventListener(type, (event) => {
+      if (event.pointerId === steeringPointer) releaseSteering();
+    }, { signal });
+  }
   skip.addEventListener("click", () => {
+    clearTimeout(sensorTimer);
+    removeEventListener("deviceorientation", onOrientation);
+    sensorListening = false;
     overlay.hidden = true;
+    enable.disabled = false;
+    enable.textContent = "Enable tilt";
+    switchToTilt.hidden = false;
+    status.textContent = "TOUCH";
+    status.classList.remove("oct-chip-warn");
+    hint.textContent = "Drag to steer. Release to centre.";
+  }, { signal });
+  switchToTilt.addEventListener("click", () => {
+    releaseSteering();
+    switchToTilt.hidden = true;
+    overlay.hidden = false;
     status.textContent = "TILT OFF";
-    hint.textContent = "TILT OFF — TAP GAUGE TO ENABLE STEERING";
+    hint.textContent = "Tap the gauge to centre the steering.";
   }, { signal });
   for (const type of ["touchstart", "touchend"] as const) {
-    skip.addEventListener(type, (event) => event.stopPropagation(), { signal });
+    for (const button of [skip, switchToTilt]) {
+      button.addEventListener(type, (event) => event.stopPropagation(), { signal });
+    }
   }
 
-  // After skipping, the gauge is the way back to the permission prompt.
-  gauge.addEventListener("pointerdown", () => {
-    if (!gotReading && overlay.hidden) overlay.hidden = false;
-  }, { signal });
   // iOS only allows requestPermission() from a click/touchend-time gesture.
   // Keep this button's touch events away from the container guards so the
   // synthetic click is not suppressed.
@@ -498,6 +544,7 @@ function renderTilt(container: HTMLElement, ctx: RenderContext<TiltEvents>): () 
       const state = typeof requestPermission === "function"
         ? await requestPermission()
         : "granted";
+      if (signal.aborted || !switchToTilt.hidden) return;
       if (state !== "granted") throw new Error("permission denied");
       overlay.hidden = true;
       startSensor();

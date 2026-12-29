@@ -10,7 +10,7 @@
       "id": "platformer",
       "title": "Emberwick",
       "tagline": "The last flame \u00b7 a story platformer",
-      "cover": "covers/platformer.svg",
+      "cover": "covers/platformer.webp",
       "url": "https://bosco98.github.io/game-platformer/",
       "profile": "classic",
       "maxPlayers": 4
@@ -19,7 +19,7 @@
       "id": "racing",
       "title": "Tilt Grand Prix",
       "tagline": "Your phone is the wheel",
-      "cover": "covers/racing.svg",
+      "cover": "covers/racing.webp",
       "url": "https://bosco98.github.io/game-racing/",
       "profile": "tilt",
       "maxPlayers": 8
@@ -28,7 +28,7 @@
       "id": "fighter",
       "title": "Night Market Throwdown",
       "tagline": "Two phones enter · 1v1 street fighting",
-      "cover": "covers/fighter.svg",
+      "cover": "covers/fighter.webp",
       "url": "https://bosco98.github.io/game-fighter/",
       "profile": "classic",
       "maxPlayers": 8
