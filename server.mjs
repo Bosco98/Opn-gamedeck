@@ -31,7 +31,7 @@ const MOUNTS = [
 const REQUIRED = [
   { file: "sdk/dist/opencontrol.js", fix: "cd sdk && npm install && npm run build" },
   { file: "console/dist/index.html", fix: "cd console && npm ci && npm run build" },
-  ...["emberwick", "tilt-grand-prix", "night-market-throwdown"].map(name => ({
+  ...["emberwick", "tilt-grand-prix", "night-market-throwdown", "breakwater"].map(name => ({
     file: `console/dist/games/${name}/index.html`,
     fix: "npm --prefix games ci && npm --prefix games run build && npm --prefix console run build",
   })),

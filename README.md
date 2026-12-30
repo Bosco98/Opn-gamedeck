@@ -1,6 +1,6 @@
 # Opn-gamedeck
 
-OpenDeck runs games on a shared screen. Choose a game and select Play. All three games support a keyboard, mouse or standard browser gamepad. Connect a phone only when you want to use it.
+OpenDeck runs games on a shared screen. Choose a game and select Play. All four games support a keyboard, mouse or standard browser gamepad. Connect a phone only when you want to use it.
 
 [Open the live deck](https://bosco98.github.io/Opn-gamedeck/)
 
@@ -14,6 +14,7 @@ Each game has its own entry page, simulation, renderer, tests and art.
 | [Emberwick](games/emberwick/) | Solo or two-player co-op | Classic |
 | [Tilt Grand Prix](games/tilt-grand-prix/) | Solo or split screen against computer drivers | Tilt or touch |
 | [Night Market Throwdown](games/night-market-throwdown/) | Computer opponent or two phones | Classic |
+| [Breakwater](games/breakwater/) | Solo, twelve coastal sports | Motion or touch |
 
 ## Run the deck locally
 
@@ -33,7 +34,7 @@ Open http://localhost:8080/ in a WebGL 2 browser. Local play uses the files on t
 - Select Mouse inside a game to enable pointer steering. The center is neutral. Click the game's start button to begin.
 - Use Esc, the gamepad Select / View button, or Library to return. In Night Market Throwdown, Esc closes the move list or leaves practice first.
 - For phones, open the server's Network address on the main screen. Choose Connect phone or press P, then scan the QR code. Phone pairing needs internet access. Use touch steering if tilt is unavailable. Choose Browse games to return. The lead phone can hold Home to return from a game. The room stays connected when you switch games.
-- For game development, run `npm --prefix games run dev` and open `http://localhost:5176/emberwick/`, `/tilt-grand-prix/` or `/night-market-throwdown/` for standalone keyboard play.
+- For game development, run `npm --prefix games run dev` and open `http://localhost:5176/emberwick/`, `/tilt-grand-prix/` `/night-market-throwdown/` or `/breakwater/` for standalone keyboard play.
 
 See [Game integration](docs/game-integration.md) for build order and tests.
 
@@ -92,7 +93,7 @@ Limits worth knowing:
 ## What the SDK gives you
 
 - **Sessions** — room codes, join/leave/reconnect, player slots. Never write lobby code.
-- **Controller profiles** — versioned, strongly-typed event contracts (`classic`, `arcade`, `tilt`, `menu`) with built-in touch UIs.
+- **Controller profiles** — versioned, strongly-typed event contracts (`classic`, `arcade`, `tilt`, `motion`, `menu`) with built-in touch UIs.
 - **Networking abstraction** — PeerJS adapter by default; the `NetworkAdapter` interface makes transports swappable (WebSocket, native WebRTC, …).
 - **Console bridge** — `isConsoleEmbedded()` / `ConsoleBridgeAdapter` / `connectToBridgedGame()` let any SDK game run as a cartridge inside a console shell.
 - **Bidirectional channel** — controllers send input; the host can vibrate phones and push messages back.

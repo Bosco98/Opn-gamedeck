@@ -1,6 +1,11 @@
 import type { GameEntry } from "../registry";
 
 const controls: Record<string, string[]> = {
+  breakwater: [
+    "WASD or arrows to aim. Space and Shift control A and B. P pauses. Y returns to the event list.",
+    "Use the stick or D-pad to aim, A / × and B / ○ for actions. Start pauses. Y / △ opens events.",
+    "Move to aim, left click for A and right click for B. Click an event to select it."
+  ],
   platformer: [
     "← → move · Space jump · Shift dash · E flare · P pause",
     "Left stick to move. A / × jumps, B / ○ dashes, X / □ fires a flare. Start pauses.",
@@ -41,7 +46,7 @@ export function Controls({ game }: { game: GameEntry }) {
         <h3>Phone</h3>
         <p>
           Choose Connect phone in the library and scan the QR code. Hold Home on the lead phone to
-          return.
+          return. {game.id==="breakwater" && "Tap Enable motion and hold still to center. Keep a firm grip and use small wrist movements."}
         </p>
       </section>
     </dialog>

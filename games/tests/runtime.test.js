@@ -7,6 +7,7 @@ import { bindPlayers } from "../runtime.js";
 for (const [controller, event, data] of [
   ["classic", "move", { x: -1, y: 0 }],
   ["tilt", "trigger", { side: "right", value: 1 }],
+  ["motion", "motion", { x: 0.1, y: -0.3, swing: 0.8, spin: -0.5 }],
 ]) {
   test(controller + " preserves slots, releases held input and handles replacement", async (t) => {
     const adapter = new MemoryAdapter();

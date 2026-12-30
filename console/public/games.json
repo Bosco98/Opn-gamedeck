@@ -32,6 +32,15 @@
       "url": "games/night-market-throwdown/index.html",
       "profile": "classic",
       "maxPlayers": 2
+    },
+    {
+      "id": "breakwater",
+      "title": "Breakwater",
+      "tagline": "12 coastal sports · Motion or touch",
+      "cover": "covers/breakwater.webp",
+      "url": "games/breakwater/index.html",
+      "profile": "motion",
+      "maxPlayers": 1
     }
   ]
 }

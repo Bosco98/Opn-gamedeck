@@ -127,3 +127,9 @@ src/
 
 Single package externally; modular internally. Philosophy: the developer
 builds a game, not an infrastructure project.
+
+## Motion controller in 0.3.0
+
+Use the `motion` profile for two-axis aim and wrist gestures. The built-in controller asks for sensor access on a tap in a secure context. It centers on the first valid sample and after screen rotation. It keeps the touch stick available when permissions or sensors are missing.
+
+The `motion` event contains normalized `x`, `y` and `spin` from −1 to 1. Positive Y points down. A nonzero `swing` is a stroke peak from 0 to 1. Handle touch input through `move` and `buttonDown` or `buttonUp` for A, B and Y. Send `motion:labels` with string fields `title`, `a` and `b` to name the actions for each event. The separate `tilt` profile still supplies single-axis steering.

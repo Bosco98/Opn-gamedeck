@@ -176,6 +176,7 @@ html, body {
   font-family: "DM Sans Variable", sans-serif;
   background: var(--ink) var(--cover) center 48% / cover;
 }
+.remote[data-game="breakwater"] { --cover: url("/covers/breakwater.webp"); }
 .remote[data-game="racing"] { --cover: url("/covers/racing.webp"); }
 .remote[data-game="fighter"] { --cover: url("/covers/fighter.webp"); }
 .remote .profile-mount {
@@ -344,3 +345,6 @@ html, body {
 .remote .paddles { display:flex; justify-content:space-between; width:min(100%,340px); gap:10px; }
 .remote .paddles button { flex:1; height:clamp(42px,14vmin,66px); border:1px solid #d5ffff56; color:var(--paper); background:#0b1f2add; font:700 29px/1 system-ui; border-radius:14px; touch-action:none; }
 .remote .paddles button:active { background:#a4e5df; color:var(--ink); }
+
+/* The motion profile owns its center column, including calibration. */
+.remote[data-game=breakwater][data-view=ingame] .remote-copy { display:none; }

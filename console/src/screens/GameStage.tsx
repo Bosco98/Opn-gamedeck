@@ -29,12 +29,13 @@ export function GameStage({ game, curtain, hasPhones, onEject, onIframe }: Props
   }
   const race = game.id === "racing",
     fight = game.id === "fighter";
-  const help = race
+  const sports=game.id==="breakwater";
+  const help = sports?"Move to aim · Left A · Right B":race
     ? "Left gas · Right brake · Both drift · Middle nitro · Scroll shifts"
     : fight
       ? "Move to walk, jump or duck · Left punch · Right kick · Middle guard · Wheel skill"
       : "Move to walk · Left jump · Right dash · Middle flare";
-  const buttons = race
+  const buttons = sports?{y:"Events"}:race
     ? { a: "Nitro", b: "Drift" }
     : fight
       ? { x: "Guard", y: "Skill" }

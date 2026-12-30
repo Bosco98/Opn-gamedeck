@@ -21,6 +21,7 @@
 import { arcadeProfile } from "./profiles/arcade";
 import { classicProfile, type ClassicEvents } from "./profiles/classic";
 import { menuProfile } from "./profiles/menu";
+import { motionProfile } from "./profiles/motion";
 import { tiltProfile } from "./profiles/tilt";
 import { registerProfile } from "./profiles/registry";
 import { PeerJSAdapter } from "./networking/peerjs-adapter";
@@ -40,6 +41,7 @@ import type { EventMap } from "./types";
 registerProfile(classicProfile);
 registerProfile(arcadeProfile);
 registerProfile(tiltProfile);
+registerProfile(motionProfile);
 registerProfile(menuProfile);
 
 /**
@@ -100,6 +102,7 @@ export { classicProfile } from "./profiles/classic";
 export type { ClassicEvents, ClassicButton } from "./profiles/classic";
 export { arcadeProfile } from "./profiles/arcade";
 export type { ArcadeEvents, ArcadeButton } from "./profiles/arcade";
+export { motionProfile, rotateAxes, gesture, type MotionEvents } from "./profiles/motion";
 export { tiltProfile } from "./profiles/tilt";
 export type { TiltEvents, TiltButton } from "./profiles/tilt";
 export { menuProfile } from "./profiles/menu";

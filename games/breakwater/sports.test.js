@@ -1,0 +1,89 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { PerspectiveCamera, Scene } from "three";
+import { archery, disc, golf } from "./precision.js";
+import { canoe, wakeboard, powerboat } from "./water.js";
+import { bowling, basketball, tennis } from "./courts.js";
+import { flight } from "./flight.js";
+import { cycling } from "./cycling.js";
+import { fencing } from "./fencing.js";
+
+const neutral = {
+  x: 0,
+  y: 0,
+  press: false,
+  release: false,
+  alt: false,
+  a: false,
+  b: false,
+  swing: 0,
+  spin: 0,
+  motion: false,
+};
+function match(make) {
+  const camera = new PerspectiveCamera(49, 16 / 9, 0.05, 600),
+    results = [],
+    notes = [];
+  const tick = make({
+    scene: new Scene(),
+    camera,
+    fx() {},
+    note(text) {
+      notes.push(text);
+    },
+    finish(score, detail) {
+      results.push({ score, detail });
+    },
+  });
+  const preview = tick(0, neutral);
+  assert.ok(preview.hint);
+  assert.equal(results.length, 0);
+  return { tick, camera, results, notes };
+}
+
+for (const [name, make] of Object.entries({
+  archery,
+  disc,
+  golf,
+  canoe,
+  wakeboard,
+  powerboat,
+  bowling,
+  basketball,
+  tennis,
+  flight,
+  cycling,
+  fencing,
+})) {
+  test(name + " has a playable preview, motion input, finite score and fresh replay", () => {
+    const { tick, camera, results } = match(make);
+    for (let frame = 0; frame < 120 * 125 && !results.length; frame++) {
+      const u = {
+        ...neutral,
+        motion: true,
+        swing: frame % 66 === 1 ? 0.72 : 0,
+        x: Math.sin(frame / 145) * 0.36,
+      };
+      if (name === "powerboat") u.a = true;
+      const state = tick(1 / 120, u);
+      assert.ok(Number.isFinite(state.score));
+      if (frame % 120 === 0) assert.ok(camera.position.toArray().every(Number.isFinite));
+    }
+    assert.equal(results.length, 1);
+    assert.ok(Number.isFinite(results[0].score) && results[0].score >= 0);
+    assert.ok(results[0].detail);
+    const fresh = match(make);
+    assert.equal(fresh.tick(0, neutral).score, 0);
+  });
+}
+test("disc release marker tracks pitch", () => {
+  const { tick } = match(disc);
+  const initial = tick(0, neutral).target;
+  for (let i = 0; i < 100; i++) tick(1 / 120, { ...neutral, y: -1 });
+  assert.ok(tick(0, neutral).target < initial);
+});
+test("holding dive cannot repeatedly penalize one wave strike", () => {
+  const { tick, notes } = match(flight);
+  for (let i = 0; i < 120 * 20; i++) tick(1 / 120, { ...neutral, a: true });
+  assert.equal(notes.filter((s) => s.includes("Wave strike")).length, 1);
+});

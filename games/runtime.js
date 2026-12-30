@@ -24,6 +24,9 @@ export function connect({ game, playing, profile, maxPlayers = 2, ...callbacks }
       .catch((error) => console.error("Game controller connection failed", error));
   }
   return {
+    send(slot, type, data) {
+      session?.players.find((p) => p.index === slot && p.status === "connected")?.send(type, data);
+    },
     vibrate(slot, pattern) {
       session?.players.find((p) => p.index === slot && p.status === "connected")?.vibrate(pattern);
     },

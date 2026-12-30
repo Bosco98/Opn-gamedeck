@@ -1,0 +1,393 @@
+import * as T from "three";
+import { connect } from "../runtime.js";
+import { createMix } from "../../audio/mix.js";
+import { events } from "./events.js";
+import { coast } from "./coast.js";
+import { sea } from "./surface.js";
+import { particles } from "./particles.js";
+import { sailplane } from "./flight.js";
+const $ = (id) => document.getElementById(id);
+const { unlock, hit } = createMix();
+const renderer = new T.WebGLRenderer({
+  canvas: $("world"),
+  antialias: true,
+  powerPreference: "high-performance",
+});
+renderer.toneMapping = T.ACESFilmicToneMapping;
+const camera = new T.PerspectiveCamera(49, 1, 0.05, 600);
+let scene,
+  sky,
+  water,
+  cloud,
+  step,
+  model,
+  phase = "menu",
+  elapsed = 0,
+  current = 0,
+  message = 0,
+  stick = 0;
+const key = "breakwater.records.v1";
+let best = {};
+try {
+  best = JSON.parse(localStorage.getItem(key)) || {};
+} catch {}
+const input = {},
+  keys = new Set();
+function neutral() {
+  keys.clear();
+  Object.assign(input, {
+    x: 0,
+    y: 0,
+    a: false,
+    b: false,
+    motion: false,
+    press: false,
+    release: false,
+    alt: false,
+    swing: 0,
+    spin: 0,
+  });
+  stick = 0;
+}
+neutral();
+function resize() {
+  const aspect = innerWidth / innerHeight;
+  camera.aspect = aspect;
+  camera.fov = aspect < 1.28 ? Math.min(94, (49 * 1.28) / aspect) : 49;
+  camera.updateProjectionMatrix();
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5, 1550 / innerWidth));
+  renderer.setSize(innerWidth, innerHeight, false);
+}
+addEventListener("resize", resize);
+resize();
+function setup() {
+  if (scene) {
+    const freed = new Set();
+    function dispose(item) {
+      if (item && !freed.has(item)) {
+        freed.add(item);
+        item.dispose?.();
+      }
+    }
+    scene.traverse((o) => {
+      dispose(o.geometry);
+      dispose(o.shadow);
+      for (const m of [o.material].flat())
+        if (m) {
+          for (const value of Object.values(m)) if (value?.isTexture) dispose(value);
+          for (const u of Object.values(m.uniforms || {})) if (u.value?.isTexture) dispose(u.value);
+          dispose(m);
+        }
+    });
+  }
+  scene = new T.Scene();
+  sky = coast(scene, renderer);
+  water = sea(scene);
+  cloud = particles(scene);
+  camera.zoom = 1;
+  camera.up.set(0, 1, 0);
+  resize();
+  model = null;
+  step = null;
+}
+const actions = {
+  archery: ["Draw", "Reset"],
+  basketball: ["Shoot", "Bank"],
+  canoe: ["Left", "Right"],
+  flight: ["Dive", "Brake"],
+  bowling: ["Roll", ""],
+  golf: ["Swing", "Reset"],
+  powerboat: ["Gas", "Brake"],
+  fencing: ["Lunge", "Parry"],
+  tennis: ["Return", "Corner"],
+  disc: ["Throw", "Reset"],
+  cycling: ["Pedal", "Sprint"],
+  wakeboard: ["Spin", ""],
+};
+function syncPhone() {
+  const sport = events[current];
+  const [a, b] =
+    phase === "play"
+      ? actions[sport.id]
+      : phase === "menu"
+        ? ["Select", ""]
+        : [phase === "ready" ? "Play" : phase === "pause" ? "Resume" : "Retry", "Events"];
+  remote.send(0, "motion:labels", { title: phase === "menu" ? "Breakwater" : sport.title, a, b });
+}
+function switchTo(p) {
+  neutral();
+  phase = p;
+  syncPhone();
+  $("harbor").hidden = p !== "menu";
+  $("panel").hidden = p === "menu" || p === "play";
+  $("hud").hidden = p !== "play";
+  $("note").textContent = "";
+  message = 0;
+}
+const buttons = events.map(({ title, path }, i) => {
+  const b = document.createElement("button");
+  b.innerHTML =
+    '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="' +
+    path +
+    '"/></svg>' +
+    title +
+    "<small></small>";
+  b.onclick = () => {
+    select(i);
+    begin();
+  };
+  $("grid").append(b);
+  return b;
+});
+function select(i) {
+  current = (i + events.length) % events.length;
+  buttons.forEach((b, j) => {
+    b.classList.toggle("chosen", j === current);
+    b.setAttribute("aria-pressed", String(j === current));
+    b.lastChild.textContent = best[events[j].id] ?? "";
+  });
+  hit(390, 260, 0.07, 0.055);
+}
+function menu() {
+  switchTo("menu");
+  select(current);
+  $("season").textContent = events.filter((e) => e.id in best).length + " / 12 events completed";
+  setup();
+  model = sailplane(scene);
+}
+function note(text, sound = "hit") {
+  $("note").textContent = text;
+  message = 1.08;
+  if (sound === "bell") {
+    hit(840, 1020, 0.2, 0.15);
+    hit(1810, 1700, 0.22, 0.05);
+  } else if (sound === "splash") hit(4200, 320, 0.34, 0.2, 1.1);
+  else if (sound === "miss") hit(200, 64, 0.25, 0.17);
+  else {
+    hit(180, 68, 0.14, 0.26);
+    hit(2300, 540, 0.08, 0.2, 2);
+  }
+  remote.vibrate(0, sound === "bell" ? [25, 40, 25] : 24);
+}
+function show(p, title, tip, record, button) {
+  switchTo(p);
+  $("kicker").textContent =
+    events[current].title +
+    "   /   " +
+    (p === "ready" ? "HOW TO PLAY" : p === "pause" ? "TIME OUT" : "FINAL SCORE");
+  $("title").textContent = title;
+  $("tip").textContent = tip;
+  $("record").textContent = record;
+  $("start").textContent = button + "   ·   A";
+  $("legend").hidden = p === "done";
+}
+function finish(score, detail) {
+  if (phase !== "play") return;
+  const e = events[current],
+    old = best[e.id];
+  score = Math.round(score);
+  best[e.id] = Math.max(old ?? 0, score);
+  try {
+    localStorage.setItem(key, JSON.stringify(best));
+  } catch {}
+  show(
+    "done",
+    score + " pts",
+    detail,
+    score > (old ?? 0) ? "New personal best" : "Best  /  " + best[e.id],
+    "Retry",
+  );
+  hit(510, 790, 0.32, 0.16);
+  remote.vibrate(0, [55, 60, 90]);
+}
+function begin(retry = false) {
+  unlock();
+  const e = events[current];
+  setup();
+  $("event").textContent = e.title;
+  show(
+    "ready",
+    e.title,
+    e.tip,
+    best[e.id] === undefined ? "First attempt" : "Personal best  /  " + best[e.id],
+    "Play",
+  );
+  step = e.create({ scene, camera, fx: cloud.fx, note, finish });
+  hud(step(0, input));
+  if (retry) switchTo("play");
+}
+function pause() {
+  const e = events[current];
+  if (phase === "play") show("pause", e.title, e.tip, "Progress held", "Resume");
+  else if (phase === "pause") switchTo("play");
+}
+function confirm() {
+  unlock();
+  if (phase === "menu") begin();
+  else if (phase === "done") begin(true);
+  else if (phase !== "play") switchTo("play");
+}
+$("start").onclick = confirm;
+$("back").onclick = menu;
+$("pause").onclick = pause;
+function action(button, down) {
+  if (button === "y" && down) {
+    if (phase !== "menu") menu();
+    return;
+  }
+  if (phase !== "play") {
+    if (down && button === "a") confirm();
+    else if (down && button === "b" && phase !== "menu") menu();
+    return;
+  }
+  if (button === "a") {
+    if (down && !input.a) input.press = true;
+    if (!down && input.a) input.release = true;
+    input.a = down;
+  }
+  if (button === "b") {
+    if (down && !input.b) input.alt = true;
+    input.b = down;
+  }
+}
+const dirs = {
+  ArrowLeft: -1,
+  KeyA: -1,
+  ArrowRight: 1,
+  KeyD: 1,
+  KeyW: -4,
+  ArrowUp: -4,
+  ArrowDown: 4,
+  KeyS: 4,
+};
+const buttonsByCode = { Space: "a", KeyJ: "a", ShiftLeft: "b", ShiftRight: "b", KeyK: "b", KeyY: "y" };
+function keyboard(e) {
+  const { code } = e,
+    down = e.type === "keydown";
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (code === "Escape" && phase !== "menu") {
+    e.preventDefault();
+    if (down && !e.repeat) {
+      if (phase === "play") pause();
+      else menu();
+    }
+    return;
+  }
+  if (!(code in dirs || code in buttonsByCode || code === "Enter" || code === "KeyP")) return;
+  e.preventDefault();
+  if (e.repeat) return;
+  if (down) unlock();
+  if (code in dirs) {
+    if (down && phase === "menu") {
+      select(current + dirs[code]);
+      return;
+    }
+    if (down) keys.add(code);
+    else keys.delete(code);
+    input.x = input.y = 0;
+    for (const k of keys)
+      if (Math.abs(dirs[k]) === 1) input.x += dirs[k];
+      else input.y += dirs[k] / 4;
+    input.x = Math.sign(input.x);
+    input.y = Math.sign(input.y);
+  } else if (code in buttonsByCode) action(buttonsByCode[code], down);
+  else if (down) {
+    if (code === "KeyP" || phase === "play") pause();
+    else confirm();
+  }
+}
+addEventListener("keydown", keyboard);
+addEventListener("keyup", keyboard);
+addEventListener("blur", neutral);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && phase === "play") pause();
+});
+const remote = connect({
+  game: "breakwater",
+  profile: "motion",
+  maxPlayers: 1,
+  playing: () => phase === "play",
+  onJoin: syncPhone,
+  onLeave: neutral,
+  onInput(i, event, data) {
+    if (i !== 0) return;
+    if (event === "buttonDown") unlock();
+    if (event === "buttonDown" || event === "buttonUp") action(data.button, event === "buttonDown");
+    if (event === "pause") pause();
+    if (event === "start") {
+      if (phase === "play") pause();
+      else confirm();
+    }
+    if (event === "move" || event === "motion") {
+      const axis = (v) => (Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0);
+      const x = axis(data.x),
+        y = axis(data.y);
+      if (phase === "menu") {
+        if (event === "motion") return;
+        const dir =
+          Math.max(Math.abs(x), Math.abs(y)) > 0.52
+            ? Math.abs(x) > Math.abs(y)
+              ? Math.sign(x)
+              : 4 * Math.sign(y)
+            : 0;
+        if (dir && !stick) select(current + dir);
+        stick = dir;
+        return;
+      }
+      if (phase !== "play" || keys.size) return;
+      input.x = x;
+      input.y = y;
+      input.motion = event === "motion";
+      input.spin = axis(data.spin);
+      if (input.motion) input.swing = Math.max(input.swing, axis(data.swing));
+    }
+  },
+});
+function hud(state) {
+  if (!state) return;
+  for (const name of ["score", "stat", "hint"]) {
+    const value = String(state[name] ?? "");
+    if ($(name).textContent !== value) $(name).textContent = value;
+  }
+  $("meter").hidden = !Number.isFinite(state.meter);
+  $("fill").style.width = 100 * Math.min(1, Math.max(0, state.meter || 0)) + "%";
+  $("target").hidden = !Number.isFinite(state.target);
+  $("target").style.left = 100 * (state.target || 0) + "%";
+}
+let last = performance.now(),
+  acc = 0;
+function frame(now) {
+  const delta = Math.max(0, Math.min(0.12, (now - last) / 1000));
+  last = now;
+  elapsed += delta;
+  if (model) {
+    const t = elapsed * 0.45;
+    model.position.set(0, 6 + 0.45 * Math.sin(t), 0);
+    model.rotation.set(0.04, 0.54 + 0.1 * Math.cos(t), -0.31 + 0.16 * Math.sin(t));
+    camera.position.set(1.6, 7.9, 13);
+    camera.lookAt(-3.7, 4, -1);
+  }
+  if (phase === "play") {
+    if (message > 0 && (message -= delta) <= 0) $("note").textContent = "";
+    acc += delta;
+    let state;
+    while (acc >= 1 / 120 && phase === "play") {
+      state = step(1 / 120, input);
+      cloud.update(1 / 120);
+      acc -= 1 / 120;
+      input.press = input.release = input.alt = false;
+      input.swing = 0;
+    }
+    hud(state);
+  } else acc = 0;
+  sky(elapsed, camera);
+  water(elapsed, camera);
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+const requested = events.findIndex((e) => e.id === new URLSearchParams(location.search).get("sport"));
+if (requested >= 0) {
+  select(requested);
+  begin();
+} else menu();
+requestAnimationFrame(frame);

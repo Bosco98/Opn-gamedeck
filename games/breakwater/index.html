@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Breakwater · OpenDeck</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <canvas id="world"></canvas>
+    <main id="harbor">
+      <div class="title">
+        <div class="eyebrow"><span class="emblem">≋</span> PORTO LUME &nbsp; / &nbsp; SPORTS CLUB</div>
+        <h1>Breakwater</h1>
+        <p id="season"></p>
+      </div>
+      <nav id="grid" aria-label="Choose a sport"></nav>
+      <div id="key">Arrows to choose &nbsp; · &nbsp; Enter / A to select</div>
+    </main>
+    <div id="panel" hidden>
+      <article>
+        <div class="eyebrow" id="kicker"></div>
+        <h2 id="title"></h2>
+        <p id="tip"></p>
+        <p id="record"></p>
+        <div class="buttons"><button id="start">Start</button><button id="back">Events</button></div>
+        <div id="legend">
+          Arrows / WASD aim &nbsp; · &nbsp; Space = A &nbsp; · &nbsp; Shift = B<br />Phone · Enable
+          motion or use the touch stick
+        </div>
+      </article>
+    </div>
+    <section id="hud" hidden>
+      <div id="bar">
+        <button id="pause" aria-label="Pause">Ⅱ</button><b id="event"></b><span id="stat"></span
+        ><strong id="score">0</strong>
+      </div>
+      <output id="note"></output>
+      <div id="lower">
+        <div id="meter">
+          <div id="fill"></div>
+          <i id="target"></i>
+        </div>
+        <div id="hint"></div>
+      </div>
+    </section>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

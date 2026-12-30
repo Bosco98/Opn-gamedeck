@@ -91,7 +91,11 @@ export function localControls(game, { onInput, onJoin, onLeave }, playing) {
     const axis = (v) => (Math.abs(v) < 0.16 ? 0 : Math.max(-1, Math.min(1, v * 1.5)));
     const x = axis((e.clientX / innerWidth) * 2 - 1);
     if (race) send(0, "tilt", { value: x });
-    else send(0, "move", { x, y: fight ? axis((e.clientY / innerHeight) * 2 - 1) : 0 });
+    else
+      send(0, "move", {
+        x,
+        y: fight || game === "breakwater" ? axis((e.clientY / innerHeight) * 2 - 1) : 0,
+      });
   });
   document.addEventListener("mousedown", (e) => {
     if (!mouse || !playing() || e.button > 2 || e.target.closest("button,a")) return;

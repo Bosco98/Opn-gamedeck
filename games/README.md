@@ -4,6 +4,10 @@ Use the [build guide](../docs/game-integration.md) to run the deck and its tests
 For keyboard play, start the games server with `npm run dev` from this directory.
 Open a game path on port 5176 and press Enter. A phone uses A to start a game on OpenDeck.
 
+## Breakwater
+
+Open `/breakwater/` for twelve solo events. See [controls and motion setup](breakwater/README.md).
+
 ## Emberwick
 
 Open `/emberwick/`. Light five beacons. Hold Space to jump higher. Use E for the shield and Shift for the dash after Hollow Vale. Press P to pause.
