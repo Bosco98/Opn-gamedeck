@@ -72,6 +72,46 @@ def exercise(browser, permission_api):
     assert page.evaluate("pulses.length===1")
     page.evaluate("labels('motion:impact',{})")
     assert page.locator(".oc-motion.feedback").count()==1
+    # Start each sport from the instructions panel. Drive the real profile
+    # with a short trajectory in the calibrated coordinate frame.
+    for axis in ["vertical", "horizontal"]:
+        page.evaluate("labels('motion:labels',{playing:false,a:'Play'})")
+        page.evaluate("""axis=>{packets.length=0;
+          labels('motion:labels',{playing:true,stroke:axis,holdAim:true,flick:true,a:'Shoot'});
+        }""",axis)
+        aim(0)
+        page.wait_for_timeout(200)
+        aim(0)
+        page.locator("[data-key=a]").hover()
+        page.mouse.down()
+        assert page.evaluate("packets.at(-1).locked")
+        for offset in [2, 4, 6, 8]:
+            page.wait_for_timeout(14)
+            aim(offset if axis=="vertical" else 0,offset if axis=="horizontal" else 0)
+        page.mouse.up()
+        assert page.evaluate("hits().length===0")
+        aim(0)
+        page.wait_for_timeout(250)
+        aim(0)
+        page.mouse.down()
+        page.evaluate("""async ([grip,vertical])=>{
+          for(const offset of [2.5,5,7.5,10,5,0,5,10]){
+            await new Promise(resolve=>setTimeout(resolve,16));
+            aim(vertical?3:3-offset,vertical?grip+offset:grip);
+          }
+        }""",[grip,axis=="vertical"])
+        page.mouse.up()
+        assert page.evaluate("hits().length===1 && Math.abs(hits()[0].x)<.05 && Math.abs(hits()[0].y)<.05")
+        page.wait_for_timeout(300)
+        page.evaluate("flick(0);flick(260)")
+        page.wait_for_timeout(80)
+        assert page.evaluate("hits().length===1")
+    page.evaluate("labels('motion:labels',{playing:true,steering:true,pitch:false,pedal:true,flick:false})")
+    page.wait_for_timeout(220)
+    for pitch in [6,-6,6,-6]:
+        aim(0,pitch)
+        page.wait_for_timeout(45)
+        assert page.evaluate("p=>packets.at(-1).pedal*p<0 && Math.abs(packets.at(-1).x)<.03",pitch)
     page.locator(".oc-center").tap()
     assert set_point.is_visible()
     page.locator(".oc-enable").tap()

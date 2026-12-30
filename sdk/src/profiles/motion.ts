@@ -1,3 +1,4 @@
+import { ShortFlick } from "./strokes";
 import { pointFrom, rollAngle } from "./pointing";
 import type { ControllerProfile, RenderContext } from "./profile";
 import { localStickDelta, syntheticRotation } from "../ui/landscape";
@@ -6,7 +7,15 @@ import { installTouchGuards } from "./touch-guards";
 export type MotionEvents = {
   calibration: { step: number };
   move: { x: number; y: number };
-  motion: { x: number; y: number; spin: number; swing: number };
+  motion: {
+    x: number;
+    y: number;
+    spin: number;
+    swing: number;
+    locked?: boolean;
+    flickMode?: boolean;
+    pedal?: number;
+  };
   buttonDown: { button: "a" | "b" | "y" };
   buttonUp: { cancelled?: boolean; button: "a" | "b" | "y" };
 };
@@ -121,6 +130,28 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
     flickOn = false,
     holdAim = false,
     playing = true;
+  let rocking = false;
+  let strokeAxis: "vertical" | "horizontal" | undefined;
+  let stroke: ShortFlick | undefined;
+  const action = find("[data-key=a]");
+  let normalAction = "",
+    normalHint = "";
+  function strokeUI() {
+    if (!normalAction) return;
+    const enabled = strokeAxis && base && flickOn && playing;
+    action.textContent = enabled
+      ? stroke
+        ? strokeAxis === "vertical"
+          ? "Flick ↕"
+          : "Flick ↔"
+        : "A · Hold to lock"
+      : normalAction;
+    find(".oc-help").textContent = enabled
+      ? "Hold A to lock. Flick " +
+        (strokeAxis === "vertical" ? "up or down" : "sideways") +
+        ". Release to cancel."
+      : normalHint;
+  }
   const spans = [1.15, 1, 0.8];
   range.onclick = () => {
     sensitivity = (sensitivity + 1) % spans.length;
@@ -131,6 +162,8 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
     cancelStroke();
     flick.textContent = flickOn ? "Flick on" : "Flick off";
     flick.setAttribute("aria-pressed", String(flickOn));
+    strokeUI();
+    if (base) send();
   };
   let feedbackTimer = 0;
   function feedback(tap = false) {
@@ -191,8 +224,17 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
     }
     if (type !== "motion:labels" || !payload || typeof payload !== "object") return;
     const labels = payload as Record<string, unknown>;
+    const wasPlaying = playing;
     playing = labels.playing !== false;
+    strokeAxis =
+      labels.stroke === "vertical" || labels.stroke === "horizontal" ? labels.stroke : undefined;
+    if (strokeAxis && playing && !wasPlaying) {
+      flickOn = true;
+      flick.textContent = "Flick on";
+      flick.setAttribute("aria-pressed", "true");
+    }
     steering = labels.steering === true;
+    rocking = playing && labels.pedal === true;
     pitch = labels.pitch !== false;
     if (!pitch) y = 0;
     gain =
@@ -223,6 +265,9 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
       el.textContent = (key === "title" ? "" : key.toUpperCase() + " · ") + value.slice(0, 20);
       el.style.visibility = value ? "visible" : "hidden";
     }
+    normalAction = action.textContent || "A";
+    normalHint = find(".oc-help").textContent || "";
+    strokeUI();
   });
   const guard = new AbortController();
   installTouchGuards(stick, guard.signal);
@@ -254,6 +299,8 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
     trailing = 0;
   }
   function cancelStroke() {
+    stroke = undefined;
+    strokeUI();
     clearTrailing();
     clearTimeout(pulse);
     pulse = 0;
@@ -277,6 +324,7 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
     latest = undefined;
     tools.hidden = true;
     base = undefined;
+    strokeUI();
     x = y = spin = peak = 0;
     armed = true;
     last = -Infinity;
@@ -303,8 +351,16 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
     }
     clearTrailing();
     last = now;
-    show(x, y);
-    ctx.emit("motion", { x, y, spin: now - spinTime < 90 ? spin : 0, swing: force ? peak : 0 });
+    show(x, rocking ? unit(rawY / 9) : y);
+    ctx.emit("motion", {
+      x,
+      y,
+      spin: now - spinTime < 90 ? spin : 0,
+      swing: force ? peak : 0,
+      ...(strokeAxis && flickOn && playing ? { flickMode: true } : {}),
+      ...(stroke ? { locked: true } : {}),
+      ...(rocking ? { pedal: unit(rawY / 9) } : {}),
+    });
   }
   function calibrate(e: DeviceOrientationEvent) {
     angle = orientation();
@@ -342,11 +398,26 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
     rawX = projected?.x ?? v.x - base.x;
     rawY = projected?.y ?? verticalSign * (((v.y - base.y + 540) % 360) - 180);
     if (step) return;
+    if (stroke) {
+      const hit = stroke.sample(now, rawX, rawY);
+      if (hit) {
+        stroke = undefined;
+        lastHit = now;
+        peak = hit.power;
+        spin = strokeAxis === "horizontal" ? hit.direction * 0.28 : 0;
+        spinTime = now;
+        send(true);
+        peak = 0;
+        feedback(true);
+        action.textContent = "Released";
+      }
+      return;
+    }
     const dx = steering ? rollAngle(e.beta, e.gamma, rot) - roll : rawX;
     const dy = pitch ? rawY : 0;
     // Freeze the sight during the throwing motion. The release packet
     // carries the last aim before the wrist started to accelerate.
-    if (holdAim && (pulse || now - lastHit < 95)) return;
+    if (holdAim && (pulse || now - lastHit < (strokeAxis ? 210 : 95))) return;
     priorX = x;
     priorY = y;
     const blend = 1 - Math.exp(-Math.max(0, now - aimTime) / 44);
@@ -368,6 +439,7 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
       !step &&
       playing &&
       flickOn &&
+      !strokeAxis &&
       !actionHeld &&
       now > blockedUntil &&
       armed &&
@@ -395,7 +467,7 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
     }
     if (pulse) peak = Math.max(peak, g.swing);
     // A pure twist may produce no change in the gravity vector.
-    if (now - aimTime > 32 && !pulse) send();
+    if (!stroke && now - aimTime > 32 && !pulse) send();
   }
   enable.onclick = async () => {
     if (sensors) {
@@ -459,7 +531,8 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
   for (const el of root.querySelectorAll<HTMLButtonElement>("[data-key]")) {
     const button = el.dataset.key as "a" | "b" | "y";
     let id = -1,
-      shotStarted = false;
+      shotStarted = false,
+      gesturePress = false;
     el.onpointerdown = (e) => {
       if (id !== -1) return;
       if (button === "a") {
@@ -470,6 +543,15 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
       id = e.pointerId;
       el.setPointerCapture(id);
       el.classList.add("held");
+      if (button === "a" && playing && base && !step && strokeAxis && flickOn && stickId === -1) {
+        gesturePress = true;
+        stroke = new ShortFlick(strokeAxis);
+        stroke.sample(performance.now(), rawX, rawY);
+        strokeUI();
+        last = -Infinity;
+        send();
+        return;
+      }
       if (playing && trigger && button === "a" && !releaseShot) feedback(true);
       ctx.emit("buttonDown", { button });
     };
@@ -481,6 +563,12 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
         }
         id = -1;
         el.classList.remove("held");
+        if (gesturePress) {
+          gesturePress = false;
+          last = -Infinity;
+          send();
+          return;
+        }
         if (!cancelled && playing && trigger && button === "a" && releaseShot && shotStarted)
           feedback(true);
         ctx.emit("buttonUp", cancelled ? { button, cancelled: true } : { button });

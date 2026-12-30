@@ -115,3 +115,38 @@ test("holding a tilt keeps golf loft and bowling line fixed, and centering resto
     assert.equal(measure(tick(1 / 120, { ...neutral, motion: true })), center);
   }
 });
+
+test("cycling rewards alternating pitch and ignores small movements or holding still", () => {
+  function ride(pitch) {
+    const { tick } = match(cycling);
+    let state;
+    for (let n = 0; n < 120 * 8; n++)
+      state = tick(1 / 120, { ...neutral, motion: true, pedal: pitch(n / 120) });
+    return state;
+  }
+  const steady = ride(() => 1);
+  const noise = ride((t) => Math.sin(10 * t) * 0.22);
+  const pedaling = ride((t) => 0.75 * Math.sin(2 * Math.PI * t));
+  assert.match(pedaling.hint, /60 rpm/);
+  assert.ok(pedaling.score > steady.score + 5);
+  assert.ok(pedaling.score > noise.score + 5);
+});
+
+for (const make of [golf, disc]) {
+  test(make.name + " locks without charging, cancels safely and launches once on a short flick", () => {
+    const { tick } = match(make);
+    const hold = { ...neutral, motion: true, locked: true, flickMode: true };
+    for (let frame = 0; frame < 180; frame++) {
+      const state = tick(1 / 120, hold);
+      assert.match(state.hint, /Aim locked/);
+      assert.equal(state.meter, undefined);
+    }
+    const free = { ...hold, locked: false };
+    assert.match(tick(1 / 120, free).hint, /Hold A to lock/);
+    tick(1 / 120, { ...free, swing: 0.7 });
+    let state;
+    for (let n = 0; n < 120 * 9; n++) state = tick(1 / 120, free);
+    assert.match(state.stat, /^2\/6/);
+    assert.ok(state.score > 0);
+  });
+}

@@ -6,7 +6,7 @@ import { wear } from "./wear.js";
 
 export const tips = {
   cycling:
-    "Tap A at the mark. Hold A to cruise. Steer behind riders to charge B, then pull out and sprint.",
+    "Rock the phone forward and back or tap A in rhythm. Roll to steer. Draft behind riders, then hold B to sprint.",
 };
 const navy = 0x152844,
   white = 0xfff5df,
@@ -257,6 +257,11 @@ export function cycling({ scene, camera, fx, note, finish }) {
     sprinting = false,
     blocked = false;
   const target = 0.71;
+  let side = 0,
+    lastStroke = -Infinity,
+    rpm = 0;
+  let cadenceMode = false;
+
   function position() {
     const ramp = grade(s);
     player.pose(s, x, steer, strokes);
@@ -287,7 +292,26 @@ export function cycling({ scene, camera, fx, note, finish }) {
         tapped = false;
         feedback = "";
       }
-      if (!tapped && (input.press || input.swing > 0.25)) {
+      // One crossing is half a crank revolution. Opposite thresholds keep
+      // tremor at the midpoint and a held tilt from producing extra strokes.
+      cadenceMode = input.motion && Number.isFinite(input.pedal) && !input.a;
+      if (cadenceMode) {
+        const next = input.pedal > 0.48 ? 1 : input.pedal < -0.48 ? -1 : 0;
+        const interval = seconds - lastStroke;
+        if (next && next !== side && interval >= 0.23) {
+          side = next;
+          lastStroke = seconds;
+          rpm = interval < 1.1 ? Math.round(30 / interval) : 0;
+          const matched = rpm >= 55 && rpm <= 110;
+          effort = matched ? 1.1 : rpm > 110 ? 0.68 : 0.56;
+          if (matched) energy = Math.min(1, energy + 0.012);
+        }
+        if (seconds - lastStroke > 1.1) rpm = 0;
+      } else {
+        side = rpm = 0;
+        lastStroke = -Infinity;
+      }
+      if (!tapped && input.press) {
         const timing = Math.abs(beat - target);
         tapped = true;
         const clean = timing < 0.135;
@@ -299,7 +323,7 @@ export function cycling({ scene, camera, fx, note, finish }) {
           if (streak % 8 === 0) note(streak + " in rhythm", "bell");
         }
       }
-      effort = Math.max(0, effort - dt * 0.43);
+      effort = Math.max(0, effort - dt * (cadenceMode ? 0.68 : 0.43));
       steer += (input.x - steer) * Math.min(1, dt * 8);
       let nextX = x + steer * dt * 3.26;
       if (Math.abs(nextX) > 3.64) {
@@ -380,14 +404,18 @@ export function cycling({ scene, camera, fx, note, finish }) {
       seconds > 75
         ? "Finish in " + Math.max(0, Math.ceil(85 - seconds)) + " s"
         : blocked
-          ? "Steer out to pass"
-          : feedback || "Tap A at the mark";
+          ? (cadenceMode && rpm ? rpm + " rpm · " : "") + "Steer out to pass"
+          : cadenceMode
+            ? !rpm
+              ? "Rock forward and back"
+              : rpm + " rpm · " + (rpm > 110 ? "Ease off" : rpm < 55 ? "Quicker" : "Good rhythm")
+            : feedback || "Tap A at the mark";
     return {
       score,
       stat,
       hint: prompt + "  ·  " + status + "  ·  B " + Math.round(energy * 100) + "%",
-      meter: beat,
-      target,
+      meter: cadenceMode ? 0.5 + 0.5 * input.pedal : beat,
+      target: cadenceMode ? (side > 0 ? 0.25 : 0.75) : target,
     };
   };
 }

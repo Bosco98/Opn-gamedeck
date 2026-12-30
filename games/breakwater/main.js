@@ -43,6 +43,9 @@ function neutral() {
     a: false,
     b: false,
     motion: false,
+    locked: false,
+    flickMode: false,
+    pedal: undefined,
     press: false,
     release: false,
     cancel: false,
@@ -313,7 +316,7 @@ function keyboard(e) {
       select(current + dirs[code]);
       return;
     }
-    input.motion = false;
+    input.motion = input.flickMode = input.locked = false;
     input.spin = input.swing = 0;
     if (down) keys.add(code);
     else keys.delete(code);
@@ -386,6 +389,9 @@ const remote = connect({
       input.x = x;
       input.y = y;
       input.motion = event === "motion";
+      input.flickMode = input.motion && data.flickMode === true;
+      input.locked = input.motion && data.locked === true;
+      input.pedal = input.motion && Number.isFinite(data.pedal) ? axis(data.pedal) : undefined;
       input.spin = axis(data.spin);
       if (input.motion) {
         lastMotion = performance.now();

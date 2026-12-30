@@ -6,8 +6,8 @@ import { wear } from "./wear.js";
 
 export const tips = {
   archery: "Aim the sight ahead of the raft. Hold A to draw, release at the mark. Gold scores 10.",
-  golf: "Left/right aims, up/down changes loft. Hold A then release to hit. Allow for roll toward the flag.",
-  disc: "Aim left/right and set height up/down. Release A, then steer through both hoops to the pad.",
+  golf: "Aim and set loft. With motion, hold A and flick up or down. With buttons, release A at the mark.",
+  disc: "Hold A and flick sideways, or release A with buttons. Steer through both hoops to the pad.",
 };
 const red = 0xff4928,
   ink = 0x142e49,
@@ -459,8 +459,13 @@ function round({ scene, camera, fx, note, finish }, sport, props) {
       power = 1 - Math.abs(1 - ((draw * 0.83) % 2));
       const swing = input.swing > 0.25;
       if ((input.release && draw > 0) || swing) {
-        if (swing && !draw) power = clamp(guide() + (input.swing - 0.72) * 0.53, 0, 1);
-        else if (draw < 0.12) power = Math.max(0, guide() - 0.09);
+        if (swing && !draw) {
+          // A small natural flick should land near the predicted distance.
+          // Keep softer and harder shots useful for wind and carry.
+          const delta = input.swing - 0.7;
+          const offset = Math.sign(delta) * Math.max(0, Math.abs(delta) - 0.055);
+          power = clamp(guide() + offset * (disc ? 0.43 : 0.55), 0, 1);
+        } else if (draw < 0.12) power = Math.max(0, guide() - 0.09);
         mode = "flight";
         elapsed = 0;
         position.copy(origin);
@@ -492,10 +497,19 @@ function round({ scene, camera, fx, note, finish }, sport, props) {
         ? "Loft " + Math.round(36 + y * 13) + "°"
         : "Aim through both hoops";
     const hint = aiming
-      ? draw
-        ? "Release at the mark"
-        : prompt + "  ·  Hold A to charge"
+      ? input.locked
+        ? golf
+          ? "Aim locked · Flick up or down"
+          : "Aim locked · Flick sideways"
+        : draw
+          ? "Release at the mark"
+          : prompt + (input.flickMode ? "  ·  Hold A to lock" : "  ·  Hold A to charge")
       : report || (disc ? "Steer left or right" : mode === "roll" ? "Rolling to the cup" : "In flight");
-    return { score, stat, hint, ...(aiming ? { meter: power, target: guide() } : {}) };
+    return {
+      score,
+      stat,
+      hint,
+      ...(aiming && !input.flickMode ? { meter: power, target: guide() } : {}),
+    };
   };
 }

@@ -136,3 +136,5 @@ The `motion` event contains normalized `x`, `y` and `spin` from −1 to 1. Posit
 
 
 The motion profile supports portrait and landscape. Set `steering` to use wrist roll, `pitch` to false to ignore vertical input and `gain` above 1 for slower movement. Use these fields in `motion:labels`. Set `flick` to false to hide optional swings. Set `holdAim` to keep the previous aim during a flick. Set `shot` for feedback on A and `release` to delay it until button release. Ignore shots when `buttonUp.cancelled` is true. Send `motion:impact` for a visible pulse alongside `player.vibrate()`.
+
+In 0.3.2, set `stroke` to `vertical` or `horizontal` together with `flick: true` for a short directional gesture. With calibrated motion active, holding A locks the current aim. A matching stroke sends one swing. Releasing early cancels it. The optional `flickMode` and `locked` fields let the host show the correct instructions. Set `pedal: true` to receive signed forward and backward pitch in `motion.pedal` independently of steering.

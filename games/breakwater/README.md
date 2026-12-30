@@ -14,7 +14,11 @@ Choose Breakwater in OpenDeck. Select a sport and press A to start. Each attempt
 
 Roll your wrist to steer in Gliding, Powerboat, Wakeboard, Canoeing and Cycling. In Gliding, point up to climb. In the other sports, point to aim or move. The game adjusts sensitivity for each sport.
 
-Flicks start disabled. Golf, Flying disc, Table tennis, Bowling and Canoeing offer **Flick on**. Leave it off for button control. The screen pulses when you shoot and on impact. Phones that support browser vibration can also vibrate. On iOS, expect visual feedback only.
+In Golf and Flying disc, point first. Hold **A** to lock the guide. Make a short vertical flick for golf or a sideways flick for the disc. Release A without a flick to cancel. Each hold can launch one shot. Tap **Flick on** to switch to button control. The optional flicks in Table tennis, Bowling and Canoeing start disabled.
+
+For Cycling, gently rock the phone forward and back through your centered position. Each direction pushes one pedal. Aim for 55 to 110 rpm. Roll to steer and hold B to sprint. Hold A to cruise.
+
+The screen pulses when you shoot and on impact. Phones that support browser vibration can also vibrate. On iOS, expect visual feedback only.
 
 ## Other controls
 

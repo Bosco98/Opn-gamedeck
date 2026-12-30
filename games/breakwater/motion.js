@@ -10,6 +10,7 @@ export const motion = {
   },
   golf: {
     gain: 1.12,
+    stroke: "vertical",
     shot: true,
     release: true,
     holdAim: true,
@@ -18,6 +19,7 @@ export const motion = {
   },
   disc: {
     gain: 1,
+    stroke: "horizontal",
     shot: true,
     release: true,
     holdAim: true,
@@ -49,10 +51,11 @@ export const motion = {
     hint: "Point to line up. Tap A to roll. Twist gently.",
   },
   cycling: {
+    pedal: true,
     gain: 1.2,
     steering: true,
     pitch: false,
-    hint: "Roll to steer. Tap A in rhythm. B sprints.",
+    hint: "Rock forward and back to pedal. Roll to steer. B sprints.",
   },
   canoe: {
     gain: 1.08,
