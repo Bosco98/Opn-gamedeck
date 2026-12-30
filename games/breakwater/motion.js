@@ -1,0 +1,78 @@
+// Gain scales the measured screen angles for pointing and a 30° wrist
+// rotation for steering. Larger numbers give finer control.
+export const motion = {
+  archery: {
+    gain: 1.08,
+    shot: true,
+    release: true,
+    holdAim: true,
+    hint: "Point at the target. Hold A. Release at the mark.",
+  },
+  golf: {
+    gain: 1.12,
+    shot: true,
+    release: true,
+    holdAim: true,
+    flick: true,
+    hint: "Point for direction and loft. Hold A and release.",
+  },
+  disc: {
+    gain: 1,
+    shot: true,
+    release: true,
+    holdAim: true,
+    flick: true,
+    hint: "Point through the rings. Release A, then steer.",
+  },
+  basketball: {
+    gain: 1.2,
+    pitch: false,
+    shot: true,
+    release: true,
+    holdAim: true,
+    hint: "Center the dot. Hold A and release at the mark.",
+  },
+  tennis: {
+    gain: 0.86,
+    pitch: false,
+    shot: true,
+    holdAim: true,
+    flick: true,
+    hint: "Point at the bounce. Tap A at the stripe.",
+  },
+  bowling: {
+    gain: 1.04,
+    pitch: false,
+    shot: true,
+    holdAim: true,
+    flick: true,
+    hint: "Point to line up. Tap A to roll. Twist gently.",
+  },
+  cycling: {
+    gain: 1.2,
+    steering: true,
+    pitch: false,
+    hint: "Roll to steer. Tap A in rhythm. B sprints.",
+  },
+  canoe: {
+    gain: 1.08,
+    steering: true,
+    pitch: false,
+    flick: true,
+    hint: "Roll to steer. Alternate A and B to paddle.",
+  },
+  flight: { gain: 1.04, steering: true, hint: "Roll to bank. Point up to climb. A dives. B brakes." },
+  powerboat: {
+    gain: 1.14,
+    steering: true,
+    pitch: false,
+    hint: "Roll to steer. Hold A for speed. B brakes.",
+  },
+  wakeboard: {
+    gain: 0.98,
+    steering: true,
+    pitch: false,
+    hint: "Roll across the wake. Tap A to spin. Level to land.",
+  },
+  fencing: { gain: 1.1, pitch: false, shot: true, hint: "Point to step. B parries. A lunges." },
+};

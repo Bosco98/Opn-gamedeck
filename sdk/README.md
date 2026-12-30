@@ -128,8 +128,11 @@ src/
 Single package externally; modular internally. Philosophy: the developer
 builds a game, not an infrastructure project.
 
-## Motion controller in 0.3.0
+## Motion controller in 0.3.1
 
-Use the `motion` profile for two-axis aim and wrist gestures. The built-in controller asks for sensor access on a tap in a secure context. It centers on the first valid sample and after screen rotation. It keeps the touch stick available when permissions or sensors are missing.
+Use the `motion` profile for two-axis aim and wrist gestures. The built-in controller asks for sensor access on a tap in a secure context. It guides the player through center, left, top and center again. Suspend play while `calibration.step` is 1 through 4. Resume at 0. Rotation restarts setup. It keeps the touch stick available when permissions or sensors are missing.
 
 The `motion` event contains normalized `x`, `y` and `spin` from −1 to 1. Positive Y points down. A nonzero `swing` is a stroke peak from 0 to 1. Handle touch input through `move` and `buttonDown` or `buttonUp` for A, B and Y. Send `motion:labels` with string fields `title`, `a` and `b` to name the actions for each event. The separate `tilt` profile still supplies single-axis steering.
+
+
+The motion profile supports portrait and landscape. Set `steering` to use wrist roll, `pitch` to false to ignore vertical input and `gain` above 1 for slower movement. Use these fields in `motion:labels`. Set `flick` to false to hide optional swings. Set `holdAim` to keep the previous aim during a flick. Set `shot` for feedback on A and `release` to delay it until button release. Ignore shots when `buttonUp.cancelled` is true. Send `motion:impact` for a visible pulse alongside `player.vibrate()`.

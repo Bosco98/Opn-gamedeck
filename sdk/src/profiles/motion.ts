@@ -1,12 +1,14 @@
+import { pointFrom, rollAngle } from "./pointing";
 import type { ControllerProfile, RenderContext } from "./profile";
 import { localStickDelta, syntheticRotation } from "../ui/landscape";
 import { installTouchGuards } from "./touch-guards";
 
 export type MotionEvents = {
+  calibration: { step: number };
   move: { x: number; y: number };
   motion: { x: number; y: number; spin: number; swing: number };
   buttonDown: { button: "a" | "b" | "y" };
-  buttonUp: { button: "a" | "b" | "y" };
+  buttonUp: { cancelled?: boolean; button: "a" | "b" | "y" };
 };
 
 type Sensor = { requestPermission?: () => Promise<string> };
@@ -35,6 +37,20 @@ export function gesture(rate: DeviceMotionEventRotationRate | null) {
   return { spin: unit(a / 180), swing: unit(Math.max(0, Math.hypot(a, b, g) - 55) / 235) };
 }
 
+// Keep sensitivity independent of grip pitch. The old gravity projection
+// lost vertical travel when the player held the screen close to upright.
+function tilt(beta: number, gamma: number, rotation: number) {
+  const rad = Math.PI / 180;
+  const b = beta * rad,
+    g = gamma * rad;
+  const { x, y } = rotateAxes(Math.sin(g) * Math.cos(b), Math.sin(b), rotation);
+  return { x: Math.asin(unit(x)) / rad, y: Math.atan2(y, Math.cos(g) * Math.cos(b)) / rad };
+}
+function response(degrees: number, range: number) {
+  const dead = Math.min(1.1, range * 0.048);
+  const travel = unit(Math.max(0, Math.abs(degrees) - dead) / (range - dead));
+  return Math.sign(degrees) * travel * (0.62 + 0.38 * travel);
+}
 export const motionProfile: ControllerProfile<MotionEvents> = { id: "motion", version: 1, render };
 
 function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
@@ -49,20 +65,153 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
 .oc-motion .oc-strike{background:#ff754c;color:#101d24;width:min(25vw,42vh);aspect-ratio:1;border-radius:50%;font-size:1.08em;padding:.15em;display:block;margin:auto auto .24em}
 .oc-motion [data-key=b]{width:75%;min-height:12vmin}.oc-motion .held{filter:brightness(1.5);transform:translateY(3px)}
 .oc-motion .oc-middle{max-width:32vw}
+.oc-motion .oc-tools{display:flex;justify-content:center;gap:.4em;margin-top:.45em;font-size:.86em}
+.oc-motion .oc-tools button{padding:.52em}
+.oc-motion .oc-tools[hidden]{display:none}
+.oc-motion .oc-stick.fired{border-color:#ffda69;box-shadow:0 0 1.25em #ffda6988}
+.oc-motion .oc-help{max-width:30vw}
+
+@media (orientation:portrait){
+  .oc-motion{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto;padding:calc(58px + env(safe-area-inset-top)) 0 calc(14px + env(safe-area-inset-bottom));gap:1.5vh;font-size:clamp(13px,3.9vw,17px)}
+  .oc-motion .oc-middle{grid-row:1;max-width:94vw}
+  .oc-motion .oc-middle b{font-size:1.2em}
+  .oc-motion .oc-help{max-width:85vw;min-height:2.5em;margin:.6em auto 0}
+  .oc-motion .oc-stick{width:min(47vw,24vh);grid-row:2}
+  .oc-motion .oc-actions{display:flex;flex-direction:column;align-items:center;gap:1.3vh;width:90vw}
+  .oc-motion .oc-strike{width:100%;aspect-ratio:auto;height:clamp(65px,13vh,120px);border-radius:24px;margin:0;font-size:1.4em}
+  .oc-motion [data-key=b]{width:100%;min-height:6vh}
+  .oc-motion .oc-middle br{display:none}
+  .oc-motion .oc-tools button{padding:.7em 1em}
+}
+.oc-motion.feedback{box-shadow:inset 0 0 42px #9fecd9}
+.oc-motion .oc-stick:before,.oc-motion .oc-stick:after{content:"";height:1px;width:100%;background:#fff3;position:absolute}
+.oc-motion .oc-stick:after{transform:rotate(90deg)}
+.oc-motion.calibrating .oc-actions [data-key],.oc-motion.calibrating .oc-middle :is(.oc-tools,.oc-center,[data-key],.oc-help),.oc-motion .oc-set[hidden],.oc-motion .oc-flick[hidden]{display:none}
+.oc-motion .oc-set{background:#a1f4de;color:#091c24}
 .oc-motion .oc-center{margin:.25em;font-size:.84em}
 </style><div class="oc-motion">
 <div class="oc-stick" aria-label="Aim"><i></i></div>
 <div class="oc-middle"><b>MOTION</b><small role="status">Aim with the stick</small>
-<button class="oc-enable">Enable motion</button><br><button class="oc-center">Center</button><button data-key="y">Events</button><small>Small wrist turns only. Hold your phone securely.</small></div>
-<div><button class="oc-strike" data-key="a">A</button><button data-key="b">B</button></div></div>`;
+<button class="oc-enable">Enable motion</button><br><button class="oc-center">Center</button><button data-key="y">Events</button><div class="oc-tools" hidden><button class="oc-range" aria-label="Aim sensitivity">Steady</button><button class="oc-flick" aria-pressed="false">Flick off</button></div><small class="oc-help">Hold securely. Use small wrist turns.</small></div>
+<div class="oc-actions"><button class="oc-set oc-strike" hidden>Set center</button><button class="oc-strike" data-key="a">A</button><button data-key="b">B</button></div></div>`;
   const find = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!;
   const status = find("[role=status]"),
     stick = find(".oc-stick"),
     dot = find(".oc-stick i"),
     enable = find<HTMLButtonElement>(".oc-enable");
+  const tools = find(".oc-tools"),
+    range = find(".oc-range"),
+    flick = find(".oc-flick");
+  const panel = find(".oc-motion"),
+    setPoint = find<HTMLButtonElement>(".oc-set");
+  let step = 0,
+    width = 24,
+    height = 16,
+    roll = 0,
+    steering = false,
+    pitch = true,
+    gain = 1,
+    releaseShot = false,
+    trigger = false;
+  let verticalSign = 1;
+  let rawX = 0,
+    rawY = 0,
+    latest: DeviceOrientationEvent | undefined;
+  let sensitivity = 0,
+    flickOn = false,
+    holdAim = false,
+    playing = true;
+  const spans = [1.15, 1, 0.8];
+  range.onclick = () => {
+    sensitivity = (sensitivity + 1) % spans.length;
+    range.textContent = ["Steady", "Normal", "Sensitive"][sensitivity];
+  };
+  flick.onclick = () => {
+    flickOn = !flickOn;
+    cancelStroke();
+    flick.textContent = flickOn ? "Flick on" : "Flick off";
+    flick.setAttribute("aria-pressed", String(flickOn));
+  };
+  let feedbackTimer = 0;
+  function feedback(tap = false) {
+    if (tap && typeof navigator.vibrate === "function") navigator.vibrate(14);
+
+    panel.classList.add("feedback");
+    clearTimeout(feedbackTimer);
+    feedbackTimer = window.setTimeout(() => panel.classList.remove("feedback"), 145);
+  }
+  function guide(next: number) {
+    step = next;
+    cancelStroke();
+    panel.classList.toggle("calibrating", !!step);
+    setPoint.hidden = !step;
+    ctx.emit("calibration", { step });
+    if (step) {
+      const target = ["", "center", "left edge", "top edge", "center"][step];
+      setPoint.textContent = step === 4 ? "Finish setup" : "Set " + target;
+      status.textContent = "Point at the " + target;
+      show(0, 0);
+    } else {
+      status.textContent = steering ? "Roll to steer" : pointer ? "Point to aim" : "Tilt to aim";
+    }
+  }
+  setPoint.onclick = () => {
+    if (!latest || !step) return;
+    if (step === 1) {
+      verticalSign = 1;
+      calibrate(latest);
+    } else if (step === 2) {
+      if (rawX > -3 || rawX < -75) {
+        status.textContent = "Point farther left and try again";
+        return;
+      }
+      width = -rawX;
+    } else if (step === 3) {
+      if (!pointer && rawY >= 2) {
+        verticalSign = -1;
+        rawY = -rawY;
+      }
+      if (rawY > -2 || rawY < -70) {
+        status.textContent = "Point higher and try again";
+        return;
+      }
+      height = -rawY;
+    } else {
+      calibrate(latest);
+      guide(0);
+      send();
+      return;
+    }
+    guide(step + 1);
+  };
   const unsubscribe = ctx.onMessage?.((type, payload) => {
+    if (type === "motion:impact") {
+      feedback();
+      return;
+    }
     if (type !== "motion:labels" || !payload || typeof payload !== "object") return;
     const labels = payload as Record<string, unknown>;
+    playing = labels.playing !== false;
+    steering = labels.steering === true;
+    pitch = labels.pitch !== false;
+    if (!pitch) y = 0;
+    gain =
+      typeof labels.gain === "number" && Number.isFinite(labels.gain)
+        ? Math.min(2, Math.max(0.5, labels.gain))
+        : 1;
+    releaseShot = labels.release === true;
+    trigger = labels.shot === true;
+    flick.hidden = labels.flick === false || !playing;
+    if (flick.hidden) {
+      flickOn = false;
+      flick.textContent = "Flick off";
+      flick.setAttribute("aria-pressed", "false");
+    }
+    if (base && !step)
+      status.textContent = steering ? "Roll to steer" : pointer ? "Point to aim" : "Tilt to aim";
+    holdAim = labels.holdAim === true;
+    cancelStroke();
+    if (typeof labels.hint === "string") find(".oc-help").textContent = labels.hint.slice(0, 85);
     for (const [key, selector] of Object.entries({
       title: ".oc-middle b",
       a: "[data-key=a]",
@@ -82,6 +231,7 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
     pulse = 0,
     generation = 0,
     stickId = -1;
+  let pointer: ReturnType<typeof pointFrom>;
   let base: { x: number; y: number } | undefined,
     angle = 0,
     x = 0,
@@ -91,6 +241,28 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
     last = -Infinity,
     armed = true,
     lastHit = -Infinity;
+  let aimTime = 0,
+    spinTime = 0,
+    flash = 0,
+    actionHeld = false,
+    blockedUntil = 0;
+  let priorX = 0,
+    priorY = 0,
+    trailing = 0;
+  function clearTrailing() {
+    clearTimeout(trailing);
+    trailing = 0;
+  }
+  function cancelStroke() {
+    clearTrailing();
+    clearTimeout(pulse);
+    pulse = 0;
+    peak = 0;
+    armed = true;
+    clearTimeout(flash);
+    stick.classList.remove("fired");
+    blockedUntil = performance.now() + 180;
+  }
   function show(dx: number, dy: number) {
     dot.style.left = 50 + dx * 35 + "%";
     dot.style.top = 50 + dy * 35 + "%";
@@ -100,8 +272,10 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
     sensors?.abort();
     sensors = undefined;
     clearTimeout(timer);
-    clearTimeout(pulse);
-    pulse = 0;
+    cancelStroke();
+    if (step) guide(0);
+    latest = undefined;
+    tools.hidden = true;
     base = undefined;
     x = y = spin = peak = 0;
     armed = true;
@@ -113,51 +287,115 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
     show(0, 0);
     ctx.emit("move", { x: 0, y: 0 });
   }
-  function send() {
+  function send(force = false) {
     const now = performance.now();
-    if (!base || stickId !== -1 || now - last < 32) return;
+    if (step || !base || stickId !== -1) return;
+    if (!force && now - last < 16) {
+      if (!trailing)
+        trailing = window.setTimeout(
+          () => {
+            trailing = 0;
+            send();
+          },
+          Math.ceil(16 - now + last),
+        );
+      return;
+    }
+    clearTrailing();
     last = now;
     show(x, y);
-    ctx.emit("motion", { x, y, spin, swing: pulse ? 0 : peak });
-    if (!pulse) peak = 0;
+    ctx.emit("motion", { x, y, spin: now - spinTime < 90 ? spin : 0, swing: force ? peak : 0 });
+  }
+  function calibrate(e: DeviceOrientationEvent) {
+    angle = orientation();
+    base = tilt(e.beta!, e.gamma!, angle);
+    pointer = Number.isFinite(e.alpha) ? pointFrom(e.alpha!, e.beta!, e.gamma!, angle) : undefined;
+    roll = rollAngle(e.beta!, e.gamma!, angle);
+    x = y = spin = rawX = rawY = priorX = priorY = 0;
+    aimTime = performance.now();
+    last = -Infinity;
+    show(0, 0);
+  }
+  function center() {
+    if (!sensors || !latest) {
+      ctx.emit("move", { x: 0, y: 0 });
+      return;
+    }
+    guide(1);
   }
   function aim(e: DeviceOrientationEvent) {
     if (e.beta == null || e.gamma == null || !Number.isFinite(e.beta + e.gamma)) return;
-    const rad = Math.PI / 180;
-    const rot = orientation();
-    const v = rotateAxes(Math.sin(e.gamma * rad) * Math.cos(e.beta * rad), Math.sin(e.beta * rad), rot);
+    const rot = orientation(),
+      now = performance.now();
+    latest = e;
     if (!base || angle !== rot) {
       clearTimeout(timer);
-      base = v;
-      angle = rot;
-      x = y = 0;
-      peak = 0;
-      status.textContent = "Motion on · Tilt to aim";
+      calibrate(e);
+      tools.hidden = false;
+      guide(1);
+      return;
     }
-    const smooth = (old: number, value: number) =>
-      old * 0.52 + 0.48 * unit(Math.abs(value) < 0.023 ? 0 : value * 2.6);
-    x = smooth(x, v.x - base.x);
-    y = smooth(y, v.y - base.y);
+    const v = tilt(e.beta, e.gamma, rot);
+    const projected =
+      pointer && Number.isFinite(e.alpha) ? pointer(e.alpha!, e.beta, e.gamma) : undefined;
+    if (pointer && !projected) return;
+    rawX = projected?.x ?? v.x - base.x;
+    rawY = projected?.y ?? verticalSign * (((v.y - base.y + 540) % 360) - 180);
+    if (step) return;
+    const dx = steering ? rollAngle(e.beta, e.gamma, rot) - roll : rawX;
+    const dy = pitch ? rawY : 0;
+    // Freeze the sight during the throwing motion. The release packet
+    // carries the last aim before the wrist started to accelerate.
+    if (holdAim && (pulse || now - lastHit < 95)) return;
+    priorX = x;
+    priorY = y;
+    const blend = 1 - Math.exp(-Math.max(0, now - aimTime) / 44);
+    aimTime = now;
+    x +=
+      (response(dx, Math.max(steering ? 20 : 6, (steering ? 30 : width) * gain * spans[sensitivity])) -
+        x) *
+      blend;
+    y += (response(dy, Math.max(4, height * gain * spans[sensitivity])) - y) * blend;
     send();
   }
   function swing(e: DeviceMotionEvent) {
+    const now = performance.now();
     const g = gesture(e.rotationRate);
     spin = g.spin;
-    if (g.swing < 0.1) armed = true;
-    if (armed && g.swing > 0.25 && performance.now() - lastHit > 260 && stickId === -1 && base) {
+    spinTime = now;
+    if (g.swing < 0.1 && !pulse) armed = true;
+    if (
+      !step &&
+      playing &&
+      flickOn &&
+      !actionHeld &&
+      now > blockedUntil &&
+      armed &&
+      g.swing > 0.48 &&
+      now - lastHit > 260 &&
+      stickId === -1 &&
+      base
+    ) {
+      // Some browsers deliver orientation just before the rate sample.
+      if (holdAim && now - aimTime < 24) {
+        x = priorX;
+        y = priorY;
+      }
       peak = g.swing;
       armed = false;
-      lastHit = performance.now();
-      // Sample the first part of the stroke, not just its threshold crossing.
+      lastHit = now;
       pulse = window.setTimeout(() => {
         pulse = 0;
-        last = -Infinity;
-        send();
+        send(true);
         peak = 0;
-      }, 56);
+        feedback(true);
+        stick.classList.add("fired");
+        flash = window.setTimeout(() => stick.classList.remove("fired"), 140);
+      }, 40);
     }
-    if (peak) peak = Math.max(peak, g.swing);
-    send();
+    if (pulse) peak = Math.max(peak, g.swing);
+    // A pure twist may produce no change in the gravity vector.
+    if (now - aimTime > 32 && !pulse) send();
   }
   enable.onclick = async () => {
     if (sensors) {
@@ -193,12 +431,7 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
       if (!signal.aborted && generation === token) stop("Motion unavailable · Use touch");
     }
   };
-  find(".oc-center").onclick = () => {
-    base = undefined;
-    peak = 0;
-    show(0, 0);
-    ctx.emit("move", { x: 0, y: 0 });
-  };
+  find(".oc-center").onclick = center;
   function drag(e: PointerEvent) {
     if (stickId !== e.pointerId) return;
     const { dx, dy } = localStickDelta(e, stick);
@@ -208,7 +441,8 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
     ctx.emit("move", { x: u, y: v });
   }
   stick.onpointerdown = (e) => {
-    if (stickId !== -1) return;
+    if (step || stickId !== -1) return;
+    cancelStroke();
     stickId = e.pointerId;
     stick.setPointerCapture(stickId);
     drag(e);
@@ -224,25 +458,41 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
   const releases: (() => void)[] = [];
   for (const el of root.querySelectorAll<HTMLButtonElement>("[data-key]")) {
     const button = el.dataset.key as "a" | "b" | "y";
-    let id = -1;
+    let id = -1,
+      shotStarted = false;
     el.onpointerdown = (e) => {
       if (id !== -1) return;
+      if (button === "a") {
+        actionHeld = true;
+        cancelStroke();
+      }
+      shotStarted = playing;
       id = e.pointerId;
       el.setPointerCapture(id);
       el.classList.add("held");
+      if (playing && trigger && button === "a" && !releaseShot) feedback(true);
       ctx.emit("buttonDown", { button });
     };
-    const release = () => {
+    const release = (cancelled = false) => {
       if (id !== -1) {
+        if (button === "a") {
+          actionHeld = false;
+          cancelStroke();
+        }
         id = -1;
         el.classList.remove("held");
-        ctx.emit("buttonUp", { button });
+        if (!cancelled && playing && trigger && button === "a" && releaseShot && shotStarted)
+          feedback(true);
+        ctx.emit("buttonUp", cancelled ? { button, cancelled: true } : { button });
       }
     };
-    el.onlostpointercapture = (e) => {
+    el.onpointerup = (e) => {
       if (id === e.pointerId) release();
     };
-    releases.push(release);
+    el.onpointercancel = el.onlostpointercapture = (e) => {
+      if (id === e.pointerId) release(true);
+    };
+    releases.push(() => release(true));
   }
   const reset = () => {
     stickId = -1;
@@ -257,6 +507,7 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
     { signal },
   );
   return () => {
+    clearTimeout(feedbackTimer);
     unsubscribe?.();
     reset();
     guard.abort();

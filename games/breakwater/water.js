@@ -11,9 +11,9 @@ const { sin, cos, abs, PI } = Math;
 const sides = [-1, 1];
 
 export const tips = {
-  canoe: "Alternate A and B or swing in rhythm. Steer between the flags against the current.",
+  canoe: "Alternate A and B in rhythm. Steer between the flags against the current.",
   wakeboard:
-    "Cut across a white wake. Tap A or swing early for a spin. Center steering before splashdown.",
+    "Cut across a white wake. Tap A early for a spin. Center steering before splashdown.",
   powerboat:
     "Hold A for speed. Release or use B to brake into turns. Thread the gates before time runs out.",
 };
@@ -388,7 +388,7 @@ export function canoe({ scene, camera, note, finish, fx }) {
     follow(camera, x, d, 2.53, 6.5, 0.43);
     const hint =
       d < 2
-        ? "Alternate A / B or swing"
+        ? "Alternate A / B"
         : (last < 0 ? "B" : "A") + " stroke  ·  Current " + (flow > 0 ? "→" : "←");
     return {
       score,

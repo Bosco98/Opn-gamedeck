@@ -6,7 +6,7 @@ import { wear } from "./wear.js";
 
 export const tips = {
   fencing:
-    "Move left/right. Tap B on the red cue to parry, then tap A or flick to lunge. First to seven touches.",
+    "Move left/right. Tap B on the red cue to parry, then tap A to lunge. First to seven touches.",
 };
 const ink = 0x112945,
   white = 0xfff3db,
@@ -293,7 +293,7 @@ export function fencing({ scene, camera, note, finish, fx }) {
         : state === "open"
           ? right - left > 2.35
             ? "Close the gap → then tap A"
-            : "Tap A or flick to lunge"
+            : "Tap A to lunge"
           : state === "attack"
             ? guardTime
               ? "Guard up"

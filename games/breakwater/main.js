@@ -1,3 +1,4 @@
+import { motion } from "./motion.js";
 import * as T from "three";
 import { connect } from "../runtime.js";
 import { createMix } from "../../audio/mix.js";
@@ -31,6 +32,7 @@ let best = {};
 try {
   best = JSON.parse(localStorage.getItem(key)) || {};
 } catch {}
+let lastMotion = -Infinity;
 const input = {},
   keys = new Set();
 function neutral() {
@@ -43,6 +45,7 @@ function neutral() {
     motion: false,
     press: false,
     release: false,
+    cancel: false,
     alt: false,
     swing: 0,
     spin: 0,
@@ -90,6 +93,24 @@ function setup() {
   model = null;
   step = null;
 }
+let calibrating = false;
+function calibration(step) {
+  calibrating = Number.isInteger(step) && step >= 1 && step <= 4;
+  neutral();
+  input.cancel = true;
+  $("calibration").hidden = !calibrating;
+  if (!calibrating) return;
+  $("calibration").dataset.step = String(step);
+  $("calibrationText").textContent = [
+    "",
+    "Point at the center",
+    "Point at the left edge",
+    "Point at the top edge",
+    "Return to the center",
+  ][step];
+  $("calibrationAction").textContent =
+    step === 4 ? "Tap Finish setup on your phone" : "Tap Set on your phone";
+}
 const actions = {
   archery: ["Draw", "Reset"],
   basketball: ["Shoot", "Bank"],
@@ -112,7 +133,15 @@ function syncPhone() {
       : phase === "menu"
         ? ["Select", ""]
         : [phase === "ready" ? "Play" : phase === "pause" ? "Resume" : "Retry", "Events"];
-  remote.send(0, "motion:labels", { title: phase === "menu" ? "Breakwater" : sport.title, a, b });
+  remote.send(0, "motion:labels", {
+    title: phase === "menu" ? "Breakwater" : sport.title,
+    a,
+    b,
+    playing: phase === "play",
+    ...motion[sport.id],
+    flick: !!motion[sport.id].flick,
+    hint: phase === "play" ? motion[sport.id].hint : "Hold securely. Use small wrist turns.",
+  });
 }
 function switchTo(p) {
   neutral();
@@ -167,7 +196,8 @@ function note(text, sound = "hit") {
     hit(180, 68, 0.14, 0.26);
     hit(2300, 540, 0.08, 0.2, 2);
   }
-  remote.vibrate(0, sound === "bell" ? [25, 40, 25] : 24);
+  if (sound !== "miss") remote.send(0, "motion:impact", {});
+  if (sound !== "miss") remote.vibrate(0, sound === "bell" ? [25, 40, 25] : 24);
 }
 function show(p, title, tip, record, button) {
   switchTo(p);
@@ -264,6 +294,7 @@ const buttonsByCode = { Space: "a", KeyJ: "a", ShiftLeft: "b", ShiftRight: "b", 
 function keyboard(e) {
   const { code } = e,
     down = e.type === "keydown";
+  if (calibrating) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (code === "Escape" && phase !== "menu") {
     e.preventDefault();
@@ -282,6 +313,8 @@ function keyboard(e) {
       select(current + dirs[code]);
       return;
     }
+    input.motion = false;
+    input.spin = input.swing = 0;
     if (down) keys.add(code);
     else keys.delete(code);
     input.x = input.y = 0;
@@ -308,9 +341,22 @@ const remote = connect({
   maxPlayers: 1,
   playing: () => phase === "play",
   onJoin: syncPhone,
-  onLeave: neutral,
+  onLeave: () => calibration(0),
   onInput(i, event, data) {
     if (i !== 0) return;
+    if (event === "calibration") {
+      calibration(data.step);
+      return;
+    }
+    if (calibrating) return;
+    if (event === "buttonUp" && data.cancelled) {
+      if (data.button === "a") {
+        input.a = input.press = input.release = false;
+        input.cancel = true;
+      }
+      if (data.button === "b") input.b = input.alt = false;
+      return;
+    }
     if (event === "buttonDown") unlock();
     if (event === "buttonDown" || event === "buttonUp") action(data.button, event === "buttonDown");
     if (event === "pause") pause();
@@ -335,11 +381,16 @@ const remote = connect({
         return;
       }
       if (phase !== "play" || keys.size) return;
+      // Preserve the aim bundled with a stroke until the next physics tick.
+      if (event === "motion" && input.swing > 0 && !data.swing) return;
       input.x = x;
       input.y = y;
       input.motion = event === "motion";
       input.spin = axis(data.spin);
-      if (input.motion) input.swing = Math.max(input.swing, axis(data.swing));
+      if (input.motion) {
+        lastMotion = performance.now();
+        input.swing = motion[events[current].id].flick ? Math.max(input.swing, axis(data.swing)) : 0;
+      } else input.swing = 0;
     }
   },
 });
@@ -367,15 +418,16 @@ function frame(now) {
     camera.position.set(1.6, 7.9, 13);
     camera.lookAt(-3.7, 4, -1);
   }
-  if (phase === "play") {
+  if (phase === "play" && !calibrating) {
     if (message > 0 && (message -= delta) <= 0) $("note").textContent = "";
+    if (input.motion && now - lastMotion > 200) input.spin = 0;
     acc += delta;
     let state;
     while (acc >= 1 / 120 && phase === "play") {
       state = step(1 / 120, input);
       cloud.update(1 / 120);
       acc -= 1 / 120;
-      input.press = input.release = input.alt = false;
+      input.cancel = input.press = input.release = input.alt = false;
       input.swing = 0;
     }
     hud(state);

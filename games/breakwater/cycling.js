@@ -6,7 +6,7 @@ import { wear } from "./wear.js";
 
 export const tips = {
   cycling:
-    "Tap A or pump at the mark. Hold A to cruise. Steer behind riders to charge B, then pull out and sprint.",
+    "Tap A at the mark. Hold A to cruise. Steer behind riders to charge B, then pull out and sprint.",
 };
 const navy = 0x152844,
   white = 0xfff5df,

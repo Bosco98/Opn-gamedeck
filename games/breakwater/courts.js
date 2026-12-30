@@ -166,7 +166,10 @@ export function basketball({ scene, camera, fx, note, finish }) {
     if (i.alt && !flight) bank = !bank;
     const target = 0.29 + distance * 0.058 + (bank ? 0.055 : 0);
     if (!flight) {
-      aim = clamp(aim + i.x * dt * 0.96, -1, 1);
+      aim = i.motion
+        ? i.x + (index ? Math.sign(x || 1) * 0.39 : 0)
+        : clamp(aim + i.x * dt * 0.96, -1, 1);
+      if (i.cancel) charge = 0;
       if (i.a) charge += dt * 0.73;
       const power = 1 - Math.abs(1 - (charge % 2));
       player.userData.pose("jump", 0.095 + power * 0.085);
@@ -250,8 +253,8 @@ export function basketball({ scene, camera, fx, note, finish }) {
           : Math.abs(aim) > 0.12
             ? "Center the dot with ← →"
             : !bank && Math.abs(x) > 2
-              ? "Hold A to charge or flick · B for bank bonus"
-              : "Hold A to charge or flick",
+              ? "Hold A to charge · B for bank bonus"
+              : "Hold A to charge",
     };
   };
 }
@@ -358,7 +361,7 @@ export function tennis({ scene, camera, fx, note, finish }) {
   }
   return (dt, i) => {
     clock += dt;
-    x = clamp(x + dt * i.x * 2.34, -0.95, 0.95);
+    x = i.motion ? i.x * 0.95 : clamp(x + dt * i.x * 2.34, -0.95, 0.95);
     if (i.alt) selected *= -1;
     stroke = Math.max(0, stroke - dt);
     if (i.press || i.swing > 0.25) stroke = 0.245;
@@ -423,7 +426,7 @@ export function tennis({ scene, camera, fx, note, finish }) {
       score,
       stat: Math.ceil(55 - clock) + "s · Rally " + rally + " · Streak " + combo,
       hint: near
-        ? "Tap A now or flick"
+        ? "Tap A now"
         : selected !== corner
           ? "B to aim at the green corner"
           : "Follow the bounce · Tap A at the stripe",
@@ -544,7 +547,7 @@ export function bowling({ scene, camera, fx, note, finish }) {
   }
   return (dt, i) => {
     if (!time) {
-      x = clamp(x + i.x * dt * 0.95, -0.83, 0.83);
+      x = i.motion ? i.x * 0.83 : clamp(x + i.x * dt * 0.95, -0.83, 0.83);
       p.set(x, 0.16, 8.65);
       guide.position.x = x;
       if (dt && (i.press || i.swing > 0.25)) {
@@ -554,7 +557,12 @@ export function bowling({ scene, camera, fx, note, finish }) {
     } else {
       time += dt;
       if (!gutter && p.z > -7.75) {
-        hook = clamp(hook + dt * i.x * 1.76 + i.spin * 0.07, -1, 1);
+        // Integrate angular rate in seconds. Ignore small tremors and let a
+        // centered wrist stop adding curve after a twist.
+        if (i.motion) {
+          const twist = Math.abs(i.spin) < 0.09 ? 0 : i.spin;
+          hook += (clamp(i.x * 0.46 + twist, -1, 1) - hook) * (1 - Math.exp(-dt * 8));
+        } else hook = clamp(hook + dt * i.x * 1.76, -1, 1);
         v.x += hook * dt * 1.85;
         v.z += 0.46 * dt;
       }
@@ -635,7 +643,7 @@ export function bowling({ scene, camera, fx, note, finish }) {
       score,
       stat: "Frame " + frame + "/5 · Roll " + attempt + " · " + remaining + " up",
       hint: !time
-        ? "← → Line up · Tap A or flick to bowl"
+        ? "← → Line up · Tap A to bowl"
         : gutter
           ? "Gutter"
           : p.z > -7.75

@@ -348,3 +348,6 @@ html, body {
 
 /* The motion profile owns its center column, including calibration. */
 .remote[data-game=breakwater][data-view=ingame] .remote-copy { display:none; }
+@media (orientation: portrait) {
+  .remote[data-game=breakwater][data-view=ingame] :is(.role, .room-id) { display:none; }
+}

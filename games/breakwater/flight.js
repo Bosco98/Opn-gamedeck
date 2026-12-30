@@ -96,7 +96,7 @@ export function sailplane(parent) {
 }
 export const tips = {
   flight:
-    "Steer through hoops. Up climbs. Hold A to dive for speed, B to brake. Flick for lift. Golden hoops recharge.",
+    "Steer through hoops. Up climbs. Hold A to dive for speed, B to brake. Golden hoops recharge.",
 };
 export function flight({ scene, camera, fx, note, finish }) {
   const plane = sailplane(scene),

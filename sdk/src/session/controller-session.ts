@@ -262,7 +262,7 @@ export async function joinControllerSession(
       const profile = getProfile(options.controller);
       if (profile.render) {
         let surface = options.mount;
-        if (options.landscape ?? true) {
+        if (options.landscape ?? (options.controller !== "motion")) {
           const lock = installLandscapeLock(options.mount);
           surface = lock.surface;
           uninstallLandscape = lock.cleanup;

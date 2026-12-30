@@ -1,0 +1,90 @@
+"""Test the built SDK in Chromium. Start the console dev server on port 5174."""
+import shutil
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+
+def exercise(browser, permission_api):
+    page = browser.new_page(viewport={"width": 390, "height": 844}, has_touch=True)
+    page.goto("http://localhost:5174/")
+    bundle = Path(__file__).resolve().parents[2] / "sdk/dist/index.js"
+    page.evaluate("""async ([url, gated]) => {
+      const {motionProfile} = await import(url);
+      document.body.replaceChildren();
+      window.packets=[];
+      window.cleanup=motionProfile.render(document.body,{
+        emit:(event,data)=>{if(event==="motion")packets.push(data)},
+        onMessage:fn=>{window.labels=fn}
+      });
+      labels("motion:labels",{holdAim:true,playing:true});
+      for(const api of [DeviceMotionEvent,DeviceOrientationEvent]){
+        if(gated) api.requestPermission=async()=>"granted";
+        else delete api.requestPermission;
+      }
+      window.aim=(alpha,beta,gamma=0)=>dispatchEvent(Object.assign(new Event("deviceorientation"),{alpha,beta,gamma}));
+      window.pulses=[];
+      navigator.vibrate=ms=>pulses.push(ms);
+      window.flick=alpha=>dispatchEvent(Object.assign(new Event("devicemotion"),{rotationRate:{alpha,beta:0,gamma:0}}));
+      window.hits=()=>packets.filter(p=>p.swing>0);
+    }""", ["/@fs" + str(bundle), permission_api])
+    page.locator(".oc-enable").tap()
+    grip = 53 if permission_api else 90
+    def aim(yaw, pitch=0, roll=0):
+        page.evaluate(f"aim({(3-yaw)%360},{grip+pitch},{roll})")
+    set_point=page.locator(".oc-set")
+    aim(0)
+    set_point.tap()
+    set_point.tap()
+    assert "farther left" in page.locator("[role=status]").inner_text()
+    aim(-20)
+    set_point.tap()
+    aim(0, 12)
+    set_point.tap()
+    aim(0)
+    set_point.tap()
+    assert page.evaluate("packets.at(-1).x===0")
+    page.wait_for_timeout(250)
+    aim(10,6)
+    page.evaluate("flick(280)")
+    page.wait_for_timeout(95)
+    assert page.evaluate("hits().length===0 && packets.at(-1).x>.25 && packets.at(-1).x<.4 && packets.at(-1).y<-.25")
+    page.locator(".oc-flick").tap()
+    page.wait_for_timeout(250)
+    aim(10,6)
+    page.wait_for_timeout(80)
+    aim(24)
+    page.evaluate("flick(0);flick(220);flick(235)")
+    page.wait_for_timeout(110)
+    assert page.evaluate("hits().length===1 && hits()[0].swing>.7 && hits()[0].x>.25 && hits()[0].x<.4")
+    page.evaluate("labels('motion:labels',{steering:true,pitch:false,flick:false,playing:true})")
+    page.wait_for_timeout(300)
+    aim(20)
+    page.wait_for_timeout(60)
+    assert page.evaluate("Math.abs(packets.at(-1).x)<.02")
+    page.evaluate("aim(3,45,30);flick(0);flick(290)")
+    page.wait_for_timeout(80)
+    assert page.evaluate("packets.at(-1).x>.25 && packets.at(-1).y===0 && hits().length===1")
+    page.evaluate("labels('motion:labels',{playing:true,shot:true,release:true}); pulses.length=0")
+    page.locator("[data-key=a]").hover()
+    page.mouse.down()
+    assert page.evaluate("!pulses.length")
+    page.mouse.up()
+    assert page.evaluate("pulses.length===1")
+    page.evaluate("labels('motion:impact',{})")
+    assert page.locator(".oc-motion.feedback").count()==1
+    page.locator(".oc-center").tap()
+    assert set_point.is_visible()
+    page.locator(".oc-enable").tap()
+    page.evaluate("DeviceMotionEvent.requestPermission=async()=>'denied'")
+    page.locator(".oc-enable").tap()
+    assert "denied" in page.locator("[role=status]").inner_text()
+    page.evaluate("cleanup()")
+    page.close()
+
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
+    for gated in [True, False]:
+        exercise(browser, gated)
+    print("Motion checks passed with and without permission prompts.")
+    browser.close()

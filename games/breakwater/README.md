@@ -4,9 +4,17 @@ Choose Breakwater in OpenDeck. Select a sport and press A to start. Each attempt
 
 ## Play with a phone
 
-Open the deck over HTTPS. Select **Connect phone** and scan the code. Use the stick on the phone to choose an event. Tap **Enable motion** and allow access if the browser asks. Hold the phone still in a comfortable position. Tap **Center** to set a new neutral position.
+1. Open the deck over HTTPS. Select **Connect phone** and scan the code.
+2. Select Breakwater. Hold the phone securely in one hand. Use the touch stick to choose a sport.
+3. Tap **Enable motion**. Allow motion access. Keep your usual grip throughout setup.
+4. Point at the center of the TV and tap **Set center**. Follow the target to the left edge and the top edge. Tap the large button at each position.
+5. Return to the center and tap **Finish setup**. Tap **Center** to repeat setup. The round stops during setup.
 
-Hold the phone securely. Use small wrist movements. Tilt to steer or aim. A short flick can replace a button action in some events. Use the touch stick and buttons if sensors are unavailable. Tap **Events** to leave a round.
+**Steady** gives the finest control. Tap it for **Normal** or **Sensitive**. The game calculates a direction from the orientation of your phone. It does not use the camera. If heading data is unavailable, tilt the phone instead. Select **Use touch** if you cannot complete setup.
+
+Roll your wrist to steer in Gliding, Powerboat, Wakeboard, Canoeing and Cycling. In Gliding, point up to climb. In the other sports, point to aim or move. The game adjusts sensitivity for each sport.
+
+Flicks start disabled. Golf, Flying disc, Table tennis, Bowling and Canoeing offer **Flick on**. Leave it off for button control. The screen pulses when you shoot and on impact. Phones that support browser vibration can also vibrate. On iOS, expect visual feedback only.
 
 ## Other controls
 
@@ -14,19 +22,19 @@ Use the arrow keys or WASD to steer. Space or J is A. Shift or K is B. Press P t
 
 | Event | How to play |
 | --- | --- |
-| Archery | Lead the moving target. Hold A to draw. Release at the mark or flick. |
+| Archery | Lead the moving target. Hold A to draw. Release at the mark. |
 | Basketball | Center the dot. Hold A and release at the mark. B selects a bank shot. |
-| Canoeing | Alternate A and B or flick in rhythm. Steer through the flags. |
-| Gliding | Climb through the hoops. A dives and B brakes. Flick for lift. |
+| Canoeing | Alternate A and B in rhythm. Steer through the flags. |
+| Gliding | Climb through the hoops. A dives and B brakes. |
 | Bowling | Line up and tap A. Twist or steer to curve the ball. |
-| Golf | Adjust loft with up and down. Release A or flick to hit. Allow for roll. |
+| Golf | Adjust loft with up and down. Release A to hit. Allow for roll. |
 | Powerboat | Hold A to accelerate. Release or brake with B before a turn. |
-| Fencing | Tap B on the red cue to parry. Tap A or flick to lunge. |
+| Fencing | Tap B on the red cue to parry. Tap A to lunge. |
 | Table tennis | Track the bounce. Tap A at the stripe. B changes the target corner. |
-| Flying disc | Aim through both hoops. Release A or flick. Steer toward the pad. |
+| Flying disc | Aim through both hoops. Release A. Steer toward the pad. |
 | Cycling | Tap A in rhythm. Draft behind another rider. Pull out and sprint with B. |
-| Wakeboard | Cross a wake. Tap A or flick to spin. Center the board before landing. |
+| Wakeboard | Cross a wake. Tap A to spin. Center the board before landing. |
 
 ## Verification
 
-Run `npm --prefix games test` from the repository root. Build the games and start the console dev server on port 5174. Run `python games/tests/breakwater.py` with Playwright and Chromium for the in-memory phone test. Physical device checks require an HTTPS host and phones with motion sensors.
+Run `npm --prefix games test` from the repository root. Build the games and start the console dev server on port 5174. Run `python games/tests/breakwater.py` with Playwright and Chromium for the in-memory phone test. Run `python games/tests/motion.py` for simulated sensor and permission checks. Physical device checks require an HTTPS host and phones with motion sensors.

@@ -87,3 +87,31 @@ test("holding dive cannot repeatedly penalize one wave strike", () => {
   for (let i = 0; i < 120 * 20; i++) tick(1 / 120, { ...neutral, a: true });
   assert.equal(notes.filter((s) => s.includes("Wave strike")).length, 1);
 });
+
+test("a short wrist twist curves the bowl equally at different simulation rates", () => {
+  function curve(rate) {
+    const { tick } = match(bowling);
+    const sample = { ...neutral, motion: true };
+    tick(1 / rate, { ...sample, swing: 0.73 });
+    let result;
+    for (let n = 0; n < rate / 10; n++) result = tick(1 / rate, { ...sample, spin: 0.6 });
+    const peak = result.meter;
+    for (let n = 0; n < rate / 2; n++) result = tick(1 / rate, sample);
+    assert.ok(peak > 0.6 && peak < 0.75);
+    assert.ok(Math.abs(result.meter - 0.5) < 0.01);
+    return peak;
+  }
+  assert.ok(Math.abs(curve(60) - curve(120)) < 1e-6);
+});
+test("holding a tilt keeps golf loft and bowling line fixed, and centering restores both", () => {
+  for (const make of [golf, bowling]) {
+    const { tick } = match(make);
+    const sample = { ...neutral, motion: true, x: 0.4, y: 0.4 };
+    const measure = (state) => (make === golf ? state.hint : state.meter);
+    const center = measure(tick(1 / 120, neutral));
+    const tilted = measure(tick(1 / 120, sample));
+    assert.notEqual(center, tilted);
+    for (let n = 0; n < 360; n++) assert.equal(measure(tick(1 / 120, sample)), tilted);
+    assert.equal(measure(tick(1 / 120, { ...neutral, motion: true })), center);
+  }
+});

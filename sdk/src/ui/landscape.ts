@@ -80,6 +80,7 @@ export function localStickDelta(
  */
 export function installLandscapeLock(host: HTMLElement): {
   surface: HTMLElement;
+  allowPortrait: (allow: boolean) => void;
   cleanup: () => void;
 } {
   ensureStyles();
@@ -88,10 +89,11 @@ export function installLandscapeLock(host: HTMLElement): {
   surface.className = "oc-landscape-surface";
   host.appendChild(surface);
 
+  let portrait = false;
   const apply = () => {
     const w = host.clientWidth;
     const h = host.clientHeight;
-    if (h > w) {
+    if (!portrait && h > w) {
       activeRotation = 90;
       surface.classList.add("oc-rotated");
       // Swap the axes: the surface is laid out landscape (h × w), then
@@ -128,6 +130,15 @@ export function installLandscapeLock(host: HTMLElement): {
 
   return {
     surface,
+    allowPortrait(allow) {
+      if (allow === portrait) return;
+      portrait = allow;
+      try {
+        if (allow) orientation?.unlock?.();
+        else orientation?.lock?.("landscape").catch(() => {});
+      } catch { /* CSS layout also works without the orientation API. */ }
+      apply();
+    },
     cleanup: () => {
       observer?.disconnect();
       window.removeEventListener("resize", apply);

@@ -5,10 +5,9 @@ import { material } from "./surface.js";
 import { wear } from "./wear.js";
 
 export const tips = {
-  archery:
-    "Aim the sight ahead of the raft. Hold A to draw, release at the mark or flick to shoot. Gold scores 10.",
-  golf: "Left/right aims, up/down changes loft. Hold A then release or swing. Allow for roll toward the flag.",
-  disc: "Aim left/right and set height up/down. Release A or flick, then steer through both hoops to the pad.",
+  archery: "Aim the sight ahead of the raft. Hold A to draw, release at the mark. Gold scores 10.",
+  golf: "Left/right aims, up/down changes loft. Hold A then release to hit. Allow for roll toward the flag.",
+  disc: "Aim left/right and set height up/down. Release A, then steer through both hoops to the pad.",
 };
 const red = 0xff4928,
   ink = 0x142e49,
@@ -445,10 +444,17 @@ function round({ scene, camera, fx, note, finish }, sport, props) {
       goal.position.y = 0.21 * Math.sin(clock * 2.55);
     }
     if (mode === "aim") {
+      if (input.cancel) draw = 0;
       if (input.alt) x = y = draw = 0;
       const limit = arrow ? 7 : 0.49;
-      x = clamp(x + input.x * dt * (arrow ? 3.35 : 0.41), -limit, limit);
-      y = clamp(y - input.y * dt * (arrow ? 2.3 : 1.13), arrow ? -2 : -1, arrow ? 3 : 1);
+      if (input.motion) {
+        // A stationary wrist must hold a stationary sight, even off center.
+        x = input.x * limit;
+        y = -input.y * (arrow ? (input.y > 0 ? 2 : 3) : 1);
+      } else {
+        x = clamp(x + input.x * dt * (arrow ? 3.35 : 0.41), -limit, limit);
+        y = clamp(y - input.y * dt * (arrow ? 2.3 : 1.13), arrow ? -2 : -1, arrow ? 3 : 1);
+      }
       if (input.a || input.press) draw += dt;
       power = 1 - Math.abs(1 - ((draw * 0.83) % 2));
       const swing = input.swing > 0.25;
@@ -488,7 +494,7 @@ function round({ scene, camera, fx, note, finish }, sport, props) {
     const hint = aiming
       ? draw
         ? "Release at the mark"
-        : prompt + "  ·  Hold A or swing"
+        : prompt + "  ·  Hold A to charge"
       : report || (disc ? "Steer left or right" : mode === "roll" ? "Rolling to the cup" : "In flight");
     return { score, stat, hint, ...(aiming ? { meter: power, target: guide() } : {}) };
   };

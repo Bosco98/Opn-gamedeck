@@ -333,3 +333,44 @@ h2 {
     min-width: 16vw;
   }
 }
+#calibration {
+  position: fixed;
+  inset: 0;
+  background: #031625e8;
+  z-index: 10;
+  text-align: center;
+}
+#calibration article {
+  position: absolute;
+  top: 61%;
+  width: 100%;
+  max-width: none;
+}
+#calibration .eyebrow {
+  justify-content: center;
+  color: var(--yellow);
+}
+#calibration h2 {
+  margin: 1vh auto;
+  font:
+    400 6vh Anton,
+    sans-serif;
+}
+#calibration i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 7vmin;
+  height: 7vmin;
+  transform: translate(-50%, -50%);
+  border: 0.55vmin solid var(--yellow);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--yellow) 16%, transparent 18%);
+  box-shadow: 0 0 3vmin #f6f77750;
+}
+#calibration[data-step="2"] i {
+  left: 4vmin;
+}
+#calibration[data-step="3"] i {
+  top: 4vmin;
+}

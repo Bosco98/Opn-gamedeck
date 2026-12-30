@@ -202,6 +202,7 @@ function startController(
     cleanupProfile?.();
     cleanupProfile = null;
     currentProfile = id;
+    lock.allowPortrait(id === "motion");
     try {
       cleanupProfile =
         getProfile(id).render?.(profileMount, {
