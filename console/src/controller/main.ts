@@ -1,3 +1,4 @@
+import { arcade } from "../arcade";
 import { gameMenu } from "./game-menu";
 import { unlockAudio, sounds } from "../audio";
 import {
@@ -167,7 +168,8 @@ function startController(
     surface.dataset.game = display.gameId ?? "";
     surface.dataset.view = menu ? display.view ?? "library" : "ingame";
     surface.dataset.lead = String(crowned);
-    const labels = actions[display.gameId ?? ""];
+    const title = arcade(display.gameId ?? "");
+    const labels: Record<string,string> | undefined = title ? {a:title.a,b:title.b} : actions[display.gameId ?? ""];
     profileMount.querySelectorAll<HTMLButtonElement>(".ocx-btn, .oct-btn").forEach(button => {
       const key = button.dataset.btn!;
       const action = labels?.[key];

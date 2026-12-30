@@ -348,3 +348,6 @@ h2 { font-size: clamp(32px,4vw,72px); margin-bottom: .35em; }
 
 /* Keep the bottom corners clear of the game HUD during phone play. */
 .stage-tools[data-phone=true]:not(:hover,:focus-within,:has([aria-pressed=true])) {opacity:0}
+.library,.shelf,.covers {min-width:0}
+.shelf {max-width:100%}
+.shelf .devices {flex:none}

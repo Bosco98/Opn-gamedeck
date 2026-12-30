@@ -1,4 +1,6 @@
 """Run against the built games and the console dev server on port 5174."""
+from pathlib import Path
+import json
 from deck import local_room, shutil, sync_playwright
 
 
@@ -33,7 +35,8 @@ def check(browser):
     def tap(name):
         phone.get_by_role("button", name=name, exact=True).tap()
 
-    for i, name in enumerate(["Begin", "Start race", "Fight", "Archery"]):
+    arcade = json.loads((Path(__file__).parents[1] / "arcade/list.json").read_text())
+    for i, name in enumerate(["Begin", "Start race", "Fight", "Archery"] + ["Solo"] * len(arcade)):
         deck.locator(".library").wait_for()
         if i:
             phone.locator('[data-dir="right"]').tap()
@@ -48,6 +51,10 @@ def check(browser):
         if i == 3:
             tap("Play")
         sheet.wait_for(state="hidden")
+        if i >= 4:
+            title = list(arcade.values())[i-4]
+            phone.get_by_role("button", name="A · "+title["a"], exact=True).tap()
+            phone.get_by_role("button", name="B · "+title["b"], exact=True).tap()
         tap("Menu")
         tap("Resume")
         sheet.wait_for(state="hidden")
@@ -58,7 +65,7 @@ def check(browser):
         tap("Leave game")
         deck.locator(".library").wait_for()
         assert not errors, errors
-        print(name, "passed", flush=True)
+        print(name if i<4 else title["name"], "passed", flush=True)
     context.close()
 
 

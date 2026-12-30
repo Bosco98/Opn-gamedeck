@@ -94,7 +94,7 @@ export function localControls(game, { onInput, onJoin, onLeave }, playing) {
     else
       send(0, "move", {
         x,
-        y: fight || game === "breakwater" ? axis((e.clientY / innerHeight) * 2 - 1) : 0,
+        y: axis((e.clientY / innerHeight) * 2 - 1),
       });
   });
   document.addEventListener("mousedown", (e) => {

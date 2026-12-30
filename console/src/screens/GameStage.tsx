@@ -1,3 +1,4 @@
+import { arcade } from "../arcade";
 import { useMemo, useState, useRef } from "react";
 import { withConsoleParam } from "@bosco98/opencontrol-sdk";
 import type { GameEntry } from "../registry";
@@ -30,12 +31,13 @@ export function GameStage({ game, curtain, hasPhones, onEject, onIframe }: Props
   const race = game.id === "racing",
     fight = game.id === "fighter";
   const sports=game.id==="breakwater";
-  const help = sports?"Move to aim · Left A · Right B":race
+  const title = arcade(game.id);
+  const help = title ? `Move to steer · Left ${title.a} · Right ${title.b}` : sports?"Move to aim · Left A · Right B":race
     ? "Left gas · Right brake · Both drift · Middle auto/manual · Scroll shifts"
     : fight
       ? "Move to walk, jump or duck · Left punch · Right kick · Middle guard · Wheel skill"
       : "Move to walk · Left jump · Right dash · Middle shield · Wheel strike";
-  const buttons = sports?{y:"Events"}:race
+  const buttons = title ? {} : sports?{y:"Events"}:race
     ? { a: "Start / Gears", b: "Drift" }
     : fight
       ? { x: "Guard", y: "Skill" }

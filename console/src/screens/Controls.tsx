@@ -1,3 +1,4 @@
+import { arcade } from "../arcade";
 import type { GameEntry } from "../registry";
 
 const controls: Record<string, string[]> = {
@@ -24,7 +25,12 @@ const controls: Record<string, string[]> = {
 };
 
 export function Controls({ game }: { game: GameEntry }) {
-  const rows = controls[game.id];
+  const title = arcade(game.id);
+  const rows = title ? [
+    `Move with arrows. Space to use ${title.a}, Shift for ${title.b}. Player 2 uses WASD, F and G. P pauses.`,
+    `Stick to move. A / × for ${title.a}, B / ○ for ${title.b}. Start pauses. Use B on the title screen for two players.`,
+    `Move the pointer to steer. Left click for ${title.a}, right click for ${title.b}.`
+  ] : controls[game.id];
   if (!rows) return null;
   return (
     <dialog id="devices" aria-labelledby="devices-title">
