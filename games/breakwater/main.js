@@ -99,7 +99,7 @@ function setup() {
 }
 let calibrating = false;
 function calibration(step) {
-  calibrating = Number.isInteger(step) && step >= 1 && step <= 4;
+  calibrating = Number.isInteger(step) && step >= 1 && step <= 6;
   neutral();
   input.cancel = true;
   $("calibration").hidden = !calibrating;
@@ -111,9 +111,15 @@ function calibration(step) {
     "Point at the left edge",
     "Point at the top edge",
     "Return to the center",
+    "Slide your phone right",
+    "Bring your hand back",
   ][step];
   $("calibrationAction").textContent =
-    step === 4 ? "Tap Finish setup on your phone" : "Tap Set on your phone";
+    step === 5
+      ? "Keep the phone facing forward. Move it a hand’s width to the right."
+      : step === 4 || step === 6
+        ? "Tap Finish setup on your phone"
+        : "Tap Set on your phone";
 }
 const actions = {
   archery: ["Draw", "Reset"],
@@ -143,6 +149,7 @@ function syncPhone() {
     b,
     playing: phase === "play",
     ...motion[sport.id],
+    lateral: sport.id === "tennis" && phase !== "menu",
     flick: !!motion[sport.id].flick,
     hint: phase === "play" ? motion[sport.id].hint : "Hold securely. Use small wrist turns.",
   });

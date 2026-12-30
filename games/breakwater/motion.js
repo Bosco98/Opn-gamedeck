@@ -41,7 +41,7 @@ export const motion = {
     shot: true,
     holdAim: true,
     flick: true,
-    hint: "Point at the bounce. Tap A at the stripe.",
+    hint: "Slide the phone sideways to move. Tap A at the stripe.",
   },
   bowling: {
     stroke: "underarm",

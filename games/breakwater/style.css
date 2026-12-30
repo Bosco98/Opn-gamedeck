@@ -374,3 +374,23 @@ h2 {
 #calibration[data-step="3"] i {
   top: 4vmin;
 }
+
+#calibration[data-step="5"] i {
+  animation: slideRight 1.65s ease-in-out infinite;
+}
+@keyframes slideRight {
+  0%,
+  15% {
+    left: 40%;
+  }
+  70%,
+  100% {
+    left: 65%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #calibration[data-step="5"] i {
+    animation: none;
+    left: 65%;
+  }
+}

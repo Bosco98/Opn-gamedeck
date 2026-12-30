@@ -8,7 +8,7 @@ export const tips = {
   basketball:
     "Move left/right to center the dot. Hold A and release at the mark. B toggles a bank shot.",
   tennis:
-    "Track the bounce. Hold A and sweep left or right at the stripe. With buttons, tap A to hit and B to aim.",
+    "Slide the phone left or right. Hold A, then flick at the bounce. With buttons, tap A to hit and B to aim.",
   bowling:
     "Line up. Hold A, dip the phone and flick up. Turn your wrist for hook. With buttons, tap A and steer.",
 };
@@ -354,7 +354,8 @@ export function tennis({ scene, camera, fx, note, finish }) {
     pace = 0,
     sweep = 0,
     flightSpin = 0,
-    follow = 0;
+    follow = 0,
+    lean = 0;
   const bounce = top + 0.066;
   let start = 1.17;
   function serve() {
@@ -367,7 +368,10 @@ export function tennis({ scene, camera, fx, note, finish }) {
   }
   return (dt, i) => {
     clock += dt;
+    const before = x;
     x = i.motion ? i.x * 0.95 : clamp(x + dt * i.x * 2.34, -0.95, 0.95);
+    // Lean into each side step without delaying the contact position.
+    lean = clamp(lean * Math.exp(-dt * 14) + (x - before) * 1.3, -0.32, 0.32);
     if (i.alt && !i.flickMode) selected *= -1;
     stroke = Math.max(0, stroke - dt);
     follow = Math.max(0, follow - dt);
@@ -404,7 +408,7 @@ export function tennis({ scene, camera, fx, note, finish }) {
     const arc = follow > 0 ? Math.sin((Math.PI * follow) / 0.22) : 0;
     bat.position.x += sweep * arc * 0.26;
     bat.position.y += cut * arc * 0.16;
-    bat.rotation.z = -sweep * arc * 0.48;
+    bat.rotation.z = -lean - sweep * arc * 0.48;
     bat.rotation.y = selected * 0.29;
     bat.rotation.x = -0.26 + stroke * 2;
     other.position.set(dir > 0 ? from : from + (to - from) * u, 1.17, -end - 0.115);
@@ -466,7 +470,7 @@ export function tennis({ scene, camera, fx, note, finish }) {
             ? near
               ? "Sweep now"
               : "Paddle locked · Wait for the bounce"
-            : "Track the bounce · Hold A"
+            : "Slide to the bounce · Hold A"
         : near
           ? "Tap A now"
           : selected !== corner

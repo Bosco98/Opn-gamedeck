@@ -1,3 +1,4 @@
+import { LateralSlide } from "./lateral";
 import { ShortFlick, type StrokeKind } from "./strokes";
 import { pointFrom, rollAngle } from "./pointing";
 import type { ControllerProfile, RenderContext } from "./profile";
@@ -93,6 +94,9 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
   .oc-motion .oc-middle br{display:none}
   .oc-motion .oc-tools button{padding:.7em 1em}
 }
+.oc-motion.slide .oc-stick{width:min(29vw,52vh);aspect-ratio:3/1;border-radius:100px}
+.oc-motion.slide .oc-stick i{height:65%}
+@media (orientation:portrait){.oc-motion.slide .oc-stick{width:82vw;aspect-ratio:4/1}}
 .oc-motion.feedback{box-shadow:inset 0 0 42px #9fecd9}
 .oc-motion .oc-stick:before,.oc-motion .oc-stick:after{content:"";height:1px;width:100%;background:#fff3;position:absolute}
 .oc-motion .oc-stick:after{transform:rotate(90deg)}
@@ -131,6 +135,16 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
     flickOn = false,
     holdAim = false,
     playing = true;
+  const slide = new LateralSlide();
+  let lateral = false,
+    slideSign = 0,
+    practice = 0,
+    thumbOnly = false,
+    screenReady = false;
+  function instruction() {
+    if (lateral) return thumbOnly ? "Slide your thumb to move" : "Slide phone left or right";
+    return steering ? "Roll to steer" : pointer ? "Point to aim" : "Tilt to aim";
+  }
   let rocking = false;
   let strokeAxis: StrokeKind | undefined;
   let stroke: ShortFlick | undefined;
@@ -139,6 +153,7 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
     normalHint = "";
   function strokeUI() {
     if (!normalAction) return;
+    panel.classList.toggle("slide", lateral && !!base && !step);
     const enabled = strokeAxis && base && flickOn && playing;
     find("[data-key=b]").hidden = !!enabled && strokeAxis === "paddle";
     if (!enabled || !strokeAxis) {
@@ -157,7 +172,9 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
     };
     const [cue, help] = cues[strokeAxis];
     action.textContent = stroke ? cue : "A · Hold to lock";
-    find(".oc-help").textContent = help;
+    find(".oc-help").textContent = lateral
+      ? "Move sideways. Hold A to plant the paddle, then flick left or right."
+      : help;
   }
   const spans = [1.15, 1, 0.8];
   range.onclick = () => {
@@ -182,21 +199,37 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
   }
   function guide(next: number) {
     step = next;
+    if (step === 5) {
+      practice = 0;
+      slideSign = 0;
+      thumbOnly = false;
+    }
     cancelStroke();
     panel.classList.toggle("calibrating", !!step);
     setPoint.hidden = !step;
     ctx.emit("calibration", { step });
-    if (step) {
+    if (step === 5 || step === 6) {
+      status.textContent = step === 5 ? "Slide the phone right →" : "Bring your hand back to center";
+      setPoint.textContent = step === 5 ? "Use thumb instead" : "Finish setup";
+      show(step === 5 ? 0 : 1, 0);
+    } else if (step) {
       const target = ["", "center", "left edge", "top edge", "center"][step];
       setPoint.textContent = step === 4 ? "Finish setup" : "Set " + target;
       status.textContent = "Point at the " + target;
       show(0, 0);
     } else {
-      status.textContent = steering ? "Roll to steer" : pointer ? "Point to aim" : "Tilt to aim";
+      status.textContent = instruction();
     }
   }
   setPoint.onclick = () => {
     if (!latest || !step) return;
+    if (step === 5 || step === 6) {
+      thumbOnly = step === 5;
+      calibrate(latest);
+      guide(0);
+      send();
+      return;
+    }
     if (step === 1) {
       verticalSign = 1;
       calibrate(latest);
@@ -218,6 +251,7 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
       height = -rawY;
     } else {
       calibrate(latest);
+      screenReady = true;
       guide(0);
       send();
       return;
@@ -233,6 +267,9 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
     const labels = payload as Record<string, unknown>;
     const wasPlaying = playing;
     const priorAxis = strokeAxis;
+    const wasLateral = lateral;
+    lateral = labels.lateral === true;
+    if (lateral !== wasLateral || (lateral && !wasPlaying)) x = y = 0;
     playing = labels.playing !== false;
     strokeAxis =
       labels.stroke === "vertical" ||
@@ -262,8 +299,7 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
       flick.textContent = "Flick off";
       flick.setAttribute("aria-pressed", "false");
     }
-    if (base && !step)
-      status.textContent = steering ? "Roll to steer" : pointer ? "Point to aim" : "Tilt to aim";
+    if (base && !step) status.textContent = instruction();
     holdAim = labels.holdAim === true;
     cancelStroke();
     if (typeof labels.hint === "string") find(".oc-help").textContent = labels.hint.slice(0, 85);
@@ -278,9 +314,23 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
       el.textContent = (key === "title" ? "" : key.toUpperCase() + " · ") + value.slice(0, 20);
       el.style.visibility = value ? "visible" : "hidden";
     }
+    if (base) {
+      if (
+        lateral &&
+        (!wasLateral || (playing && !wasPlaying)) &&
+        !slideSign &&
+        !thumbOnly &&
+        step !== 5 &&
+        step !== 6
+      )
+        guide(5);
+      if (!lateral && step >= 5) guide(0);
+      if (!lateral && playing && !screenReady && !step) guide(1);
+    }
     normalAction = action.textContent || "A";
     normalHint = find(".oc-help").textContent || "";
     strokeUI();
+    if (lateral && playing && base && !step) send();
   });
   const guard = new AbortController();
   installTouchGuards(stick, guard.signal);
@@ -312,6 +362,7 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
     trailing = 0;
   }
   function cancelStroke() {
+    slide.reset();
     stroke = undefined;
     strokeUI();
     clearTrailing();
@@ -337,6 +388,8 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
     latest = undefined;
     tools.hidden = true;
     base = undefined;
+    slideSign = 0;
+    thumbOnly = screenReady = false;
     strokeUI();
     x = y = spin = peak = 0;
     armed = true;
@@ -387,11 +440,17 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
     show(0, 0);
   }
   function center() {
+    if (lateral && base && !step) {
+      x = 0;
+      cancelStroke();
+      send();
+      return;
+    }
     if (!sensors || !latest) {
       ctx.emit("move", { x: 0, y: 0 });
       return;
     }
-    guide(1);
+    guide(lateral ? 5 : 1);
   }
   function aim(e: DeviceOrientationEvent) {
     if (e.beta == null || e.gamma == null || !Number.isFinite(e.beta + e.gamma)) return;
@@ -402,7 +461,10 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
       clearTimeout(timer);
       calibrate(e);
       tools.hidden = false;
-      guide(1);
+      screenReady = false;
+      slideSign = 0;
+      thumbOnly = false;
+      guide(lateral ? 5 : 1);
       return;
     }
     const v = tilt(e.beta, e.gamma, rot);
@@ -429,6 +491,9 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
       }
       return;
     }
+    // Keep calibrated angular tracking for the swing only. Turning or
+    // pointing the phone never sets the paddle position.
+    if (lateral) return;
     const dx = steering ? rollAngle(e.beta, e.gamma, rot) - roll : rawX;
     const dy = pitch ? rawY : 0;
     // Freeze the sight during the throwing motion. The release packet
@@ -447,6 +512,44 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
   }
   function swing(e: DeviceMotionEvent) {
     const now = performance.now();
+    if (lateral) {
+      if (
+        !base ||
+        (step !== 5 && (step || !playing || thumbOnly)) ||
+        actionHeld ||
+        stroke ||
+        stickId !== -1 ||
+        now < blockedUntil ||
+        (!step && now - lastHit < 300)
+      ) {
+        slide.reset();
+        return;
+      }
+      const a = e.acceleration;
+      const rotation = e.rotationRate;
+      const rate = Math.hypot(rotation?.alpha || 0, rotation?.beta || 0, rotation?.gamma || 0);
+      // Select the screen-right axis. The practice slide measures the
+      // browser's sign convention. Never integrate gravity-inclusive data.
+      const axis = angle % 180 === 0 ? a?.x : a?.y;
+      if (axis == null || !Number.isFinite(axis)) {
+        slide.reset();
+        return;
+      }
+      const travel = slide.sample(e.timeStamp, axis, rate);
+      if (!travel) return;
+      if (step === 5) {
+        practice += travel;
+        show(Math.min(1, Math.abs(practice) / 0.035), 0);
+        if (Math.abs(practice) >= 0.035) {
+          slideSign = Math.sign(practice);
+          guide(6);
+        }
+      } else {
+        x = unit(x + (slideSign * travel) / (0.18 * spans[sensitivity]));
+        send();
+      }
+      return;
+    }
     const g = gesture(e.rotationRate);
     spin = g.spin;
     spinTime = now;
@@ -525,6 +628,13 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
     const { dx, dy } = localStickDelta(e, stick);
     const u = unit(dx * 1.3),
       v = unit(dy * 1.3);
+    if (lateral && base && playing) {
+      x = u;
+      y = 0;
+      show(x, 0);
+      ctx.emit("motion", { x, y, spin: 0, swing: 0, flickMode: flickOn });
+      return;
+    }
     show(u, v);
     ctx.emit("move", { x: u, y: v });
   }
@@ -539,6 +649,10 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
   stick.onlostpointercapture = (e) => {
     if (stickId === e.pointerId) {
       stickId = -1;
+      if (lateral && base && playing) {
+        send();
+        return;
+      }
       show(0, 0);
       ctx.emit("move", { x: 0, y: 0 });
     }

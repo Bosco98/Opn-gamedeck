@@ -138,7 +138,82 @@ def exercise(browser, permission_api):
     for side in [-1,1]:
         hit=stroke("paddle",[[side*x,side*x*.5,0] for x in [0,3,6,9,6,3,0]])
         assert len(hit)==1 and hit[0]["sweep"]==side and hit[0]["spin"]*side>.25
+    # Table tennis estimates short lateral slides. Reverse the simulated
+    # sensor sign on the second device. Both must play identically.
+    page.evaluate("""sign=>{
+        window.slide=(direction,rotation=0)=>{
+          for(const a of [0,0,3,3,3,3,3,3,3,3,-3,-3,-3,-3,-3,-3,-3,-3,0,0,0,0,0,0]){
+            const e=new Event('devicemotion');
+            window.sampleTime=(window.sampleTime||0)+16;
+            Object.defineProperty(e,'timeStamp',{value:sampleTime});
+            dispatchEvent(Object.assign(e,{acceleration:{x:sign*direction*a,y:0,z:0},
+              rotationRate:{alpha:rotation,beta:0,gamma:0}}));
+          }
+        };
+        labels("motion:labels",{playing:true,stroke:"paddle",lateral:true,
+          flick:true,holdAim:true,pitch:false,a:"Return",b:"Corner"});
+        packets.length=0;
+    }""", 1 if permission_api else -1)
+    assert "right" in page.locator("[role=status]").inner_text()
+    page.wait_for_timeout(210)
+    page.evaluate("slide(1)")
+    assert set_point.inner_text()=="Finish setup"
+    aim(0)
+    set_point.tap()
+    page.wait_for_timeout(210)
+    aim(15)
+    page.evaluate("slide(1,200);slide(.1)")
+    page.wait_for_timeout(40)
+    assert page.evaluate("packets.at(-1).x===0")
+    page.evaluate("slide(1)")
+    page.wait_for_timeout(40)
+    pos=page.evaluate("packets.at(-1).x")
+    assert .16<pos<.33,pos
+    aim(0)
+    page.evaluate("slide(0);slide(0)")
+    page.wait_for_timeout(60)
+    assert page.evaluate("packets.at(-1).x")==pos
+    page.locator("[data-key=a]").hover()
+    page.mouse.down()
+    page.evaluate("slide(-1)")
+    page.evaluate("""async grip=>{
+        for(const yaw of [0,3,6,9]){
+            await new Promise(resolve=>setTimeout(resolve,16));
+            aim(3-yaw,grip,0);
+        }
+    }""",grip)
+    page.mouse.up()
+    assert page.evaluate("hits().length===1 && hits()[0].sweep===1")
+    assert page.evaluate("hits()[0].x")==pos
+    page.wait_for_timeout(340)
+    page.evaluate("slide(-1)")
+    page.wait_for_timeout(40)
+    assert page.evaluate("Math.abs(packets.at(-1).x)<.01")
+    page.evaluate("slide(1)")
+    page.wait_for_timeout(40)
+    page.locator(".oc-center").tap()
+    page.wait_for_timeout(40)
+    assert page.evaluate("packets.at(-1).x===0")
+    page.locator(".oc-enable").tap()
+    page.locator(".oc-enable").tap()
+    aim(0)
+    assert set_point.inner_text()=="Use thumb instead"
+    set_point.tap()
+    stick=page.locator(".oc-stick").bounding_box()
+    page.mouse.click(stick["x"]+.75*stick["width"],stick["y"]+.5*stick["height"])
+    page.wait_for_timeout(40)
+    assert page.evaluate("packets.at(-1).x>.5")
     page.evaluate("labels('motion:labels',{playing:true,steering:true,pitch:false,pedal:true,flick:false})")
+    # Switching from a slide-only calibration to a pointing sport requires
+    # the original screen calibration.
+    assert set_point.inner_text()=="Set center"
+    set_point.tap()
+    aim(-20)
+    set_point.tap()
+    aim(0,12)
+    set_point.tap()
+    aim(0)
+    set_point.tap()
     page.wait_for_timeout(220)
     for pitch in [6,-6,6,-6]:
         aim(0,pitch)
