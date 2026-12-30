@@ -1,10 +1,10 @@
 // Metres from road centre to the start of standing water. Bake this same
 // shape into the track mesh and sample it at the physical tire positions.
-import { length } from "./circuit.js";
+import { length, routeIndex } from "./circuit.js";
 export function waterline(s, side) {
   const t = (s * 2 * Math.PI) / length;
   return (
-    4.18 +
+    (routeIndex === 1 ? 3.6 : routeIndex === 2 ? 3.85 : 4.18) +
     0.81 * Math.sin(t * 21 + side * 1.2) +
     0.74 * Math.cos(t * 49 + side * 0.4) +
     0.24 * Math.sin(t * 95)

@@ -69,7 +69,7 @@ export function tireSpray(scene) {
         previous.set(c, car.position.clone());
         continue;
       }
-      const skid = c.speed > 13 && (brakes[c.id] || Math.abs(c.steer) > 0.7 || c.flash > 0);
+      const skid = c.speed > 13 && (brakes[c.id] || c.drifting || Math.abs(c.steer) > 0.7 || c.flash > 0);
       if (c.speed > 5) {
         const samples = Math.min(20, Math.ceil(last.distanceTo(car.position) * 2.75));
         for (const s of [-1, 1]) {

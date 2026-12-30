@@ -267,25 +267,56 @@
         background: linear-gradient(90deg, #28bdd4, #b4fcff);
         box-shadow: 0 0 13px #43edff77;
       }
+      #menu {padding:5vh 5vw;background:linear-gradient(105deg,#061325df,transparent 70%),linear-gradient(transparent 42%,#04101ef2)}
+      #modes{display:flex;gap:.5em;align-items:center}
+      #modes button,#pace {font:800 .85em Sans,sans-serif;letter-spacing:.055em;background:#07182fc9;color:white;border:1px solid #c6e1ff55;margin:0;padding:.74em 1.2em;text-transform:uppercase}
+      #modes button[aria-pressed=true]{background:#a6f7ff;color:#07182f}
+      #modes button:hover,#pace:hover{border-color:white}
+      #description{font-size:.9em; margin:1.6vh 0 2.6vh;letter-spacing:.025em;text-transform:none}
+      #pace{font-size:.84em;margin-left:0;vertical-align:middle}
+      #record{color:#abf7ff;letter-spacing:.08em}
+      #pause{position:absolute;inset:0;padding:26vh 0;text-align:center;background:#041426bc;text-transform:uppercase}
+      .gap{position:absolute;top:3%;left:50%;transform:translateX(-50%);font-size:.82em;letter-spacing:.09em;color:#c4f7ff}
+      .danger .gap,.danger .lap{color:#ffb482}
+      .status.running{top:12%;white-space:nowrap}
+      @media(max-width:690px){
+        #menu{font-size:min(3.1vw,3.5vh)}
+        #modes button,#pace,#second,#start{padding:.7em .83em;margin-right:.35em}
+        #modes{gap:.2em}
+        #hint{font-size:.82em}
+        .gap{top:15%;font-size:.71em}
+        .status.running{top:22%}
+      }
+      @media(max-height:460px){#menu{font-size:min(2vw,3.15vh)}h1{font-size:11.5vh}}
+      #course{position:absolute;top:5vh;right:5vw;text-align:right}
+      #track{margin:0 0 .52em;font-size:.93em;text-transform:uppercase;color:white;background:#041324cc;border:1px solid #abf6ff94}
+      #surface{font-size:.76em;letter-spacing:.08em;color:#cbfaff}
+      .gear{font:italic 1.6em Display;color:var(--band);padding-right:.25em}
+      .rev{height:.24em;margin-top:.35em;background:linear-gradient(90deg,var(--band) var(--rpm),#091421aa var(--rpm))}
+      .nitro .speed{color:#84faff;text-shadow:0 0 12px #13b9e7}
+      @media(max-width:620px){#course{font-size:.84em;top:9vh}#hint{line-height:1.4}.speed{font-size:.82em}}
     </style>
   </head>
   <body>
     <div id="hud"></div>
     <section id="menu">
+      <aside id="course"><button id="track"></button><div id="surface"></div></aside>
       <header>
         <div class="kicker">Lake Alta &nbsp; / &nbsp; 2 laps</div>
         <h1>Tilt<br />Grand Prix</h1>
         <div id="record"></div>
       </header>
       <footer>
-        <button id="start">RACE &nbsp; ›</button><button id="second">+ PLAYER 2 &nbsp; [2]</button>
+        <nav id="modes" aria-label="Race mode"><button>Grand Prix</button><button>Knockout</button><button>Time Attack</button></nav>
+        <div id="description"></div>
+        <button id="start">Race ›</button><button id="second">+ PLAYER 2 [2]</button><button id="pace"></button>
         <div id="hint">
-          Enter or A to start &nbsp; · &nbsp; Draft or pass cleanly to charge boost<br />
-          ↑ Gas &nbsp; ↓ Brake &nbsp; ← → Steer &nbsp; Space Boost &nbsp; / &nbsp; P2 WASD + Shift<br />
-          Phone &nbsp; · &nbsp; Tilt to steer &nbsp; RT Gas &nbsp; LT Brake &nbsp; A Boost
+          ← → / B Mode &nbsp; · &nbsp; T / + Track &nbsp; · &nbsp; C / − Rivals &nbsp; · &nbsp; Enter / A Start &nbsp; · &nbsp; P Pause<br>
+          ↑ ↓ Pedals &nbsp; ← → Steer &nbsp; Hold Space / A Nitro &nbsp; X / B Drift &nbsp; Q E / − + Shift<br>Auto until first shift &nbsp; · &nbsp; P2 WASD &nbsp; Shift Nitro &nbsp; F Drift &nbsp; Z C Shift
         </div>
       </footer>
     </section>
+    <section id="pause" hidden><h1>Paused</h1><button id="resume">Resume [P]</button><button id="quit">Change mode [R]</button></section>
     <script type="module" src="./main.js"></script>
   </body>
 </html>

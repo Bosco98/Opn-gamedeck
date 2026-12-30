@@ -154,7 +154,7 @@ function startController(
   const actions: Record<string, Record<string, string>> = {
     fighter: { a: "Punch", b: "Kick", x: "Guard", y: "Heat" },
     platformer: { a: "Jump", b: "Dash" },
-    racing: { a: "Boost" },
+    racing: { a: "Nitro", b: "Drift" },
   };
 
   function updateView() {
@@ -177,6 +177,21 @@ function startController(
         button.removeAttribute("aria-label");
       }
     });
+    const center = profileMount.querySelector(".oct-center");
+    if (center && display.gameId === "racing" && !center.querySelector(".paddles")) {
+      const paddles = document.createElement("div");
+      paddles.className = "paddles";
+      for (const direction of [-1, 1]) {
+        const key = document.createElement("button");
+        key.textContent = direction > 0 ? "+" : "−";
+        key.setAttribute("aria-label", direction > 0 ? "Shift up" : "Shift down");
+        key.addEventListener("pointerdown", () => session.sendInput("shift", { direction }));
+        paddles.append(key);
+      }
+      center.querySelector(".oct-gauge")?.after(paddles);
+    } else if (display.gameId !== "racing") {
+      center?.querySelector(".paddles")?.remove();
+    }
     chrome.update(crowned, leader, menu, lobby, display);
     const confirm = profileMount.querySelector<HTMLButtonElement>('[data-btn="confirm"]');
     if (confirm) confirm.textContent = lobby ? "Browse games" : "Play";

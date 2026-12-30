@@ -343,3 +343,6 @@ html, body {
 .remote :is(.ocx-btn, .oct-btn):disabled { display: none; }
 .remote[data-game=platformer] .ocx-btn-a { left: 14%; top: 46%; width: 41%; }
 .remote[data-game=platformer] .ocx-btn-b { left: 56%; top: 20%; width: 41%; }
+.remote .paddles { display:flex; justify-content:space-between; width:min(100%,340px); gap:10px; }
+.remote .paddles button { flex:1; height:clamp(42px,14vmin,66px); border:1px solid #d5ffff56; color:var(--paper); background:#0b1f2add; font:700 29px/1 system-ui; border-radius:14px; touch-action:none; }
+.remote .paddles button:active { background:#a4e5df; color:var(--ink); }

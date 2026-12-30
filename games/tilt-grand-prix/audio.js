@@ -1,8 +1,5 @@
 import { createMix } from "../../audio/mix.js";
 const { unlock, hit, layer } = createMix();
-const ratios = [1, 0.73, 0.56, 0.445, 0.36];
-const shifts = [14, 23, 34, 46];
-
 function drivetrain(pan) {
   // A low exhaust pulse and a brighter intake with separate load response.
   const exhaust = layer(0, pan, [0, 0.55, 0.91, 0.23, 0.38, 0.13, 0.21, 0.07, 0.11]);
@@ -14,7 +11,7 @@ function drivetrain(pan) {
     previous = {},
     active = false;
   return (car, input, split) => {
-    if (!car || car.finish || !input) {
+    if (!car || car.out || car.finish || !input) {
       if (active) {
         for (const mute of [exhaust, intake, tires, slip, air]) mute(100, 0, 0.072);
         gear = 0;
@@ -27,21 +24,22 @@ function drivetrain(pan) {
     const { speed, steer, boost, pass, flash } = car;
     const { gas, brake } = input;
     const level = split ? 0.52 : 0.81;
-    // Leave a gap between upshift and downshift to avoid chatter on corners.
-    if (speed > shifts[gear]) {
-      gear++;
-      hit(163, 71, 0.145, 0.098 * level, 0, pan);
-      hit(1180, 337, 0.12, 0.13 * level, 0.92, pan);
-    } else if (gear && speed < shifts[gear - 1] - 4) gear--;
-    // Slightly different tuning prevents phase cancellation on parallel starts.
-    const rev = (34 + speed * ratios[gear] * 5.35 + gas * 10) * (car.id === 1 ? 1.036 : 1);
-    const load = level * (0.49 + 0.51 * gas);
+    if (gear && car.gear !== gear) {
+      hit(gear < car.gear ? 163 : 226, 71, 0.145, 0.13 * level, 0, pan);
+      hit(1180, 337, 0.12, 0.14 * level, 0.92, pan);
+    }
+    gear = car.gear;
+    const rev = (26 + car.rpm * 144 + gas * 6) * (car.id === 1 ? 1.036 : 1);
+    const load = (car.shiftTime ? 0.6 : 1) * level * (0.49 + 0.51 * gas);
     exhaust(rev * 0.5, 0.106 * load, 0.048);
     intake(rev * 1.004, 0.047 * load * (0.41 + speed / 80), 0.061);
     const velocity = speed / 72;
     tires(456 + speed * 12, 0.086 * velocity * level);
     air(222 + speed * 4, (car.slip ? 0.054 : 0.108) * velocity * level, 0.16);
-    const skid = Math.max(0, Math.abs(steer) * velocity + brake * 0.78 - 0.41);
+    const skid = Math.max(
+      Math.min(car.skid * 3, 0.97),
+      Math.abs(steer) * velocity + brake * 0.78 - 0.41,
+    );
     slip(970 + skid * 350, 0.23 * skid * Math.min(1, speed / 14) * level);
     if (boost && !previous.boost) {
       hit(244, 2240, 0.69, 0.36 * level, 0.67, pan, 0, 0.096);

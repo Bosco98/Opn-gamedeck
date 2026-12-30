@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { grid, step, rank, track, length, pads } from "./circuit.js";
+import { steerLock } from "./handling.js";
+import { Race, modes } from "./events.js";
+import { selectRoute, bend, grid, step, rank, track, length, pads } from "./circuit.js";
 
 const dt = 1 / 120;
 const throttle = { turn: 0, gas: 1, brake: 0, boost: false };
@@ -55,10 +57,10 @@ test("steering can beat the field over two laps, throttle alone loses", () => {
   for (const steer of [true, false]) {
     const cars = grid(),
       player = cars[0];
-    let turn = 0;
+    let input = throttle;
     for (let i = 1; i <= 120 * 65 && !player.finish; i++) {
-      if (steer && i % 18 === 0) turn = player.lane > 1 ? -1 : player.lane < -1 ? 1 : 0;
-      step(cars, [{ ...throttle, turn }], i * dt, dt);
+      if (steer && i % 18 === 0) input = driver(player);
+      step(cars, [input], i * dt, dt);
     }
     assert.equal(rank(player, cars), steer ? 1 : 6);
     if (steer) assert.ok(player.finish > 0 && player.distance >= length * 2);
@@ -92,5 +94,44 @@ test("a glancing scrape preserves momentum, a square impact slows the car", () =
     assert.ok(cars[0].contact > 0);
     assert.equal(cars[0].speed > 39, offset > 0);
     assert.ok(Math.abs(cars[0].lane - cars[1].lane) >= 2.3);
+  }
+});
+
+function driver(player) {
+  const { distance, speed, heading, travel, lane } = player;
+  const curve = bend(distance + speed * 0.21);
+  const sharp = Math.max(Math.abs(curve), Math.abs(bend(distance + 22)), Math.abs(bend(distance + 11)));
+  const brake = Number(speed > Math.sqrt(32 / Math.max(0.001, sharp)) + 1);
+  const wheel =
+    (curve * (2.86 + speed * speed * 0.0014) +
+      0.68 * (-lane / Math.max(13, speed * 0.55) - travel) -
+      0.48 * (heading - travel)) /
+    steerLock(speed);
+  const turn = Math.abs(wheel) > 0.43 ? Math.sign(wheel) : 0;
+  const boost = !brake && sharp < 0.008 && player.charge > 25;
+  return { ...throttle, turn, brake, boost };
+}
+test("each course loops and times twelve sectors against the saved record", () => {
+  try {
+    for (const route of [1, 2, 0]) {
+      selectRoute(route);
+      assert.ok(track(0).p.distanceTo(track(length).p) < 1e-6);
+      const race = new Race(modes[2], 1);
+      const c = race.cars[0];
+      c.personal = [1, 2, 3, 4];
+      let input = throttle;
+      for (let i = 0; !race.done && race.time < 200; i++) {
+        if (i % 12 === 0) input = driver(c);
+        race.advance([input]);
+      }
+      assert.ok(race.done);
+      assert.equal(c.sector, 12);
+      assert.equal(c.lapTimes.length, 3);
+      assert.equal(c.bestLap, Math.min(...c.lapTimes));
+      assert.equal(c.personal[3], 4);
+      assert.ok(Math.abs(c.lapTimes.reduce((a, b) => a + b) - c.finish) < 0.001);
+    }
+  } finally {
+    selectRoute(0);
   }
 });

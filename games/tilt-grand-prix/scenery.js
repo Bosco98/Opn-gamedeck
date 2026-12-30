@@ -1,6 +1,7 @@
+import {roadside} from "./roadside.js";
 import { waterline } from "./drainage.js";
 import * as T from "three";
-import { track, length, pads } from "./circuit.js";
+import { track, length, pads,routeIndex } from "./circuit.js";
 import panoramaUrl from "./alpine/alpine.webp";
 
 import stoneUrl from "./alpine/marble_cliff_04.webp";
@@ -95,6 +96,8 @@ function foliage(rand) {
 }
 
 export function scenery(scene) {
+  const snow=routeIndex===1,port=routeIndex===2;
+  if(snow||port)roadside(scene,port);
   let seed = 31;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const panorama = map(panoramaUrl);
@@ -135,7 +138,7 @@ export function scenery(scene) {
   const quad = (...args) => road.face(...args);
   const strip = (s, e, x, z, y, h, tint, batch = road) =>
     batch.face(pt(s, x, y), pt(e, x, y), pt(e, z, h), pt(s, z, h), tint, x / 6, s / 6, z / 6, e / 6);
-  const count = 600,
+  const count = routeIndex?976:600,
     step = length / count;
   const offset = (j) => Math.sin(j * 0.041) * 1.2 + Math.pow(Math.sin(j * 0.021 + 0.43), 4) * 12;
   const cliff = (j, k) => {
@@ -143,7 +146,7 @@ export function scenery(scene) {
     const v = k / 10;
     const rough =
       Math.sin(0.126 * j + v * 4) + 0.43 * Math.sin(0.44 * j - v * 7) + 0.2 * Math.sin(j * 3 + v * 26);
-    const rise = 6.3 + 4.6 * Math.cos(j * 0.032) + 2 * Math.sin(j * 0.15);
+    const rise = snow?19+9*Math.cos(j*.049):6.3 + 4.6 * Math.cos(j * 0.032) + 2 * Math.sin(j * 0.15);
     return pt(
       j * step,
       10 + offset(j) + v * 7.5 + rough * 1.32,
@@ -151,6 +154,7 @@ export function scenery(scene) {
     );
   };
   function pine(base, h, variant = Math.floor(rand() * 3)) {
+    if(port)return;
     const side = h * (0.185 + rand() * 0.16);
     const angle = rand() * 3,
       brightness = 0.56 + rand() * 0.8,
@@ -230,6 +234,7 @@ export function scenery(scene) {
         strip(s, e, x + sign * 0.81, x + sign * 1.1, 0.027, 0.027, 0x041022, rubber);
       }
     }
+    if(port)continue;
     for (let k = 0; k < 10; k++) {
       const a = cliff(j, k),
         b = cliff(j + 1, k),
@@ -243,7 +248,7 @@ export function scenery(scene) {
       const patch =
         k > 7 || (k < 3 && Math.sin(j * 0.4 + k) > 0.12) || Math.cos(j * 0.133 + k * 0.48) > 0.86;
       const surface = patch ? grass : stone;
-      surface.face(a, b, c, d, patch ? 0x8b995b : baked, k / 11, s / 17, (k + 1) / 11, e / 17);
+      surface.face(a, b, c, d, snow?0xf2faff:patch ? 0x8b995b : baked, k / 11, s / 17, (k + 1) / 11, e / 17);
     }
     const density = 0.63 + 0.37 * Math.sin(j * 0.071);
     if (rand() < density) pine(cliff(j, 8), 3 + rand() * 10);
@@ -344,13 +349,17 @@ export function scenery(scene) {
    }`,
       );
   };
-  stone.add(scene, { color: 0xc6b8c8 });
-  grass.add(scene, { color: 0xbbb2c6 });
+  stone.add(scene, { color: snow?0xf9ffff:0xc6b8c8 });
+  if(snow||port){
+    grass.texture=null;
+    grass.colors.fill(1);
+  }
+  grass.add(scene, { color: snow?0xd2e4fa:port?0x25334a:0xbbb2c6 });
   road.add(scene, { color: 0xe9cdbe });
   pines.add(scene, { color: 0xb0acc9, alphaTest: 0.31 });
   shadow.add(scene, { transparent: true, opacity: 0.32, depthWrite: false, alphaTest: 0.01 });
   rubber.add(scene, { transparent: true, opacity: 0.13, depthWrite: false });
-  scene.fog = new T.FogExp2(0xd9968b, 0.0038);
+  scene.fog = new T.FogExp2(snow?0xadd0ef:port?0x192c51:0xd9968b, snow?.007:.0038);
   const alps = `
  uniform sampler2D landscape;
  vec3 ridge(vec3 d){
@@ -373,6 +382,7 @@ export function scenery(scene) {
    float shaft=exp(-abs(delta.y)*105.-abs(delta.x)*4.)*alignment;
    base+=vec3(1.,.54,.18)*(fringe*2.32+shaft*.39);
    base+=vec3(1.,.74,.48)*(1.-smoothstep(.009,.023,radius))*3.6;
+   ${snow?"base=mix(vec3(.17,.32,.56),base.bgr,.62)+vec3(.11,.18,.22);":port?"base=vec3(.009,.013,.047)+vec3(.14,.053,.15)*haze+base.bgr*.095;":""}
    return base;
  }
  `;
@@ -394,6 +404,7 @@ export function scenery(scene) {
   );
   sky.userData.updateCars = (models, braking) => {
     models.forEach((m, i) => {
+      if(!m.visible){vehicle[i].set(9999,9999,0,0);brakes[i]=0;return}
       vehicle[i].set(m.position.x, m.position.z, Math.sin(m.rotation.y), Math.cos(m.rotation.y));
       brakes[i] = braking[i] ? 1 : 0;
     });

@@ -11,17 +11,28 @@ See the [course guide](emberwick/README.md) for two-player controls.
 
 ## Tilt Grand Prix
 
-Open `/tilt-grand-prix/`. Finish two laps. Follow a car closely to charge a boost.
-Cross a blue pad to get an immediate boost. The race ends 18 seconds after the first finish if a player is still on the course.
+Select Lake Alta, Frostline Pass or Port Meridian with T or the phone + button.
+Use the arrow keys or the phone B button to change mode. Use C or the phone − button to change rival speed.
+
+- Grand Prix. Race six cars for two laps.
+- Knockout. The last car leaves the race after 15 seconds. Another car leaves every 10 seconds.
+- Time Attack. Set your best lap in three laps. Compare your times at four points on the circuit.
 
 | Action | Phone | Keyboard | Second keyboard player |
 |---|---|---|---|
 | Steer | Tilt or drag | Left and right arrows | A and D |
 | Accelerate | Gas | Up arrow | W |
 | Brake | Brake | Down arrow | S |
-| Boost | A | Space | Left Shift |
+| Hold for nitro | A | Space | Left Shift |
+| Drift | B | X | F |
+| Shift down | − | Q | Z |
+| Shift up | + | E | C |
 
-Press 2 before a race to use a split screen. A second phone activates the split screen automatically.
+Each race starts with automatic shifts. Press either shift button for manual control. Shift up when the engine speed bar turns green. The car blocks unsafe downshifts.
+
+Follow a car closely to charge nitro. Cross a blue pad for a free boost. Hold drift through a bend and release it when you see “Drift ready”.
+
+Press 2 before a race to use a split screen. A second phone activates the split screen automatically. Press P to pause. Press R while paused to select a different circuit.
 
 ## Night Market Throwdown
 
