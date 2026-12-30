@@ -51,6 +51,7 @@ function neutral() {
     cancel: false,
     alt: false,
     swing: 0,
+    sweep: 0,
     spin: 0,
   });
   stick = 0;
@@ -393,6 +394,7 @@ const remote = connect({
       input.locked = input.motion && data.locked === true;
       input.pedal = input.motion && Number.isFinite(data.pedal) ? axis(data.pedal) : undefined;
       input.spin = axis(data.spin);
+      input.sweep = axis(data.sweep);
       if (input.motion) {
         lastMotion = performance.now();
         input.swing = motion[events[current].id].flick ? Math.max(input.swing, axis(data.swing)) : 0;

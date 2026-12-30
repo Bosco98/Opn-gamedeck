@@ -150,3 +150,35 @@ for (const make of [golf, disc]) {
     assert.ok(state.score > 0);
   });
 }
+
+test("underarm bowling sets hook at release and ignores steering during the roll", () => {
+  function roll(spin, steer, power = 0.7) {
+    const { tick, camera } = match(bowling);
+    const move = { ...neutral, motion: true, flickMode: true };
+    tick(1 / 120, { ...move, swing: power, spin });
+    for (let i = 0; i < 180; i++) tick(1 / 120, { ...move, x: steer, spin: -spin });
+    return camera.position.clone();
+  }
+  assert.equal(roll(0, 1).x, 0);
+  assert.ok(roll(-0.6, 1).x < 0);
+  assert.ok(roll(0.6, -1).x > 0);
+  assert.ok(roll(0, 0, 0.9).z < roll(0, 0, 0.45).z);
+});
+
+test("paddle direction chooses corner, brush changes the return and early swings miss", () => {
+  function play(sweep, spin, frame = 205) {
+    const { tick, notes } = match(tennis);
+    const tracking = { ...neutral, motion: true, flickMode: true, x: 0.24 / 0.95 };
+    let state;
+    for (let n = 0; n < 240; n++) {
+      state = tick(1 / 120, n === frame ? { ...tracking, swing: 0.75, sweep, spin } : tracking);
+    }
+    return { score: state.score, notes };
+  }
+  const left = play(-1, 0.6),
+    right = play(1, -0.6);
+  assert.ok(left.score > right.score && right.score > 0);
+  assert.match(left.notes.join(" "), /Topspin/);
+  assert.match(right.notes.join(" "), /Backspin/);
+  assert.equal(play(-1, 0.6, 120).score, 0);
+});

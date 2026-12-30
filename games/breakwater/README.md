@@ -14,7 +14,13 @@ Choose Breakwater in OpenDeck. Select a sport and press A to start. Each attempt
 
 Roll your wrist to steer in Gliding, Powerboat, Wakeboard, Canoeing and Cycling. In Gliding, point up to climb. In the other sports, point to aim or move. The game adjusts sensitivity for each sport.
 
-In Golf and Flying disc, point first. Hold **A** to lock the guide. Make a short vertical flick for golf or a sideways flick for the disc. Release A without a flick to cancel. Each hold can launch one shot. Tap **Flick on** to switch to button control. The optional flicks in Table tennis, Bowling and Canoeing start disabled.
+In Golf and Flying disc, point first. Hold **A** to lock the guide. Make a short vertical flick for golf or a sideways flick for the disc. Release A without a flick to cancel. Each hold can launch one shot. Tap **Flick on** to switch to button control. Canoeing still starts with flicks disabled.
+
+For Bowling, line up and hold **A**. Dip the phone slightly, then flick up in a short underarm arc. Turn your wrist during the lift to hook the ball. The release sets the speed and curve. Steering after release has no effect on a flicked ball.
+
+For Table tennis, follow the bounce. Hold **A** to set the paddle position. Sweep left or right at the stripe to choose the return corner. Brush up for topspin or down for backspin. Release A between strokes.
+
+Use small wrist movements and keep a firm grip. Tap **Flick on** to return to button controls.
 
 For Cycling, gently rock the phone forward and back through your centered position. Each direction pushes one pedal. Aim for 55 to 110 rpm. Roll to steer and hold B to sprint. Hold A to cruise.
 

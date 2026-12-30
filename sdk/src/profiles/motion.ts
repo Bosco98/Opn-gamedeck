@@ -1,4 +1,4 @@
-import { ShortFlick } from "./strokes";
+import { ShortFlick, type StrokeKind } from "./strokes";
 import { pointFrom, rollAngle } from "./pointing";
 import type { ControllerProfile, RenderContext } from "./profile";
 import { localStickDelta, syntheticRotation } from "../ui/landscape";
@@ -12,6 +12,7 @@ export type MotionEvents = {
     y: number;
     spin: number;
     swing: number;
+    sweep?: number;
     locked?: boolean;
     flickMode?: boolean;
     pedal?: number;
@@ -131,7 +132,7 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
     holdAim = false,
     playing = true;
   let rocking = false;
-  let strokeAxis: "vertical" | "horizontal" | undefined;
+  let strokeAxis: StrokeKind | undefined;
   let stroke: ShortFlick | undefined;
   const action = find("[data-key=a]");
   let normalAction = "",
@@ -139,18 +140,24 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
   function strokeUI() {
     if (!normalAction) return;
     const enabled = strokeAxis && base && flickOn && playing;
-    action.textContent = enabled
-      ? stroke
-        ? strokeAxis === "vertical"
-          ? "Flick ↕"
-          : "Flick ↔"
-        : "A · Hold to lock"
-      : normalAction;
-    find(".oc-help").textContent = enabled
-      ? "Hold A to lock. Flick " +
-        (strokeAxis === "vertical" ? "up or down" : "sideways") +
-        ". Release to cancel."
-      : normalHint;
+    find("[data-key=b]").hidden = !!enabled && strokeAxis === "paddle";
+    if (!enabled || !strokeAxis) {
+      action.textContent = normalAction;
+      find(".oc-help").textContent = normalHint;
+      return;
+    }
+    const cues = {
+      vertical: ["Flick ↕", "Hold A to lock. Flick up or down. Release to cancel."],
+      horizontal: ["Flick ↔", "Hold A to lock. Flick sideways. Release to cancel."],
+      underarm: [
+        stroke?.dipped ? "Lift to roll ↑" : "Dip ↓",
+        "Hold A. Dip, then flick up. Turn your wrist for hook.",
+      ],
+      paddle: ["Sweep ↔", "Hold A at the bounce. Sweep toward a corner. Brush up for topspin."],
+    };
+    const [cue, help] = cues[strokeAxis];
+    action.textContent = stroke ? cue : "A · Hold to lock";
+    find(".oc-help").textContent = help;
   }
   const spans = [1.15, 1, 0.8];
   range.onclick = () => {
@@ -225,10 +232,16 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
     if (type !== "motion:labels" || !payload || typeof payload !== "object") return;
     const labels = payload as Record<string, unknown>;
     const wasPlaying = playing;
+    const priorAxis = strokeAxis;
     playing = labels.playing !== false;
     strokeAxis =
-      labels.stroke === "vertical" || labels.stroke === "horizontal" ? labels.stroke : undefined;
-    if (strokeAxis && playing && !wasPlaying) {
+      labels.stroke === "vertical" ||
+      labels.stroke === "horizontal" ||
+      labels.stroke === "paddle" ||
+      labels.stroke === "underarm"
+        ? labels.stroke
+        : undefined;
+    if (strokeAxis && playing && (!wasPlaying || priorAxis !== strokeAxis)) {
       flickOn = true;
       flick.textContent = "Flick on";
       flick.setAttribute("aria-pressed", "true");
@@ -335,7 +348,7 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
     show(0, 0);
     ctx.emit("move", { x: 0, y: 0 });
   }
-  function send(force = false) {
+  function send(force = false, sweep = 0) {
     const now = performance.now();
     if (step || !base || stickId !== -1) return;
     if (!force && now - last < 16) {
@@ -357,6 +370,7 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
       y,
       spin: now - spinTime < 90 ? spin : 0,
       swing: force ? peak : 0,
+      ...(sweep ? { sweep } : {}),
       ...(strokeAxis && flickOn && playing ? { flickMode: true } : {}),
       ...(stroke ? { locked: true } : {}),
       ...(rocking ? { pedal: unit(rawY / 9) } : {}),
@@ -399,14 +413,16 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
     rawY = projected?.y ?? verticalSign * (((v.y - base.y + 540) % 360) - 180);
     if (step) return;
     if (stroke) {
-      const hit = stroke.sample(now, rawX, rawY);
+      const wasDipped = stroke.dipped;
+      const hit = stroke.sample(now, rawX, rawY, rollAngle(e.beta, e.gamma, rot));
+      if (stroke.dipped !== wasDipped) strokeUI();
       if (hit) {
         stroke = undefined;
         lastHit = now;
         peak = hit.power;
-        spin = strokeAxis === "horizontal" ? hit.direction * 0.28 : 0;
+        spin = strokeAxis === "horizontal" ? hit.direction * 0.28 : hit.spin;
         spinTime = now;
-        send(true);
+        send(true, strokeAxis === "paddle" ? hit.direction : 0);
         peak = 0;
         feedback(true);
         action.textContent = "Released";
@@ -546,7 +562,12 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
       if (button === "a" && playing && base && !step && strokeAxis && flickOn && stickId === -1) {
         gesturePress = true;
         stroke = new ShortFlick(strokeAxis);
-        stroke.sample(performance.now(), rawX, rawY);
+        stroke.sample(
+          performance.now(),
+          rawX,
+          rawY,
+          latest ? rollAngle(latest.beta!, latest.gamma!, angle) : roll,
+        );
         strokeUI();
         last = -Infinity;
         send();

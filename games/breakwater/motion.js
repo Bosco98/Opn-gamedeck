@@ -35,6 +35,7 @@ export const motion = {
     hint: "Center the dot. Hold A and release at the mark.",
   },
   tennis: {
+    stroke: "paddle",
     gain: 0.86,
     pitch: false,
     shot: true,
@@ -43,6 +44,7 @@ export const motion = {
     hint: "Point at the bounce. Tap A at the stripe.",
   },
   bowling: {
+    stroke: "underarm",
     gain: 1.04,
     pitch: false,
     shot: true,

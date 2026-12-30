@@ -7,9 +7,10 @@ import { wear } from "./wear.js";
 export const tips = {
   basketball:
     "Move left/right to center the dot. Hold A and release at the mark. B toggles a bank shot.",
-  tennis: "Track the bounce with left/right. Tap A at the near stripe. B switches your target corner.",
+  tennis:
+    "Track the bounce. Hold A and sweep left or right at the stripe. With buttons, tap A to hit and B to aim.",
   bowling:
-    "Move left/right on the approach. Tap A to bowl, then steer or twist to hook through the pins.",
+    "Line up. Hold A, dip the phone and flick up. Turn your wrist for hook. With buttons, tap A and steer.",
 };
 const cream = 0xfff2d1,
   navy = 0x102744,
@@ -349,6 +350,11 @@ export function tennis({ scene, camera, fx, note, finish }) {
     stroke = 0,
     combo = 0,
     shots = 0;
+  let cut = 0,
+    pace = 0,
+    sweep = 0,
+    flightSpin = 0,
+    follow = 0;
   const bounce = top + 0.066;
   let start = 1.17;
   function serve() {
@@ -362,21 +368,31 @@ export function tennis({ scene, camera, fx, note, finish }) {
   return (dt, i) => {
     clock += dt;
     x = i.motion ? i.x * 0.95 : clamp(x + dt * i.x * 2.34, -0.95, 0.95);
-    if (i.alt) selected *= -1;
+    if (i.alt && !i.flickMode) selected *= -1;
     stroke = Math.max(0, stroke - dt);
-    if (i.press || i.swing > 0.25) stroke = 0.245;
+    follow = Math.max(0, follow - dt);
+    if (i.press || i.swing > 0.25) {
+      sweep = i.flickMode && i.swing > 0.25 ? Math.sign(i.sweep || 0) : 0;
+      if (sweep) selected = sweep;
+      pace = sweep ? i.swing : 0;
+      cut = sweep ? i.spin : 0;
+      stroke = sweep ? 0.21 : 0.245;
+    }
     if (wait > 0) wait = Math.max(0, wait - dt);
     else t += dt;
     const u = t / duration,
       fraction = (end + 1.02) / (2 * end);
     const bt = duration * fraction;
     // Adjust launch velocity to land on the chosen spot at the current rally speed.
-    const vy = (bounce - start) / bt + 4.905 * bt;
+    // Topspin increases downward acceleration. A cut floats longer.
+    // Recompute launch speed so the first bounce still lands on the table.
+    const gravity = 9.81 + flightSpin * 2.8;
+    const vy = (bounce - start) / bt + 0.5 * gravity * bt;
     const after = t - bt;
     const y =
       after < 0
-        ? start + vy * t - 4.905 * t * t
-        : bounce + (9.81 * bt - vy) * 0.76 * after - 4.905 * after * after;
+        ? start + vy * t - 0.5 * gravity * t * t
+        : bounce + (gravity * bt - vy) * 0.76 * after - 0.5 * gravity * after * after;
     orb.position.set(from + (to - from) * u, y, dir * end * (2 * u - 1));
     shadow.position.set(orb.position.x, 0.819, orb.position.z);
     shadow.visible = Math.abs(orb.position.z) < 1.41;
@@ -385,6 +401,10 @@ export function tennis({ scene, camera, fx, note, finish }) {
     if (after >= 0 && after < dt && wait === 0) fx("spark", orb.position.x, 1.74, orb.position.z, 0.21);
     const near = dir === 1 && u > 0.775;
     bat.position.set(x, near ? clamp(y, 1, 1.26) : 1.076, end + 0.07 - stroke * 0.48);
+    const arc = follow > 0 ? Math.sin((Math.PI * follow) / 0.22) : 0;
+    bat.position.x += sweep * arc * 0.26;
+    bat.position.y += cut * arc * 0.16;
+    bat.rotation.z = -sweep * arc * 0.48;
     bat.rotation.y = selected * 0.29;
     bat.rotation.x = -0.26 + stroke * 2;
     other.position.set(dir > 0 ? from : from + (to - from) * u, 1.17, -end - 0.115);
@@ -396,25 +416,39 @@ export function tennis({ scene, camera, fx, note, finish }) {
     if (dir === 1 && u > 0.86 && u < 1.14 && stroke > 0 && Math.abs(orb.position.x - x) < 0.295) {
       start = y;
       from = orb.position.x;
-      to = 0.63 * selected;
+      to = (sweep ? 0.48 + 0.22 * pace : 0.63) * selected;
+      flightSpin = cut;
+      if (sweep) follow = 0.22;
       const bonus = corner === selected;
       combo = bonus ? Math.min(5, combo + 1) : 0;
       const pts = 10 + combo * 5;
       score += pts;
       rally++;
       best = Math.max(best, rally);
-      note((bonus ? "Corner" : "Return") + "  +" + pts, "hit");
+      const style = cut > 0.25 ? "Topspin" : cut < -0.25 ? "Backspin" : "Drive";
+      note(
+        (sweep ? style + (bonus ? " · Corner" : "") : bonus ? "Corner" : "Return") + "  +" + pts,
+        "hit",
+      );
       fx("spark", x, y + 0.89, end, 0.42);
       t = 0;
       dir = -1;
       stroke = 0;
-      duration = Math.max(0.67, 0.94 - 0.027 * rally);
+      duration = Math.max(0.67, 0.94 - 0.027 * rally + (sweep ? 0.13 - 0.2 * pace - 0.06 * cut : 0));
     } else if (dir === -1 && u >= 1) {
       start = y;
+      flightSpin = 0;
       corner *= -1;
       serve();
     } else if (dir === 1 && u > 1.14) {
-      note(Math.abs(x - to) > 0.295 ? "Move to the bounce" : "Tap A at the stripe", "miss");
+      note(
+        Math.abs(x - to) > 0.295
+          ? "Move to the bounce"
+          : i.flickMode
+            ? "Sweep at the stripe"
+            : "Tap A at the stripe",
+        "miss",
+      );
       rally = combo = 0;
       to = 0;
       start = 1.17;
@@ -425,11 +459,19 @@ export function tennis({ scene, camera, fx, note, finish }) {
     return {
       score,
       stat: Math.ceil(55 - clock) + "s · Rally " + rally + " · Streak " + combo,
-      hint: near
-        ? "Tap A now"
-        : selected !== corner
-          ? "B to aim at the green corner"
-          : "Follow the bounce · Tap A at the stripe",
+      hint: i.flickMode
+        ? dir === -1
+          ? "Release A · Track the next bounce"
+          : i.locked
+            ? near
+              ? "Sweep now"
+              : "Paddle locked · Wait for the bounce"
+            : "Track the bounce · Hold A"
+        : near
+          ? "Tap A now"
+          : selected !== corner
+            ? "B to aim at the green corner"
+            : "Follow the bounce · Tap A at the stripe",
       meter: dir === 1 ? Math.min(1, u) : 0,
       target: 0.95,
     };
@@ -513,11 +555,13 @@ export function bowling({ scene, camera, fx, note, finish }) {
     x = 0,
     time = 0,
     hook = 0,
+    releaseHook = null,
     gutter = false,
     settle = 0,
     total = 0;
   function reset() {
     x = time = hook = settle = 0;
+    releaseHook = null;
     gutter = false;
     orb.rotation.set(0, 0, 0);
     for (const pin of pins) {
@@ -551,6 +595,7 @@ export function bowling({ scene, camera, fx, note, finish }) {
       p.set(x, 0.16, 8.65);
       guide.position.x = x;
       if (dt && (i.press || i.swing > 0.25)) {
+        releaseHook = i.flickMode && i.swing > 0.25 ? i.spin : null;
         v.set(0, 0, -(i.swing > 0.25 ? 6 + i.swing * 3.7 : 7.68));
         time = dt;
       }
@@ -559,7 +604,11 @@ export function bowling({ scene, camera, fx, note, finish }) {
       if (!gutter && p.z > -7.75) {
         // Integrate angular rate in seconds. Ignore small tremors and let a
         // centered wrist stop adding curve after a twist.
-        if (i.motion) {
+        if (releaseHook !== null) {
+          // Skid through the oiled front of the lane, then grip near the pins.
+          // A wrist movement after release cannot steer the ball.
+          hook = releaseHook * T.MathUtils.smoothstep(8.65 - p.z, 4, 12);
+        } else if (i.motion) {
           const twist = Math.abs(i.spin) < 0.09 ? 0 : i.spin;
           hook += (clamp(i.x * 0.46 + twist, -1, 1) - hook) * (1 - Math.exp(-dt * 8));
         } else hook = clamp(hook + dt * i.x * 1.76, -1, 1);
@@ -643,11 +692,21 @@ export function bowling({ scene, camera, fx, note, finish }) {
       score,
       stat: "Frame " + frame + "/5 · Roll " + attempt + " · " + remaining + " up",
       hint: !time
-        ? "← → Line up · Tap A to bowl"
+        ? i.locked
+          ? "Line locked · Dip then flick up"
+          : i.flickMode
+            ? "Line up · Hold A"
+            : "← → Line up · Tap A to bowl"
         : gutter
           ? "Gutter"
           : p.z > -7.75
-            ? "Steer or twist to hook · Countersteer to level"
+            ? releaseHook !== null
+              ? releaseHook < 0
+                ? "Hook left"
+                : releaseHook > 0
+                  ? "Hook right"
+                  : "Straight roll"
+              : "Steer or twist to hook · Countersteer to level"
             : "Pinfall",
       meter: time ? 0.5 + 0.5 * hook : 0.5 + x * 0.5,
       target: 0.5,

@@ -106,6 +106,38 @@ def exercise(browser, permission_api):
         page.evaluate("flick(0);flick(260)")
         page.wait_for_timeout(80)
         assert page.evaluate("hits().length===1")
+    # Downward travel arms a bowl. Only the upward sweep releases it.
+    # The same sideways motion must work in either direction for a paddle.
+    def stroke(kind, path):
+        page.evaluate("""kind=>{
+          labels("motion:labels",{playing:false,a:"Play"});
+          labels("motion:labels",{playing:true,stroke:kind,holdAim:true,flick:true,a:"Hit"});
+          packets.length=0;
+        }""", kind)
+        aim(0)
+        page.wait_for_timeout(230)
+        aim(0)
+        page.locator("[data-key=a]").hover()
+        page.mouse.down()
+        page.evaluate("""async ([grip,path])=>{
+          for(const [yaw,pitch,roll] of path){
+            await new Promise(resolve=>setTimeout(resolve,16));
+            aim(3-yaw,grip+pitch,roll);
+          }
+        }""", [grip,path])
+        page.mouse.up()
+        return page.evaluate("hits()")
+    assert not stroke("underarm", [[0,p,0] for p in [0,3,6,9,12]])
+    assert not stroke("underarm", [[0,p,0] for p in [0,-3,-6,-9,-12]])
+    bowl = stroke("underarm", [[0,p,0] for p in [0,-3,-6,-9,-6,-3,0,3,0,-6,0]])
+    assert len(bowl)==1 and abs(bowl[0]["spin"])<.01
+    if grip==53:
+        curl = stroke("underarm", [[0,p,r] for p,r in [(0,0),(-4,0),(-9,0),(-6,6),(-3,12),(0,18)]])
+        assert len(curl)==1 and curl[0]["spin"]>.15
+    assert not stroke("paddle", [[0,p,0] for p in [0,3,6,9,12]])
+    for side in [-1,1]:
+        hit=stroke("paddle",[[side*x,side*x*.5,0] for x in [0,3,6,9,6,3,0]])
+        assert len(hit)==1 and hit[0]["sweep"]==side and hit[0]["spin"]*side>.25
     page.evaluate("labels('motion:labels',{playing:true,steering:true,pitch:false,pedal:true,flick:false})")
     page.wait_for_timeout(220)
     for pitch in [6,-6,6,-6]:
