@@ -1,13 +1,25 @@
+import { localControls } from "./local.js";
 import { OpenControl, isConsoleEmbedded } from "@bosco98/opencontrol-sdk";
 
 // A standalone cartridge uses its keyboard controls. Only the deck owns a room.
-export function connect({ profile, maxPlayers = 2, ...callbacks }) {
+export function connect({ game, playing, profile, maxPlayers = 2, ...callbacks }) {
   let session;
   if (isConsoleEmbedded()) {
+    const local = localControls(game, callbacks, playing);
     OpenControl.host({ controller: profile, maxPlayers })
       .then((host) => {
         session = host;
-        bindPlayers(host, callbacks);
+        bindPlayers(host, {
+          ...callbacks,
+          onJoin(i, name) {
+            local.phoneJoin(i);
+            callbacks.onJoin?.(i, name);
+          },
+          onLeave(i) {
+            local.phoneLeave(i);
+            callbacks.onLeave?.(i);
+          },
+        });
       })
       .catch((error) => console.error("Game controller connection failed", error));
   }

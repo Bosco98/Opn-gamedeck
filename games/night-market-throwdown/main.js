@@ -225,6 +225,7 @@ function keyboard(event) {
   const { code, type } = event;
   if (event.repeat) return;
   if (type === "keydown") {
+    if (code === "Escape" && (!guide.hidden || (live && practice))) event.preventDefault();
     if (code === "KeyM" || (!guide.hidden && code === "Escape")) return toggleGuide();
     if (!guide.hidden) return;
     if ((code === "KeyR" || code === "KeyP") && live && practice) return changeDummy();
@@ -261,6 +262,8 @@ addEventListener("blur", () => {
   keys[0] = {};
 });
 const padFeedback = connect({
+  game: "fighter",
+  playing: () => live && guide.hidden,
   profile: "classic",
   maxPlayers: 2,
   onJoin: (slot, name) => {
@@ -274,6 +277,7 @@ const padFeedback = connect({
     keys[slot] = {};
   },
   onInput(slot, event, data) {
+    if(event==="guide")return toggleGuide();
     if (event === "move" && guide.hidden) {
       if (!live && Math.abs(data.x) > 0.5 && !(Math.abs(keys[slot].move) > 0.5))
         select(slot, Math.sign(data.x));

@@ -1,8 +1,6 @@
 # Opn-gamedeck
 
-OpenDeck runs games on a shared screen. Players scan one QR code and keep
-their phones connected when they change games. OpenControl manages the room,
-player slots and controller profiles.
+OpenDeck runs games on a shared screen. Choose a game and select Play. All three games support a keyboard, mouse or standard browser gamepad. Connect a phone only when you want to use it.
 
 [Open the live deck](https://bosco98.github.io/Opn-gamedeck/)
 
@@ -28,16 +26,14 @@ done
 node server.mjs
 ```
 
-Open the **Network** URL it prints (e.g. `http://192.168.0.103:8080`) on the
-big screen, tap to power on, and scan the QR with your phones. Player 1 (the
-crown) browses the game library with their phone and launches games; everyone's
-phone switches controller layouts automatically. Player 1 holds **⌂** to eject
-back to the library.
+Open http://localhost:8080/ in a WebGL 2 browser. Local play uses the files on this server. No QR code or internet connection is required.
 
-The deck requires network access for PeerJS. To test with a keyboard and
-no room, run `npm --prefix games run dev`. Open `http://localhost:5176/emberwick/`,
-`/tilt-grand-prix/` or `/night-market-throwdown/`. Use a browser with WebGL 2.
-Press Enter to start. The game shows the controls.
+- Use the arrow keys, A and D, the left stick or the D-pad to select a game. Press Enter, Space or the bottom face button to play.
+- Select Controls or press the top face button for the selected game's controls. Gamepads use the browser's standard mapping. Press a button to activate a connected controller.
+- Select Mouse inside a game to enable pointer steering. The center is neutral. Click the game's start button to begin.
+- Use Esc, the gamepad Select / View button, or Library to return. In Night Market Throwdown, Esc closes the move list or leaves practice first.
+- For phones, open the server's Network address on the main screen. Choose Connect phone or press P, then scan the QR code. Phone pairing needs internet access. Use touch steering if tilt is unavailable. Choose Browse games to return. The lead phone can hold Home to return from a game. The room stays connected when you switch games.
+- For game development, run `npm --prefix games run dev` and open `http://localhost:5176/emberwick/`, `/tilt-grand-prix/` or `/night-market-throwdown/` for standalone keyboard play.
 
 See [Game integration](docs/game-integration.md) for build order and tests.
 

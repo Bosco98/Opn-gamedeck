@@ -153,7 +153,7 @@ function startController(
   // on their unmodified SDK layout.
   const actions: Record<string, Record<string, string>> = {
     fighter: { a: "Punch", b: "Kick", x: "Guard", y: "Skill" },
-    platformer: { a: "Jump", b: "Dash" },
+    platformer: { a: "Jump", b: "Dash", x: "Flare", y: "Pause" },
     racing: { a: "Nitro", b: "Drift" },
   };
 

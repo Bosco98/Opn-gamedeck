@@ -112,6 +112,8 @@ el("button").onclick = () => {
   start();
 };
 const padFeedback = connect({
+  game: "platformer",
+  playing: () => run.phase==="running" && !paused,
   profile: "classic",
   maxPlayers: 2,
   onJoin(i) {
@@ -125,6 +127,7 @@ const padFeedback = connect({
     sync();
   },
   onInput(i, event, data) {
+    if(event==="pause")return pause();
     const pad = phones[i];
     if (event === "buttonDown" && data.button === "y") {
       pause();

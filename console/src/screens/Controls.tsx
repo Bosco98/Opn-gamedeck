@@ -1,0 +1,49 @@
+import type { GameEntry } from "../registry";
+
+const controls: Record<string, string[]> = {
+  platformer: [
+    "← → move · Space jump · Shift dash · E flare · P pause",
+    "Left stick to move. A / × jumps, B / ○ dashes, X / □ fires a flare. Start pauses.",
+    "Move to either side to walk. Left click to jump, right click to dash, middle click for a flare.",
+  ],
+  racing: [
+    "Arrows steer and control pedals · Space nitro · X drift · Q / E shift · P pause",
+    "Left stick to steer. RT / R2 accelerates and LT / L2 brakes. A / × boosts, B / ○ drifts. Use the bumpers to shift. Start pauses.",
+    "Move to steer. Hold left for gas, right for brake, both to drift. Middle click for nitro. Scroll to shift.",
+  ],
+  fighter: [
+    "WASD move · J punch · K kick · U guard · I skill · M moves",
+    "Left stick or D-pad to move. A / × punches, B / ○ kicks, X / □ guards, Y / △ uses a skill. Start opens the moves.",
+    "Move to walk, jump or duck. Left click to punch, right click to kick. Hold middle to guard. Scroll for a skill.",
+  ],
+};
+
+export function Controls({ game }: { game: GameEntry }) {
+  const rows = controls[game.id];
+  if (!rows) return null;
+  return (
+    <dialog id="devices" aria-labelledby="devices-title">
+      <form method="dialog">
+        <button className="back">Close</button>
+      </form>
+      <h2 id="devices-title">{game.title}</h2>
+      <p>Press Enter or A / × to play. Use Esc, Select or the Library button to return.</p>
+      {rows.map((text, i) => (
+        <section key={text}>
+          <h3>{["Keyboard", "Gamepad", "Mouse"][i]}</h3>
+          <p>
+            {i === 2 ? "Select Mouse in the game. " : ""}
+            {text}
+          </p>
+        </section>
+      ))}
+      <section>
+        <h3>Phone</h3>
+        <p>
+          Choose Connect phone in the library and scan the QR code. Hold Home on the lead phone to
+          return.
+        </p>
+      </section>
+    </dialog>
+  );
+}

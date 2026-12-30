@@ -333,6 +333,8 @@ window.addEventListener("keydown", (e) => {
 window.addEventListener("keyup", (e) => keys.delete(e.code));
 window.addEventListener("blur", () => keys.clear());
 const padFeedback = connect({
+  game: "racing",
+  playing: () => phase==="race",
   profile: "tilt",
   maxPlayers: 2,
   onJoin(slot) {
@@ -355,6 +357,7 @@ const padFeedback = connect({
   onInput(slot, event, data) {
     const p = controls[slot];
     if (!p) return;
+    if(event==="mode" && phase!=="race")return choose(selection+data.direction);
     if (event === "shift") {
       if (phase !== "race") {
         if (data.direction > 0) nextCourse();
