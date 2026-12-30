@@ -4,7 +4,11 @@ How to build a phone-controlled web game with `@bosco98/opencontrol-sdk` and
 ship it as a cartridge the deck can launch. API reference lives in
 [`sdk/README.md`](../sdk/README.md); this is the workflow.
 
-A finished game is **one static web app** with two pages:
+For games in this repository, use the [local integration guide](game-integration.md).
+The deck supplies the controller page and the room. The sections below cover
+independently hosted games that also accept phones outside OpenDeck.
+
+## Standalone pages
 
 - **Host page** (`index.html`) — the big screen. Runs the game, calls
   `OpenControl.host()`, shows a QR/room code for standalone play.

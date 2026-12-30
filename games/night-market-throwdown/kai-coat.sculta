@@ -1,0 +1,35 @@
+# Kai. Hip origin. Front +X, vertical +Z. Dimensions in metres.
+# Front contour with paired muscle bellies. The central groove fades into the sternum.
+def belly(t,b,c,w)=(b*(1/(1+((abs(sin(t))-c)/w)**4))-.011*(1/(1+(sin(t)/.048)**4)))*max(0,cos(t))
+def anatomy(x,y,b,c,w)=[(x*cos(i*pi/32)+belly(i*pi/32,b,c,w),y*sin(i*pi/32)) for i in range(64)]
+abdomen=[(.015,.168,.208,0),(.104,.169,.196,.008),(.155,.171,.193,.012),(.19,.173,.193,.027),(.237,.171,.194,.034),(.263,.174,.195,.029),(.278,.176,.197,.018),(.298,.177,.198,.03),(.333,.176,.204,.041),(.367,.178,.21,.037),(.389,.18,.213,.02),(.411,.183,.22,.033),(.439,.181,.226,.04),(.478,.185,.233,.038),(.503,.184,.237,.022),(.536,.187,.244,.013)]
+ribs=[(.559,.19,.253,.018),(.583,.199,.263,.044),(.604,.201,.271,.058),(.646,.207,.282,.061),(.691,.212,.289,.055),(.733,.213,.292,.04),(.785,.205,.286,.029),(.823,.197,.271,.021),(.867,.176,.233,.012),(.909,.158,.198,.009),(.953,.146,.149,.004)]
+body=loft([(h,anatomy(x,y,b,.325,.313)) for (h,x,y,b) in abdomen]+[(h,anatomy(x,y,b,.39,.404)) for (h,x,y,b) in ribs]) | smooth(67) | mat("skin",color=(.6,.321569,.215686),roughness=.78)
+# Cross-grain cotton. The raised neckline curls back over the trapezius.
+drape=[(.052,.164,.208,.267,.003),(.123,.176,.214,.309,.002),(.174,.209,.231,.409,.008),(.203,.215,.232,.462,.009),(.236,.202,.229,.519,.012),(.281,.204,.232,.571,.01),(.325,.198,.234,.62,.011),(.416,.216,.25,.704,.005),(.52,.231,.269,.805,.006),(.577,.251,.283,.83,.004),(.652,.261,.305,.876,.004),(.735,.245,.32,.861,.006),(.79,.232,.321,.821,.005),(.839,.212,.295,.784,.004),(.904,.184,.244,.812,.002),(.936,.168,.199,.862,.003),(.961,.162,.176,.952,.002)]
+def fabric(a,x,y,q,h,k)=((x+q*(.67*cos(9*a+h*7)+.54*sin(14*a-h*4))+k)*cos(a)-.012,(y+q*(.67*cos(9*a+h*7)+.54*sin(14*a-h*4))+k)*sin(a))
+def wrap(x,y,q,h,a)=[fabric(a+(2*pi-2*a)*i/40,x,y,q,h,0) for i in range(41)]+[fabric(a+(2*pi-2*a)*(40-i)/40,x,y,q,h,-.021) for i in range(41)]
+gi=loft([(h,wrap(x,y,q,h,a)) for (h,x,y,a,q) in drape]) | smooth(56) | mat("lagoon",color=(.012,.664,.648),roughness=.89)
+def binding(x,y,q,h,a,u,v,r)=[fabric(a+u+(v-u)*i/5,x,y,q,h,r) for i in range(6)]+[fabric(a+v+(u-v)*i/5,x,y,q,h,r-.028) for i in range(6)]
+lapels=loft([(h,binding(x,y,q,h,a,-.247,.147,.027)) for (h,x,y,a,q) in drape]) | mirror(y) | smooth(48) | mat("deep_teal",color=(.014,.324,.35))
+welt=loft([(h,binding(x,y,q,h,a,-.26,-.17,.032)) for (h,x,y,a,q) in drape]) | mirror(y) | smooth(52) | mat("seafoam",color=(.183,.912,.827))
+stitch=loft([(h,binding(x,y,q,h,a,.076,.115,.031)) for (h,x,y,a,q) in drape]) | mirror(y) | smooth(58) | mat("turquoise",color=(.11,.773,.733))
+collar=loft([(.904,wrap(.185,.235,.001,.903,1.05)),(.941,wrap(.169,.21,.001,.941,.939)),(.974,wrap(.176,.197,.001,.974,.94)),(.989,wrap(.178,.195,.001,.989,.986))]) | smooth(51) | mat("deep_teal",color=(.014,.324,.35))
+# Folded obi, crossed straps and tied tails, tucked at the right hip.
+def band(rx,ry)=[(rx*cos(i*pi/22),ry*sin(i*pi/22)) for i in range(44)]
+hem=loft([(-.07,band(.18,.247)),(-.049,band(.192,.248)),(-.008,band(.196,.236)),(.053,band(.188,.224))]) | smooth(48) | mat("lagoon",color=(.012,.664,.648))
+obi=loft([(-.035,band(.194,.246)),(-.019,band(.207,.25)),(.008,band(.204,.246)),(.047,band(.201,.239)),(.083,band(.208,.237)),(.119,band(.207,.235)),(.144,band(.212,.24)),(.153,band(.211,.238))]) | smooth(46) | mat("redwood",color=(.55,.095,.04))
+overlap=loft([(-.037,band(.212,.251)),(-.011,band(.218,.255)),(.009,band(.215,.253)),(.035,band(.21,.248))]) | rot(-9,0,0) | move(0,0,.054) | smooth(49) | mat("rust",color=(.786,.199,.068))
+underlap=loft([(-.013,band(.209,.244)),(.018,band(.211,.245)),(.023,band(.209,.244))]) | rot(8,0,0) | move(0,0,.098) | mat("redclay",color=(.682,.139,.056))
+knot=box(.128,.151,.116) | bevel(all,.029,segs=2) | rot(17,11,-12) | move(.224,-.058,.05) | mat("redclay",color=(.682,.139,.056))
+loop=box(.135,.076,.144) | bevel(all,.019) | rot(-17,5,-17) | move(.234,-.055,.052) | mat("rust",color=(.786,.199,.068))
+def ribbon(x,y)=[(x-.021,y-.045),(x+.021,y-.045),(x+.021,y+.045),(x-.021,y+.045)]
+tail=loft([(-.177,ribbon(.214,-.182)),(-.113,ribbon(.243,-.166)),(-.082,ribbon(.229,-.149)),(-.037,ribbon(.24,-.121)),(.045,ribbon(.242,-.078))]) | smooth(40) | mat("rust",color=(.786,.199,.068))
+tip=loft([(-.167,ribbon(.219,-.182)),(-.149,ribbon(.232,-.178))]) | mat("brass",color=(1,.665,.218))
+tail2=loft([(-.117,ribbon(.25,.091)),(-.048,ribbon(.258,.062)),(.04,ribbon(.229,-.026))]) | smooth(35) | mat("redwood",color=(.55,.095,.04))
+# Shoulder piping and sun-seal woven into the back.
+seams=tube([(.149,.183,.836),(.107,.214,.867),(.049,.245,.886),(.001,.251,.902),(-.077,.242,.881),(-.148,.216,.841),(-.194,.174,.799)],r=.009) | mirror(y) | mat("seafoam",color=(.183,.912,.827))
+crest=cyl(.128,.038,segs=12,axis=x) | move(-.263,0,.702) | mat("deep_teal",color=(.014,.324,.35))
+roundel=cyl(.104,.006,segs=12,axis=x) | move(-.284,0,.702) | mat("ivory",color=(.997,.92,.723))
+sun=cyl(.072,.005,segs=16,axis=x) | move(-.289,0,.702) | mat("rust",color=(.786,.199,.068))
+bar=box(.01,.174,.025) | rot(33,0,0) | move(-.292,0,.702) | mat("ivory",color=(.997,.92,.723))

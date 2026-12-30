@@ -146,6 +146,14 @@ function startController(
   let currentProfile: string | null = null;
   let cleanupProfile: (() => void) | null = null;
 
+  // Show the action on the thumb button itself. Keep external cartridges
+  // on their unmodified SDK layout.
+  const actions: Record<string, Record<string, string>> = {
+    fighter: { a: "Punch", b: "Kick", x: "Guard", y: "Heat" },
+    platformer: { a: "Jump", b: "Dash" },
+    racing: { a: "Boost" },
+  };
+
   function updateView() {
     const surface = lock.surface;
     const menu = currentProfile === MENU_PROFILE;
@@ -153,6 +161,19 @@ function startController(
     surface.dataset.game = display.gameId ?? "";
     surface.dataset.view = menu ? display.view ?? "library" : "ingame";
     surface.dataset.lead = String(crowned);
+    const labels = actions[display.gameId ?? ""];
+    profileMount.querySelectorAll<HTMLButtonElement>(".ocx-btn, .oct-btn").forEach(button => {
+      const key = button.dataset.btn!;
+      const action = labels?.[key];
+      button.disabled = !!labels && !action;
+      if (action) {
+        button.dataset.action = action;
+        button.setAttribute("aria-label", key.toUpperCase() + " · " + action);
+      } else {
+        delete button.dataset.action;
+        button.removeAttribute("aria-label");
+      }
+    });
     chrome.update(crowned, leader, menu, lobby, display);
     const confirm = profileMount.querySelector<HTMLButtonElement>('[data-btn="confirm"]');
     if (confirm) confirm.textContent = lobby ? "Browse games" : "Play";

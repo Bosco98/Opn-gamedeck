@@ -1,0 +1,24 @@
+import { defineConfig } from "vite";
+import { resolve } from "node:path";
+
+export default defineConfig({
+  base: "./",
+  server: { fs: { allow: [".."] } },
+  build: {
+    // The console serves this directory in dev and copies it into its Pages build.
+    outDir: "../console/public/games",
+    emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        // Keep stable Three.js code cached across gameplay changes.
+        manualChunks(id) {
+          if (id.endsWith("/three/build/three.core.js")) return "three-core";
+          if (id.endsWith("/three/build/three.module.js")) return "three-renderer";
+        },
+      },
+      input: ["emberwick", "tilt-grand-prix", "night-market-throwdown"].map((name) =>
+        resolve(name, "index.html"),
+      ),
+    },
+  },
+});

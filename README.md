@@ -1,39 +1,31 @@
 # Opn-gamedeck
 
-A console-like experience for client-side gaming: phones scan one QR, land in
-a lobby, and stay connected while the deck launches games as cartridges. Built
-on **OpenControl** — the SDK that turns any phone into a programmable
-controller for your web app.
+OpenDeck runs games on a shared screen. Players scan one QR code and keep
+their phones connected when they change games. OpenControl manages the room,
+player slots and controller profiles.
 
-**🎮 Live deck:** https://bosco98.github.io/Opn-gamedeck/ — open it on a laptop,
-tap to power on, then scan the QR with your phone.
+[Open the live deck](https://bosco98.github.io/Opn-gamedeck/)
 
-## Repositories
+## Repository
 
-The deck and its cartridges are separate repos — games are plug and play; the
-only thing a game needs is the SDK and an entry in the deck's registry.
+The [console](console/) and the [games](games/) use the local [OpenControl SDK](sdk/).
+Each game has its own entry page, simulation, renderer, tests and art.
 
-| Repo | What it is |
-|---|---|
-| **this repo** — [`sdk/`](sdk/) + [`console/`](console/) | The `@bosco98/opencontrol-sdk` TypeScript SDK (published to **GitHub Packages** on every `sdk/` change) and the Opn-gamedeck console shell + universal phone controller |
-| [game-platformer](https://github.com/Bosco98/game-platformer) | *Skyline Scramble* — plain HTML/JS platformer (classic profile, vendored IIFE bundle) → [Pages](https://bosco98.github.io/game-platformer/) |
-| [game-racing](https://github.com/Bosco98/game-racing) | *Tilt Grand Prix* — React racing game (tilt profile, SDK from GitHub Packages) → [Pages](https://bosco98.github.io/game-racing/) |
-| [game-fighter](https://github.com/Bosco98/game-fighter) | *Night Market Throwdown* — React 1v1 fighting game (classic profile, SDK from GitHub Packages) → [Pages](https://bosco98.github.io/game-fighter/) |
+| Game | Mode | Phone profile |
+|---|---|---|
+| [Emberwick](games/emberwick/) | Solo or two-player co-op | Classic |
+| [Tilt Grand Prix](games/tilt-grand-prix/) | Solo or split screen against computer drivers | Tilt or touch |
+| [Night Market Throwdown](games/night-market-throwdown/) | Computer opponent or two phones | Classic |
 
-> The `game-platformer/`, `game-racing/` and `game-fighter/` folders in a local
-> checkout are nested clones of those repos, gitignored here.
+## Run the deck locally
 
-## Quick start — run the deck locally
+Use Node.js 20 or later. Run these commands from the repository root.
 
 ```bash
-# 1. SDK (the console consumes it via file:../sdk — no registry needed locally)
-cd sdk && npm install && npm run build
-
-# 2. Console shell
-cd ../console && npm install && npm run build
-
-# 3. Serve it
-cd .. && node server.mjs
+for project in sdk games console; do
+  npm --prefix "$project" ci && npm --prefix "$project" run build || break
+done
+node server.mjs
 ```
 
 Open the **Network** URL it prints (e.g. `http://192.168.0.103:8080`) on the
@@ -42,11 +34,12 @@ crown) browses the game library with their phone and launches games; everyone's
 phone switches controller layouts automatically. Player 1 holds **⌂** to eject
 back to the library.
 
-The registry ([`console/public/games.json`](console/public/games.json)) points
-at the games' own GitHub Pages sites, so the deck needs internet — which the
-PeerJS handshake needs anyway. Local checkouts of the games are also served at
-`/platformer/` and `/racing/` if you want to switch an entry to a relative URL
-while developing a game.
+The deck requires network access for PeerJS. To test with a keyboard and
+no room, run `npm --prefix games run dev`. Open `http://localhost:5176/emberwick/`,
+`/tilt-grand-prix/` or `/night-market-throwdown/`. Use a browser with WebGL 2.
+Press Enter to start. The game shows the controls.
+
+See [Game integration](docs/game-integration.md) for build order and tests.
 
 ## Sharing the screen (spectators)
 

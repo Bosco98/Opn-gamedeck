@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Tilt Grand Prix</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #102534;
+        color: white;
+        font:
+          700 clamp(12px, 1.5vw, 22px) / 1.2 Arial,
+          sans-serif;
+        overflow: hidden;
+        user-select: none;
+      }
+      canvas {
+        display: block;
+      }
+      #menu,
+      .view,
+      #hud {
+        position: absolute;
+        inset: 0;
+      }
+      #menu {
+        padding: 6vh 5vw;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        background:
+          linear-gradient(110deg, #061325ca, transparent 62%), linear-gradient(transparent 58%, #07121ee6);
+        text-transform: uppercase;
+      }
+      #menu[hidden],
+      .view[hidden] {
+        display: none;
+      }
+      .kicker {
+        font-size: 0.84em;
+        letter-spacing: 0.15em;
+      }
+      .kicker:before {
+        content: "";
+        display: inline-block;
+        background: #ff4139;
+        width: 2em;
+        height: 0.77em;
+        transform: skew(-20deg);
+        margin-right: 0.66em;
+      }
+      h1 {
+        font:
+          900 italic min(8.4vw, 13vh) / 0.87 Arial,
+          sans-serif;
+        letter-spacing: 0;
+        margin: 2.8vh 0;
+        text-shadow: 0 4px 26px #07142260;
+      }
+      #hint {
+        font-size: 0.86em;
+        line-height: 1.55;
+        color: #e3e8f0;
+        letter-spacing: 0.04em;
+        text-shadow: 0 1px 6px #02060d;
+      }
+      button {
+        cursor: pointer;
+        border: 0;
+        color: #0d1e2d;
+        background: white;
+        font: 900 italic 1.1em Arial;
+        padding: 0.72em 1.5em;
+        transform: skew(-8deg);
+        margin: 0 1em 2.3vh 0.1em;
+      }
+      button:hover,
+      button:focus {
+        background: #9bf5ff;
+      }
+      #second {
+        background: #14263a;
+        color: white;
+        font-size: 0.84em;
+        border: 1px solid #ffffff80;
+      }
+      #second.active {
+        background: #8cf0fa;
+        color: #15263a;
+      }
+      #hud {
+        display: flex;
+        pointer-events: none;
+      }
+      .view {
+        position: relative;
+        flex: 1;
+        overflow: hidden;
+        text-transform: uppercase;
+        text-shadow: 0 1px 6px #071b2d66;
+        background: linear-gradient(#0515257d, transparent 24%, transparent 75%, #071522aa);
+      }
+      .view + .view {
+        border-left: 3px solid white;
+      }
+      .place,
+      .lap,
+      .speed,
+      .turbo,
+      .map,
+      .status {
+        position: absolute;
+      }
+      .place,
+      .lap {
+        top: 4%;
+      }
+      .place,
+      .map,
+      .turbo {
+        left: 5%;
+      }
+      .lap,
+      .speed {
+        right: 5%;
+        text-align: right;
+      }
+      .map {
+        top: 15%;
+        width: min(20vh, 28%);
+        filter: drop-shadow(0 1px 3px #051628);
+      }
+      b {
+        font-size: 2.7em;
+        font-weight: 900;
+        font-style: italic;
+        letter-spacing: 0;
+      }
+      .lap b {
+        font-size: 1.6em;
+      }
+      .lap small {
+        display: block;
+        letter-spacing: 0.08em;
+      }
+      .speed,
+      .turbo {
+        bottom: 5%;
+        font-style: italic;
+      }
+      .turbo {
+        width: min(28%, 35vh);
+        font-size: 0.78em;
+        letter-spacing: 0.1em;
+      }
+      .rail {
+        margin-top: 0.6em;
+        height: 0.65em;
+        background: #071520aa;
+        transform: skew(-20deg);
+      }
+      .fill {
+        height: 100%;
+        background: #77ebff;
+      }
+      .status {
+        top: 29%;
+        width: 100%;
+        text-align: center;
+        font-size: clamp(1rem, 3.5vw, 3.5rem);
+        font-style: italic;
+        font-weight: 900;
+        letter-spacing: 0;
+      }
+      .hit {
+        box-shadow: inset 0 0 5vw #ff3c22ac;
+      }
+      @media (max-width: 580px) {
+        #hint {
+          font-size: 0.74em;
+        }
+        button {
+          font-size: 0.9em;
+        }
+        #second {
+          font-size: 0.74em;
+        }
+        .view + .view {
+          border: 0;
+          border-top: 2px solid white;
+        }
+        #hud {
+          flex-direction: column;
+        }
+      }
+
+      @font-face {
+        font-family: Display;
+        src: url(../fonts/anton.woff2);
+      }
+      @font-face {
+        font-family: Sans;
+        src: url(../fonts/dm.woff2);
+      }
+      body {
+        font-family: Sans, sans-serif;
+      }
+      .place b,
+      .speed b,
+      .lap b,
+      h1 {
+        font-family: Display, sans-serif;
+        font-weight: 400;
+        line-height: 1.04;
+      }
+      h1 {
+        font-size: min(10vw, 14vh);
+        letter-spacing: -0.025em;
+      }
+      .lap,
+      .place,
+      .speed {
+        font-weight: 800;
+        letter-spacing: 0.05em;
+      }
+      .lap small {
+        font-variant-numeric: tabular-nums;
+        margin-top: 0.5em;
+      }
+      .status.running {
+        width: auto;
+        top: 7%;
+        left: 50%;
+        transform: translateX(-50%) skew(-9deg);
+        padding: 0.33em 1.1em;
+        background: #091321a8;
+        border-left: 3px solid #85eeff;
+        font-size: clamp(11px, 1.08vw, 20px);
+        letter-spacing: 0.13em;
+      }
+      .status:empty {
+        display: none;
+      }
+      .boosting::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: repeating-conic-gradient(from 9deg at 50% 43%, #b2edff77 0deg, transparent .22deg 8deg, #e8faff55 8.14deg, transparent 8.24deg 14deg);
+        mask-image: radial-gradient(ellipse at 50% 43%, transparent 55%, black 93%);
+      }
+      .boosting .status {
+        border-color: #61fcff;
+        color: #8afaff;
+      }
+      .map {
+        width: min(16vh, 23%);
+      }
+      .rail {
+        height: 0.52em;
+      }
+      .fill {
+        background: linear-gradient(90deg, #28bdd4, #b4fcff);
+        box-shadow: 0 0 13px #43edff77;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="hud"></div>
+    <section id="menu">
+      <header>
+        <div class="kicker">Lake Alta &nbsp; / &nbsp; 2 laps</div>
+        <h1>Tilt<br />Grand Prix</h1>
+        <div id="record"></div>
+      </header>
+      <footer>
+        <button id="start">RACE &nbsp; ›</button><button id="second">+ PLAYER 2 &nbsp; [2]</button>
+        <div id="hint">
+          Enter or A to start &nbsp; · &nbsp; Draft or pass cleanly to charge boost<br />
+          ↑ Gas &nbsp; ↓ Brake &nbsp; ← → Steer &nbsp; Space Boost &nbsp; / &nbsp; P2 WASD + Shift<br />
+          Phone &nbsp; · &nbsp; Tilt to steer &nbsp; RT Gas &nbsp; LT Brake &nbsp; A Boost
+        </div>
+      </footer>
+    </section>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

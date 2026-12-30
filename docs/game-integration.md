@@ -7,17 +7,30 @@ OpenControl manages connections and sends controller events.
 The game converts these events into actions for each player.
 The game also controls movement, rendering, and sound.
 
-## Proposed layout for new games
+## Add a game
 
-Keep new games in `games/<id>/` in this repository.
-Keep the source files, tests, and assets for each game together.
-Build each game separately.
-Use `console/public/games.json` to specify its address and controller profile.
-Keep the existing game addresses during the transition.
+1. Put the entry page, code and assets in `games/<id>/`. Add a test file with the suffix `.test.js`.
+2. Add the entry page to `games/vite.config.js`.
+3. Register the URL `games/<id>/index.html` in `console/public/games.json`.
+4. Import `connect` from `../runtime.js`. Give it the same controller profile and player limit as the registry.
+5. Map `onInput(slot, event, data)` to game actions. Slot numbers start at zero. Clear held controls in `onLeave(slot)`. Reconnect calls `onJoin(slot, name)` again.
+6. Keep keyboard controls available. Without the deck, the game runs without a room.
 
-## First integration trial
+## Build and verify
 
-Use one short level with two players.
+Build the SDK first. The games build writes all entry pages and shared bundles to
+`console/public/games/`. Build the console last. This copies the games to
+`console/dist/games/` for local hosting and GitHub Pages.
+Keep editable files outside both generated directories.
+
+Run `npm --prefix games test` for the simulations and the OpenControl session tests.
+After the games build, run `npm --prefix console run dev`. In another terminal,
+run `python games/tests/deck.py` with Python Playwright and Chromium installed.
+The test replaces the room transport with the SDK memory adapter.
+It uses the real console, game frames and controller messages.
+Set `SCREEN_DIR` to an existing directory to save screenshots.
+
+## Device checks
 
 1. Map phone and keyboard input to the same actions.
 2. Clear held controls when a player loses the connection.

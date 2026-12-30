@@ -6,10 +6,11 @@ dist/
 *~
 /games.txt
 
-# The games live in their own repositories (nested checkouts, kept out of
-# this repo): github.com/Bosco98/game-platformer, github.com/Bosco98/game-racing,
-# github.com/Bosco98/game-fighter
+# Legacy standalone checkouts. Current games live under games/.
 game-platformer/
 game-racing/
 game-fighter/
 nes-console/
+
+# Generated cartridge bundles
+/console/public/games/

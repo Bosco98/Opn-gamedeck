@@ -1,0 +1,6 @@
+foot = box(0.25,0.25,0.16) | move(0,0,0.08) | mat("rubber",color=(0.025,0.028,0.04))
+shaft = box(0.16,0.16,0.73) | move(0,0,0.525) | mat("porcelain",color=(0.88,0.9,0.97))
+band = box(0.16,0.16,0.09) | move(0,0,0.935) | mat("black",color=(0.009,0.012,0.02))
+lens = box(0.17,0.17,0.12) | move(0,0,1.04) | mat("reflector",color=(1,0.04,0.009))
+rim = box(0.16,0.16,0.06) | move(0,0,1.13) | mat("black",color=(0.009,0.012,0.02))
+cap = box(0.16,0.16,0.08) | move(0,0,1.20) | mat("porcelain",color=(0.88,0.9,0.97))

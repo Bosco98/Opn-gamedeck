@@ -247,7 +247,17 @@ export function ConsoleApp() {
         cartridgeRef.current = cartridge;
         cartridge.start();
         session.setProfile(game.profile);
-        setTimeout(() => { if (current()) setCurtain(false); }, CURTAIN_MAX_MS);
+        // Keyboard events stay inside the frame. Keep the deck's eject shortcut
+        // available to solo players without giving an external game access.
+        if (game.origin === window.location.origin) {
+          iframe.contentDocument?.addEventListener("keydown", (event) => {
+            if (current() && event.key === "Escape" &&
+                !session.session.players.some(player => player.status === "connected")) eject();
+          });
+          iframe.focus();
+        }
+        if (!session.session.players.some(player => player.status === "connected")) setCurtain(false);
+        else setTimeout(() => { if (current()) setCurtain(false); }, CURTAIN_MAX_MS);
       } catch (err) {
         if (!current()) return;
         console.error(err);
@@ -312,7 +322,7 @@ export function ConsoleApp() {
         />
       )}
       {phase === "ingame" && activeGame && (
-        <GameStage game={activeGame} curtain={curtain} onIframe={handleIframe} />
+        <GameStage game={activeGame} curtain={curtain} hasPhones={roster.some(p => p.status === "connected")} onIframe={handleIframe} />
       )}
 
       {/* Stays up in-game too, where the topbar is hidden: everyone in the

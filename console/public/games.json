@@ -1,7 +1,7 @@
 {
   "v": 1,
   "_docs": {
-    "url": "Absolute https URLs point at games hosted on their own origins (each game repo's GitHub Pages). Relative URLs ('platformer/') resolve against the console's own address for locally-served cartridges. Any page built with @opencontrol/sdk works \u2014 plug and play.",
+    "url": "Local games use paths relative to the console. External games must use HTTPS.",
     "profile": "Must match the game's OpenControl.host({ controller }) option.",
     "note": "An HTTPS console can only embed HTTPS games (mixed content)."
   },
@@ -9,29 +9,29 @@
     {
       "id": "platformer",
       "title": "Emberwick",
-      "tagline": "The last flame \u00b7 a story platformer",
+      "tagline": "Keep the flame alive · Solo or co-op",
       "cover": "covers/platformer.webp",
-      "url": "https://bosco98.github.io/game-platformer/",
+      "url": "games/emberwick/index.html",
       "profile": "classic",
-      "maxPlayers": 4
+      "maxPlayers": 2
     },
     {
       "id": "racing",
       "title": "Tilt Grand Prix",
-      "tagline": "Your phone is the wheel",
+      "tagline": "Race the mountain · Solo or split screen",
       "cover": "covers/racing.webp",
-      "url": "https://bosco98.github.io/game-racing/",
+      "url": "games/tilt-grand-prix/index.html",
       "profile": "tilt",
-      "maxPlayers": 8
+      "maxPlayers": 2
     },
     {
       "id": "fighter",
       "title": "Night Market Throwdown",
-      "tagline": "Two phones enter · 1v1 street fighting",
+      "tagline": "Chain your strikes · CPU or local duel",
       "cover": "covers/fighter.webp",
-      "url": "https://bosco98.github.io/game-fighter/",
+      "url": "games/night-market-throwdown/index.html",
       "profile": "classic",
-      "maxPlayers": 8
+      "maxPlayers": 2
     }
   ]
 }

@@ -269,7 +269,7 @@ h2 { font-size: clamp(32px,4vw,72px); margin-bottom: .35em; }
 }
 .stage-hint {
   position: fixed;
-  bottom: 16px;
+  bottom: 14%;
   left: 50%;
   transform: translateX(-50%);
   background: rgba(7, 8, 11, 0.8);
@@ -280,7 +280,8 @@ h2 { font-size: clamp(32px,4vw,72px); margin-bottom: .35em; }
   font-size: 12px;
   letter-spacing: 0.14em;
   z-index: 30;
-  animation: fade-out 1s ease 5s forwards;
+  pointer-events: none;
+  animation: fade-out .45s ease 2s forwards;
 }
 @keyframes fade-out {
   to { opacity: 0; visibility: hidden; }

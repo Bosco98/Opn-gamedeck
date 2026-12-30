@@ -325,3 +325,21 @@ html, body {
 .remote .oct-tilt .oct-gauge::before { background:#fffbf080; }
 .remote .oct-tilt .oct-needle { width:clamp(40px,12vmin,60px); }
 .remote .oct-touch-mode { padding:10px 16px; border-radius:12px; background:#152129; border:1px solid #ffffff50; font-size:14px; }
+
+.remote button[data-action] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.05;
+}
+.remote button[data-action]::after {
+  content: attr(data-action);
+  font-size: clamp(9px, 2.65vmin, 14px);
+  font-weight: 750;
+  margin-top: 2px;
+}
+.remote:is([data-game=platformer], [data-game=fighter]) [data-pill=select],
+.remote :is(.ocx-btn, .oct-btn):disabled { display: none; }
+.remote[data-game=platformer] .ocx-btn-a { left: 14%; top: 46%; width: 41%; }
+.remote[data-game=platformer] .ocx-btn-b { left: 56%; top: 20%; width: 41%; }

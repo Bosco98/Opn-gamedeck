@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="license" href="../licenses/anton.txt" />
+  <title>Emberwick</title>
+  <link rel="icon" href="data:," />
+  <style>
+    @font-face {
+      font-family: Anton;
+      src: url("./../fonts/anton.woff2");
+    }
+    * {
+      margin: 0;
+      box-sizing: border-box;
+    }
+    body {
+      background: #030616;
+      color: #fff6e1;
+      display: grid;
+      place-items: center;
+      height: 100dvh;
+      overflow: hidden;
+    }
+    main {
+      font: 600 1.45em system-ui;
+      width: min(100vw, 177.77dvh);
+      aspect-ratio: 16/9;
+      position: relative;
+      isolation: isolate;
+      container-type: inline-size;
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      image-rendering: pixelated;
+    }
+    section {
+      position: absolute;
+      width: 100%;
+      text-align: center;
+      top: 0;
+      background: linear-gradient(#03061bc9, #03061b22, transparent);
+      height: 58%;
+      padding: 5.8% 3%;
+      text-shadow: 0 0.3cqw 1cqw #040821;
+    }
+    h1 {
+      font:
+        9cqw/1.25 Anton,
+        sans-serif;
+      transform: skew(-6deg);
+      text-transform: uppercase;
+    }
+    p {
+      font-size: 1.67cqw;
+      letter-spacing: 0.02em;
+    }
+    button {
+      font: bold 1.55cqw system-ui;
+      border: 0;
+      border-radius: 0.4cqw;
+      padding: 0.95cqw 2.25cqw;
+      margin-top: 1.85cqw;
+      background: #fff4d9;
+      color: #1e1930;
+      cursor: pointer;
+      box-shadow: 0 0.25cqw 1.25cqw #03061b66;
+    }
+    footer,
+    header {
+      position: absolute;
+      width: 100%;
+      font-size: 1.41cqw;
+      padding: 2.1cqw 3cqw;
+      display: flex;
+      justify-content: space-between;
+      text-shadow: 0 0.2cqw 0.35cqw #040821;
+      align-items: center;
+    }
+    footer {
+      bottom: 0;
+      background: linear-gradient(transparent, #03061bcb);
+    }
+    header {
+      background: linear-gradient(#03061bc9, transparent);
+      top: 0;
+    }
+    strong {
+      font:
+        2.5cqw Anton,
+        sans-serif;
+      letter-spacing: 0.04em;
+    }
+    b,
+    #fuel {
+      color: #ffc058;
+    }
+    #message {
+      position: absolute;
+      top: 19%;
+      width: 100%;
+      text-align: center;
+      font: bold 1.85cqw system-ui;
+      text-shadow: 0 0 0.55cqw black;
+    }
+    #track {
+      position: absolute;
+      top: 7.2cqw;
+      left: 3%;
+      width: 94%;
+      height: 0.23cqw;
+      background: #ffffff44;
+    }
+    #bar {
+      height: 100%;
+      background: #ff9a2d;
+    }
+    [hidden] {
+      display: none;
+    }
+  </style>
+  <main>
+    <canvas width="640" height="360" id="sky"></canvas>
+    <canvas width="640" height="360" id="world"></canvas>
+    <canvas width="640" height="360" id="ink"></canvas>
+    <header hidden>
+      <strong id="fuel"></strong><span id="area"></span><strong id="score"></strong>
+      <div id="track"><div id="bar"></div></div>
+    </header>
+    <div id="message" role="status"></div>
+    <section>
+      <h1>Emberwick</h1>
+      <p>Reach the last beacon. Collect sparks to keep your flame alive.</p>
+      <button>Start with A or Space</button>
+    </section>
+    <footer>
+      <span><b>← →</b> Move</span><span><b>A / Space</b> Hold to jump higher</span
+      ><span><b>B / Shift</b> Dash</span><span id="coop"></span>
+    </footer>
+  </main>
+  <script type="module" src="./main.js"></script>
+</html>

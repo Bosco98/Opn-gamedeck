@@ -1,0 +1,7 @@
+base = cyl(0.235,0.07,16) | move(0,0,0.035) | mat("copper",color=(0.64,0.24,0.11))
+basket = cyl(0.245,0.38,16) | move(0,0,0.26) | mat("bamboo",color=(0.81,0.42,0.18))
+lower = cyl(0.254,0.037,16) | move(0,0,0.12) | mat("brass",color=(1,0.72,0.29))
+middle = cyl(0.254,0.037,16) | move(0,0,0.26) | mat("brass",color=(1,0.72,0.29))
+upper = cyl(0.254,0.037,16) | move(0,0,0.4) | mat("brass",color=(1,0.72,0.29))
+cover = cone(0.262,0.13,0.071,16) | move(0,0,0.4855) | mat("bamboo",color=(0.81,0.42,0.18))
+knob = cyl(0.049,0.058,12) | move(0,0,0.55) | mat("copper",color=(0.64,0.24,0.11))

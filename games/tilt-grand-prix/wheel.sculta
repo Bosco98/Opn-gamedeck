@@ -1,0 +1,8 @@
+# Centre lock, ventilated disc and directional split spokes. Local Z points outward.
+tire = revolve([(.263,-.159),(.311,-.164),(.343,-.159),(.364,-.135),(.369,-.114),(.369,-.06),(.36,-.058),(.36,-.052),(.369,-.05),(.369,.05),(.36,.052),(.36,.058),(.369,.06),(.369,.114),(.364,.135),(.343,.159),(.311,.164),(.263,.159)],segs=48) | cut(cyl(.254,.5,segs=48)) | smooth(angle=50) | mat("rubber",color=(.006,.008,.015))
+rim=pipe(.27,.245,.319,segs=48) | mat("gunmetal",color=(.12,.14,.18),metallic=.7)
+lip=torus(.262,.009,segs=48,rings=6) | move(0,0,.157) | mat("chrome",color=(.7,.73,.8),metallic=.8)
+disc=cyl(.214,.022,segs=40) | move(0,0,.066) | mat("steel",color=(.28,.3,.34),metallic=.6)
+hub=cyl(.08,.13) | move(0,0,.099) | mat("gunmetal",color=(.12,.14,.18),metallic=.7)
+lock=cyl(.039,.024,segs=6) | move(0,0,.176) | mat("gold",color=(.8,.4,.016),metallic=.8)
+spokes=extrude2d([(.062,-.009),(.075,-.03),(.261,-.011),(.261,.007),(.156,.003),(.251,.06),(.249,.08),(.11,.023)],.122,.157) | radial(8,r=0) | mat("gunmetal",color=(.12,.14,.18),metallic=.7)

@@ -10,9 +10,8 @@
  *
  * Build first:
  *   cd sdk && npm run build
+ *   cd games && npm run build
  *   cd console && npm run build
- *   cd game-racing && npm run build     (the platformer needs no build)
- *   cd game-fighter && npm run build
  */
 import http from "node:http";
 import { promises as fs } from "node:fs";
@@ -26,19 +25,16 @@ const PORT = Number(process.argv[2]) || 8080;
 /** Mount table, longest prefix first. Everything else falls back to the console. */
 const MOUNTS = [
   { prefix: "/opencontrol.js", dir: path.join(ROOT, "sdk/dist"), strip: "/" },
-  { prefix: "/platformer/", dir: path.join(ROOT, "game-platformer") },
-  { prefix: "/racing/", dir: path.join(ROOT, "game-racing/dist") },
-  { prefix: "/fighter/", dir: path.join(ROOT, "game-fighter/dist") },
   { prefix: "/", dir: path.join(ROOT, "console/dist") },
 ];
 
-// Games are optional nested checkouts, so only the deck itself is required —
-// a missing cartridge just 404s under its own prefix.
-
 const REQUIRED = [
   { file: "sdk/dist/opencontrol.js", fix: "cd sdk && npm install && npm run build" },
-  { file: "console/dist/index.html", fix: "cd console && npm install && npm run link:sdk && npm run build" },
-  { file: "game-racing/dist/index.html", fix: "cd game-racing && npm install && npm run link:sdk && npm run build" },
+  { file: "console/dist/index.html", fix: "cd console && npm ci && npm run build" },
+  ...["emberwick", "tilt-grand-prix", "night-market-throwdown"].map(name => ({
+    file: `console/dist/games/${name}/index.html`,
+    fix: "npm --prefix games ci && npm --prefix games run build && npm --prefix console run build",
+  })),
 ];
 
 const MIME = {
@@ -48,6 +44,9 @@ const MIME = {
   ".css": "text/css; charset=utf-8",
   ".json": "application/json",
   ".map": "application/json",
+  ".webp": "image/webp",
+  ".woff2": "font/woff2",
+  ".glb": "model/gltf-binary",
   ".png": "image/png",
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",

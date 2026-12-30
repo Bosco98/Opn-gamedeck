@@ -1,0 +1,1 @@
+The street uses [Stone Pavers](https://polyhaven.com/a/stone_pavers) from Poly Haven under [CC0](https://polyhaven.com/license). The two local WebP files are conversions of the 1K diffuse and OpenGL normal maps. Lantern paper, sky, fog and signs are generated locally at runtime.

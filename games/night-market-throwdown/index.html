@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="icon" href="data:," />
+  <title>Night Market Throwdown</title>
+  <link rel="license" href="../licenses/anton.txt" />
+  <link rel="license" href="../licenses/dm.txt" />
+  <style>
+    @font-face {
+      font-family: Anton;
+      src: url(../fonts/anton.woff2);
+    }
+    @font-face {
+      font-family: DM;
+      src: url(../fonts/dm.woff2);
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #0b121a;
+      color: ivory;
+      margin: 0;
+      overflow: hidden;
+      font:
+        700 2.1vmin DM,
+        sans-serif;
+    }
+    canvas {
+      position: absolute;
+      inset: 0;
+      z-index: -2;
+    }
+    header,
+    footer {
+      position: absolute;
+      width: 100%;
+      display: flex;
+      justify-content: center;
+    }
+    header {
+      top: 0;
+      background: linear-gradient(#090816ed, transparent);
+      padding: 3vmin 4vw 9vmin;
+      gap: 3vmin;
+    }
+    section {
+      width: 40%;
+      --c: #ffbb34;
+    }
+    section:last-child {
+      --c: #45ffff;
+      transform: scaleX(-1);
+    }
+    section:last-child span,
+    section:last-child b {
+      display: inline-block;
+      transform: scaleX(-1);
+    }
+    strong,
+    span,
+    button,
+    h1,
+    b {
+      font: normal 3.7vmin Anton;
+      text-transform: uppercase;
+    }
+    span,
+    b,
+    strong,
+    h1 {
+      text-shadow: 0.3vmin 0.35vmin #131018;
+    }
+    span {
+      padding-left: 0.6vmin;
+      max-width: 100%;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      display: inline-block;
+    }
+    strong {
+      font-size: 7vmin;
+      line-height: 1.4;
+      min-width: 8vmin;
+      text-align: center;
+    }
+    i {
+      display: block;
+      height: 2.9vmin;
+      transform: skewX(-14deg);
+      background: #300d21;
+      border: 0.32vmin solid ivory;
+    }
+    i:after {
+      content: "";
+      display: block;
+      background: linear-gradient(white, var(--c) 44%);
+      width: var(--hp);
+      height: 100%;
+    }
+    i + i {
+      margin-top: 0.7vmin;
+      height: 1.35vmin;
+      width: 56%;
+      border: 0;
+      background: #161422;
+    }
+    i + i:after {
+      width: var(--heat);
+      background: var(--c);
+    }
+    .ready i + i {
+      box-shadow: 0 0 1vmin var(--c);
+    }
+    b {
+      font-size: 6vmin;
+      color: var(--c);
+      margin-top: 4vmin;
+      font-style: italic;
+    }
+    footer {
+      bottom: 0;
+      flex-wrap: wrap;
+      gap: 1vmin 3vmin;
+      padding: 7vmin 1rem 3vmin;
+      background: linear-gradient(transparent, #080712);
+    }
+    em {
+      color: #ffc764;
+      font-style: normal;
+    }
+    main {
+      position: absolute;
+      bottom: 14vmin;
+      text-align: center;
+      width: 100%;
+      background: linear-gradient(transparent, #120b1cbe 60%, transparent);
+    }
+    h1 {
+      font-size: 7vmin;
+      transform: skew(-11deg) rotate(-2deg);
+      margin: 0;
+      letter-spacing: -0.12vmin;
+    }
+    button {
+      cursor: pointer;
+      background: ivory;
+      color: #18131c;
+      font-size: 2.6vmin;
+      padding: 0.8vmin 3vmin;
+      transform: skew(-9deg);
+      border: none;
+      box-shadow: 0.5vmin 0.5vmin #ed4422;
+    }
+    p {
+      margin: 1.5vmin 0;
+      text-shadow: 0 1px 3px black;
+    }
+    @font-face {font-family:Marker;src:url(./marker.ttf)}
+    body:after {content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 73% 75% at 50% 49%,transparent 50%,#0209158a);z-index:-1}
+    header {padding:2.4vmin 4vw 0;gap:2vmin;background:linear-gradient(#07121dc4,transparent)}
+    section {width:42%;--c:#ffb134}
+    section:last-child {--c:#61d8cc}
+    span {font:800 2.17vmin DM;letter-spacing:.06em;color:#fff6df}
+    i {background:#461912cc;height:1.5vmin;border:.14vmin solid #181723;box-shadow:0 .25vmin .3vmin #0007}
+    i:after {background:linear-gradient(100deg,var(--c),#fff2bb)}
+    i+i {height:.62vmin;margin-top:.38vmin;width:46%}
+    strong {font:normal 5.9vmin/1.1 Marker;color:#fff0d6}
+    b,section:last-child b {display:block;width:max-content;position:relative;font:normal 7.1vmin/.99 Marker;letter-spacing:-.05em;margin-top:7vmin;transform:rotate(-10deg);color:#ffdf88;text-shadow:0 .45vmin #941f0c,0 .74vmin #201320,0 0 1.8vmin #f55212}
+    section b.named, section:last-child b.named {font-size:min(5.2vmin,5.4vw)}
+    b:not(:empty):after {position:absolute;content:"";left:-5%;width:114%;height:.55em;top:70%;background:linear-gradient(95deg,#fb340e,#ffc257);clip-path:polygon(0 53%,17% 25%,9% 32%,67% 0,100% 18%,83% 24%,98% 34%,39% 31%,6% 62%,27% 41%);z-index:-1}
+    section:last-child b {transform:scaleX(-1) rotate(-9deg)}
+    h1 {font:normal min(9vmin,7vw)/1 Marker;letter-spacing:-.055em;color:#fff1d5;text-shadow:0 .5vmin #812210,0 1vmin 1vmin #0b0c12}
+    main {bottom:15vmin}
+    main em {color:#ffae39}
+    footer {transition:opacity .5s}
+    .playing footer {opacity:0;transition-delay:2s}
+    .playing footer:hover {opacity:1;transition-delay:0s}
+  </style>
+  <header>
+    <section><span></span><i></i><i></i><b></b></section>
+    <strong>60</strong>
+    <section><span></span><i></i><i></i><b></b></section>
+  </header>
+  <main>
+    <h1>Night Market <em>Throwdown</em></h1>
+    <p>Win two rounds. Guard just before a hit to parry. Full heat breaks guards.<br><em>J K J / A B A</em> Uppercut &nbsp; <em>J J K / A A B</em> Sweep</p>
+    <button>Start &nbsp; / &nbsp; Enter or A</button>
+  </main>
+  <footer>
+    <div><em>← →</em> Move</div>
+    <div><em>↑</em> Jump</div>
+    <div><em>↓</em> Dodge</div>
+    <div><em>J / A</em> Punch</div>
+    <div><em>K / B</em> Kick</div>
+    <div><em>L / X</em> Guard</div>
+    <div><em>I / Y</em> Heat kick</div>
+  </footer>
+  <script type="module" src="./main.js"></script>
+</html>

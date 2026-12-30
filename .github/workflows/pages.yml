@@ -32,9 +32,13 @@ jobs:
           npm ci
           npm run build
 
-      # The games are separate repositories deployed to their own Pages sites;
-      # the console references them in games.json. Only the shell ships here.
-      # vite base "./" makes the build work at any subpath.
+      - name: Build and test games
+        working-directory: games
+        run: |
+          npm ci
+          npm test
+          npm run build
+
       - name: Build console shell
         working-directory: console
         run: |

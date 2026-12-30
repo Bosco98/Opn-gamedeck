@@ -1,0 +1,13 @@
+# Painted hardwood street stool, Z up. Drawn full size in metres.
+seat = revolve([(0,.509),(.262,.509),(.28,.513),(.291,.532),(.292,.577),(.285,.602),(.27,.612),(.24,.612),(.16,.603),(0,.597)],segs=32) | mat("lacquer",color=(.58,.015,.005),roughness=.32)
+band = pipe(.2926,.291,.011) | move(0,0,.543) | mat("brass",color=(.72,.31,.048),roughness=.45,metallic=.45)
+def leg(x,y)=box(.067,.067,.517) | bevel(vertical,.007,segs=2) | rot(y*6,-x*6,0) | move(x*.16,y*.16,.26) | mat("redwood",color=(.29,.01,.009),roughness=.55)
+a=leg(1,1)
+b=leg(-1,1)
+c=leg(1,-1)
+d=leg(-1,-1)
+def bar(x,y,a)=box(.33,.038,.044) | bevel(all,.005) | rot(0,0,a) | move(x*.164,y*.164,.207) | mat("redwood",color=(.29,.01,.009),roughness=.55)
+ba=bar(1,0,90)
+bb=bar(-1,0,90)
+bc=bar(0,1,0)
+bd=bar(0,-1,0)
