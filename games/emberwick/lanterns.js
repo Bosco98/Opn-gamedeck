@@ -30,15 +30,15 @@ export const castLight = `
     return light;
   }
 `;
-export function installLanterns(stones, scene) {
+export function installLanterns(stones, meshes) {
   const positions = [];
   for (const s of stones) {
     if (s.kind === "fire" || s.kind === "goal") {
-      sources.push(new T.Vector3(s.center, s.y + 2, -0.34));
+      sources.push({ id: s.id, f: 0.5, v: new T.Vector3(0, 0, -0.34) });
     } else if (!s.kind && s.id % 3 !== 2) {
       const x = s.id === 0 ? s.end - 3.2 : s.end - 0.92;
-      positions.push(new T.Vector3(x, s.y, -0.96));
-      sources.push(new T.Vector3(x, s.y + 1.99, -0.96));
+      positions.push({ id: s.id, x: x - s.x });
+      sources.push({ id: s.id, f: (x - s.x) / (s.end - s.x), v: new T.Vector3(0, 0, -0.96) });
     }
   }
   new GLTFLoader().load(lampURL, ({ scene: model }) => {
@@ -78,14 +78,19 @@ export function installLanterns(stones, scene) {
     const geometry = mergeGeometries(pieces);
     for (const pos of positions) {
       const lamp = new T.Mesh(geometry, material);
-      lamp.position.copy(pos);
-      scene.add(lamp);
+      lamp.position.set(pos.x, 0, -0.96);
+      meshes[pos.id].add(lamp);
     }
   });
 }
-export function updateLights(players, center, t) {
-  sources.sort((a, b) => Math.abs(a.x - center) - Math.abs(b.x - center));
-  lighting.lamps.value.forEach((point, i) => point.copy(sources[i]));
+export function updateLights(players, center, t, stones) {
+  for (const { id, f, v } of sources) {
+    const s = stones[id];
+    v.x = s.x + (s.end - s.x) * f;
+    v.y = s.y + 2;
+  }
+  sources.sort((a, b) => Math.abs(a.v.x - center) - Math.abs(b.v.x - center));
+  lighting.lamps.value.forEach((point, i) => point.copy(sources[i].v));
   lighting.heroes.value.forEach((point, i) => {
     const p = players[i];
     if (p) point.set(p.x, p.y + 1.48, 0.1);

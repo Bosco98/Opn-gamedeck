@@ -71,7 +71,14 @@ export function addPools(stones, meshes) {
     pool.position.set(x - s.x, 0.071, 0);
     pool.scale.set(length, 1, 2.08);
     meshes[s.id].add(pool);
-    pools.push({ x, y: s.y, r: length * 0.47 });
+    pools.push({
+      id: s.id,
+      f: (x - s.x) / (s.end - s.x),
+      ratio: (length * 0.47) / (s.end - s.x),
+      x,
+      y: s.y,
+      r: length * 0.47,
+    });
   }
 }
 export function disturb(p, action) {
@@ -98,6 +105,13 @@ export function disturb(p, action) {
   }
 }
 export function updateSurface(run, t, dt) {
+  for (const pool of pools) {
+    const s = run.stones[pool.id],
+      w = s.end - s.x;
+    pool.x = s.x + w * pool.f;
+    pool.y = s.y;
+    pool.r = w * pool.ratio;
+  }
   water.uniforms.time.value = t;
   for (const pulse of ripples) pulse.z = Math.min(2, pulse.z + dt);
   run.players.forEach((p, i) => {

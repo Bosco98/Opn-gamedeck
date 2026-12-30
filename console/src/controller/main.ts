@@ -1,3 +1,4 @@
+import { unlockAudio, sounds } from "../audio";
 import {
   OpenControl,
   getProfile,
@@ -79,6 +80,8 @@ function renderJoinScreen(root: HTMLElement) {
     if (name) localStorage.setItem(NAME_KEY, name);
 
     button.disabled = true;
+    unlockAudio();
+    sounds.move();
     button.textContent = "Connecting…";
     error.textContent = "";
     try {
@@ -305,6 +308,7 @@ function wireHomeHold(button: HTMLElement, onHome: () => void) {
     if (held >= 1) {
       release();
       if (navigator.vibrate) navigator.vibrate(30);
+      sounds.back();
       onHome();
       return;
     }
@@ -319,6 +323,7 @@ function wireHomeHold(button: HTMLElement, onHome: () => void) {
 
   button.addEventListener("pointerdown", (event) => {
     if (pointer !== null) return;
+    unlockAudio();
     pointer = event.pointerId;
     button.setPointerCapture(event.pointerId);
     start = performance.now();
@@ -390,6 +395,8 @@ function wireSettings(overlay: HTMLElement, button: HTMLElement, signal: AbortSi
 
   button.addEventListener("pointerdown", (event) => {
     event.stopPropagation(); // don't let the document dismiss handler see this tap
+    unlockAudio();
+    sounds.move();
     panel.classList.toggle("hidden");
     button.setAttribute("aria-expanded", String(!panel.classList.contains("hidden")));
   });

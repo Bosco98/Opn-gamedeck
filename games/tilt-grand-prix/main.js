@@ -1,3 +1,4 @@
+import { startRace, drive, finishRace } from "./audio.js";
 import * as T from "three";
 import { connect } from "../runtime.js";
 import { addMarkers } from "../art/markers.js";
@@ -134,22 +135,9 @@ second.onclick = () => {
   updateSecond();
   second.blur();
 };
-let audio, osc, gain;
-function enableSound() {
-  if (!window.AudioContext) return;
-  if (!audio) {
-    audio = new AudioContext();
-    osc = audio.createOscillator();
-    osc.type = "triangle";
-    gain = audio.createGain();
-    gain.gain.value = 0;
-    osc.connect(gain).connect(audio.destination);
-    osc.start();
-  }
-  audio.resume().catch(() => {});
-}
 function begin() {
   if (phase === "race") return;
+  startRace();
   cars = grid();
   players = duo || phones.has(1) ? 2 : 1;
   phase = "race";
@@ -158,7 +146,6 @@ function begin() {
   views.forEach(({ div }, i) => (div.hidden = i >= players));
 }
 start.onclick = () => {
-  enableSound();
   begin();
 };
 window.addEventListener("keydown", (e) => {
@@ -184,7 +171,6 @@ window.addEventListener("keydown", (e) => {
   keys.add(e.code);
   if (e.code === "Digit2" && phase !== "race") second.click();
   if (["Enter", "Space"].includes(e.code)) {
-    enableSound();
     begin();
   }
 });
@@ -225,6 +211,7 @@ const padFeedback = connect({
 });
 
 function results() {
+  finishRace();
   phase = "results";
   menu.hidden = false;
   views.forEach((v) => (v.div.hidden = true));
@@ -313,7 +300,9 @@ function showHud(v, c) {
 function render(delta) {
   updateProbe();
   sky.userData.waveTime.value += delta;
-  const braking = Array.from({ length: players }, (_, i) => input(i)?.brake);
+  const controls = Array.from({ length: players }, (_, i) => input(i));
+  if (phase === "race") drive(time, cars, controls);
+  const braking = controls.map((p) => p?.brake);
   for (const c of cars) {
     const model = models[c.id],
       { p, dir } = track(c.distance, c.lane, 0.027);
@@ -363,14 +352,6 @@ function render(delta) {
     renderer.setScissor(x, y, w, h);
     renderer.render(scene, camera);
     if (race) showHud(v, c);
-  }
-  if (audio) {
-    osc.frequency.setTargetAtTime(
-      42 + (cars[0].speed % 19) * 3 + cars[0].speed * 1.6,
-      audio.currentTime,
-      0.04,
-    );
-    gain.gain.setTargetAtTime(race ? 0.026 : 0, audio.currentTime, 0.1);
   }
 }
 let previous = performance.now(),

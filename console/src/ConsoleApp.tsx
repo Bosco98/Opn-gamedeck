@@ -170,7 +170,7 @@ export function ConsoleApp() {
     if (dir !== "left" && dir !== "right") return;
     const count = gamesRef.current.length;
     if (count === 0) return;
-    sounds.move();
+    sounds.move(dir === "left" ? -1 : 1);
     moveCursorTo((cursorRef.current + (dir === "left" ? -1 : 1) + count) % count);
   }
 
@@ -290,7 +290,10 @@ export function ConsoleApp() {
           games={games}
           cursor={cursor}
           starting={starting}
-          onSelect={moveCursorTo}
+          onSelect={(index) => {
+            if (index !== cursorRef.current) sounds.move(Math.sign(index - cursorRef.current));
+            moveCursorTo(index);
+          }}
           onConfirm={() => phase === "boot" ? void powerOn() : launch(games[cursor])}
           onBack={phase === "library" ? () => handleMenuInput("back", {}) : undefined}
         />

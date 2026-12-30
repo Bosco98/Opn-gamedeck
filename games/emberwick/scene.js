@@ -1,3 +1,9 @@
+import { install, drawQuests } from "./guardians.js";
+const skies = ["vale", "mill", "cliffs", "mines", "spire"].map((id) => {
+  const img = new Image();
+  img.src = new URL(`./bg-${id}.png`, import.meta.url).href;
+  return img;
+});
 import { duskPass } from "./dusk.js";
 import { installLanterns, updateLights } from "./lanterns.js";
 import { addPools, updateSurface, drawDebris } from "./surface.js";
@@ -45,10 +51,7 @@ function backdrop(layer) {
   ];
   for (let x = 0; x <= 960; x += 5) {
     const y =
-      [108, 164, 273][layer] +
-      Math.sin(x * 0.026 + layer) * 26 +
-      Math.sin(x * 0.072) * 8 +
-      rnd() * 11;
+      [108, 164, 273][layer] + Math.sin(x * 0.026 + layer) * 26 + Math.sin(x * 0.072) * 8 + rnd() * 11;
     const color = palette[layer][Math.floor(rnd() * 3)];
     box(c, x, y, 6, H - y, palette[layer][0]);
     for (let j = 0; j < 140; j++) {
@@ -85,6 +88,7 @@ const falls = [113, 521, 787];
 const layers = [0, 1, 2].map(backdrop);
 const bg = document.getElementById("sky").getContext("2d");
 const scene = new T.Scene();
+const updateGuardian = install(scene);
 const camera = new T.PerspectiveCamera(41, W / H, 0.1, 90);
 const wicks = loadWicks(scene);
 const renderer = new T.WebGLRenderer({
@@ -178,14 +182,14 @@ function head(p, x, y, t) {
     const f = Math.sin(i * 0.53 + t * 11) * 2 + Math.cos(i * 6.8 - t * 9) * 3;
     rect(i, -h + f - 4, 1, h * 2 - f + 4, shell);
     rect(i, -h + f * 0.55 - 1, 1, h * 1.95 - f * 0.55 + 1, core);
-    if (h > 5)
-      rect(i, -h + f * 0.37 + 2, 1, h * 1.88 - f * 0.37 - 2, p.slot ? "#91ffff" : "#ffeb43");
+    if (h > 5) rect(i, -h + f * 0.37 + 2, 1, h * 1.88 - f * 0.37 - 2, p.slot ? "#91ffff" : "#ffeb43");
     if (h > 7) rect(i + 2, -h + 6, 1, h * 1.7 - 6, "#fffbd6");
   }
   for (const i of [1, 7]) rect(i, 0, 2, 5, "#4a1e10");
   ink.restore();
 }
-function placeBeacons(stones) {
+let lastBeacon;
+function placeBeacons(stones, meshes) {
   new GLTFLoader().load(beaconURL, ({ scene: model }) => {
     model.traverse((child) => {
       if (child.isMesh) child.material = new T.MeshLambertMaterial({ color: child.material.color });
@@ -193,25 +197,28 @@ function placeBeacons(stones) {
     for (const s of stones) {
       if (s.kind !== "fire" && s.kind !== "goal") continue;
       const base = model.clone();
-      base.position.set(s.center, s.y, -0.34);
-      scene.add(base);
+      base.position.set(s.center - s.x, 0, -0.34);
+      if(s.kind==="goal")lastBeacon=base;
+      meshes[s.id].add(base);
     }
   });
 }
 let cameraY = 2,
+  widths,
   meshes,
   center = 3;
 export function draw(run, t, dt) {
   if (!meshes) {
     meshes = run.stones.map((s) => platform(scene, s));
-    placeBeacons(run.stones);
-    installLanterns(run.stones, scene);
+    widths = run.stones.map((s) => s.end - s.x);
+    placeBeacons(run.stones, meshes);
+    installLanterns(run.stones, meshes);
     addPools(run.stones, meshes);
     waterfalls = installSpillways(run.stones, meshes);
   }
   const lead = Math.max(...run.players.filter(Boolean).map((p) => p.x));
   const trail = Math.min(...run.players.filter(Boolean).map((p) => p.x));
-  const dest = lead + 2.25 - Math.min(4.8, (lead - trail) * 0.48);
+  const dest = run.boss ? run.goal : lead + 2.25 - Math.min(4.8, (lead - trail) * 0.48);
   center = Math.abs(dest - center) > 8 ? dest : center + (dest - center) * (1 - Math.exp(-dt * 10));
   layers.forEach((layer, i) => {
     const x = Math.round(-center * U * [0.14, 0.31, 0.43][i]) % 960;
@@ -233,8 +240,23 @@ export function draw(run, t, dt) {
         }
     }
   });
+  const sky = skies[run.world];
+  if (sky?.naturalWidth) {
+    bg.globalAlpha = run.world === 0 ? 0.3 : 0.62;
+    bg.drawImage(sky, -center * 0.52, -39, 820, 421);
+    bg.globalAlpha = 1;
+  }
+  if(lastBeacon)lastBeacon.visible=!run.boss;
+  if(run.phase==="won"){
+    const dawn=bg.createLinearGradient(0,0,0,300);
+    dawn.addColorStop(0,"#cf46994a");
+    dawn.addColorStop(1,"#ffb24ec4");
+    bg.fillStyle=dawn;
+    bg.fillRect(0,0,W,H);
+  }
+  updateGuardian(run);
   // Dolly back just enough to keep two players in view.
-  const distance = 13 + Math.max(0, lead - trail - 5) * 0.64;
+  const distance = run.boss ? 15 : 13 + Math.max(0, lead - trail - 5) * 0.64;
   const height = Math.max(...run.players.filter(Boolean).map((p) => p.y), 0);
   cameraY += (Math.max(2.02, height * 0.67) - cameraY) * (1 - Math.exp(-dt * 6));
   const cy = cameraY;
@@ -249,6 +271,7 @@ export function draw(run, t, dt) {
     t,
   );
   for (const s of run.stones) {
+    meshes[s.id].scale.x = (s.end - s.x) / widths[s.id];
     meshes[s.id].visible = s.end > center - 13 && s.x < center + 13;
     meshes[s.id].position.set(s.x, s.y, 0);
   }
@@ -258,7 +281,7 @@ export function draw(run, t, dt) {
     if (p) lights[i].position.set(p.x + 0.72 * p.face, p.y + 1.7, 0.16);
   });
   waterfalls(t);
-  updateLights(run.players, center, t);
+  updateLights(run.players, center, t, run.stones);
   updateSurface(run, t, dt);
   lightScene();
   ink.clearRect(0, 0, W, H);
@@ -278,8 +301,7 @@ export function draw(run, t, dt) {
   ink.globalCompositeOperation = "lighter";
   for (let j = 1; j <= 200; j++) {
     const x =
-      ((((j * 137.53 - center * (11 + (j % 7)) + Math.sin(t + j) * 8 + t * 2) % 700) + 700) % 700) -
-      30;
+      ((((j * 137.53 - center * (11 + (j % 7)) + Math.sin(t + j) * 8 + t * 2) % 700) + 700) % 700) - 30;
     const y = (j * 39.37 + Math.cos(t * 0.7 + j * 1.7) * 8 - t * (2 + (j % 5)) + 7000) % 280;
     const band = x / W - 0.52 * (1 - y / H) + 0.041 * Math.sin(center * 0.11);
     const power = Math.max(0, 1 - Math.abs(band - 0.205) * 5, 1 - Math.abs(band + 0.17) * 6);
@@ -306,7 +328,7 @@ export function draw(run, t, dt) {
         for (let j = 0; j < 11; j++)
           rect(x + i * 8 - j / 2, y - 22 + j * 2, j + 1, 2, j < 3 ? "#ffd0dc" : "#f34261");
     }
-    if (s.kind === "fire" || s.kind === "goal") {
+    if (s.kind === "fire" || (s.kind === "goal" && !run.boss)) {
       if (rnd() < dt * 15) burst(s.center, s.y + 2.55, 1, "#ffdc88");
       flame(x, Y(s.y + 1.98), s.id > run.checkpoint && s.kind !== "goal", t);
       if (s.kind === "goal") aura(x, Y(s.y + 1.98), 105, "#ffb419bc");
@@ -326,6 +348,7 @@ export function draw(run, t, dt) {
         Math.abs(i) > 3 ? "#ffa81a" : "#ffef82",
       );
   }
+  drawQuests(run, t, X, Y, rect, aura);
   drawDebris(ink, X, Y, dt);
   // Keep both faces readable when one runner overlaps the other's scarf.
   for (const p of run.players) if (p) scarf(p, X(p.x, p.y), Y(p.y + 1.08) + 20, t);

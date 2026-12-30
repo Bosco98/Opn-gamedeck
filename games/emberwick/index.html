@@ -120,6 +120,19 @@
     [hidden] {
       display: none;
     }
+    section{inset:0;height:100%;padding:6cqw 8cqw 0;text-align:left;background:linear-gradient(90deg,#050817ef,#071127ad 48%,#08142a22)}
+    h1{font-size:clamp(2cqw,5.75cqw,7cqw);margin:1cqw 0 2cqw;letter-spacing:.01em}
+    #chapter,#by{font:bold 1.25cqw system-ui;letter-spacing:.19em;text-transform:uppercase;color:#ffc064}
+    article{display:flex;gap:2cqw;align-items:center;max-width:67cqw;min-height:11cqw}
+    #portrait{width:9cqw;height:9cqw;object-fit:cover;border:1px solid #ffc66a9e;border-radius:50%}
+    p{font:500 1.79cqw/1.43 system-ui;letter-spacing:0;margin-top:.4cqw}
+    #power{margin-top:2cqw;color:#a9e6ff;font-size:1.39cqw}
+    button{background:#ffcb80;padding:1cqw 2.4cqw}
+    #fuel,#score{font:700 1.47cqw system-ui}
+    #area{font-size:1.62cqw}
+    #track{top:5.1cqw}
+    #quest{position:absolute;top:6.1cqw;width:94%;text-align:center;color:#ffdc99;text-shadow:0 1px 4px #000}
+    #message{top:78%;font-size:1.4cqw}
   </style>
   <main>
     <canvas width="640" height="360" id="sky"></canvas>
@@ -127,17 +140,19 @@
     <canvas width="640" height="360" id="ink"></canvas>
     <header hidden>
       <strong id="fuel"></strong><span id="area"></span><strong id="score"></strong>
+      <div id="quest"></div>
       <div id="track"><div id="bar"></div></div>
     </header>
     <div id="message" role="status"></div>
     <section>
-      <h1>Emberwick</h1>
-      <p>Reach the last beacon. Collect sparks to keep your flame alive.</p>
+      <div id="chapter"></div><h1>Emberwick</h1>
+      <article><img id="portrait" alt=""><div><div id="by"></div><p></p></div></article>
+      <div id="power"></div>
       <button>Start with A or Space</button>
     </section>
     <footer>
       <span><b>← →</b> Move</span><span><b>A / Space</b> Hold to jump higher</span
-      ><span><b>B / Shift</b> Dash</span><span id="coop"></span>
+      ><span id="moves"></span><span>P / Y · Pause</span><span id="coop"></span>
     </footer>
   </main>
   <script type="module" src="./main.js"></script>

@@ -1,6 +1,7 @@
+import { bell, swing, strike, splash } from "./audio.js";
 import { marketLight } from "./glow-pass.js";
 import { knockout, advanceKO, stop } from "./knockout.js";
-import { ink, impactCut, thump } from "./ink.js";
+import { ink, impactCut } from "./ink.js";
 import * as T from "three";
 import { connect } from "../runtime.js";
 import { scene, market, glow, groundHit, advanceMarket } from "./arena.js";
@@ -34,13 +35,13 @@ let players = [player(0), player(1)],
   freeze = 0,
   t = 0,
   cpu = bot();
-let sound,
-  ko = null;
+let ko = null;
 const drawInk = ink();
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 let wins = [0, 0],
   breakTime = 0;
 function resetRound() {
+  bell();
   players = players.map((p, i) => ({ ...player(i), score: p.score }));
   remaining = 60;
   ko = null;
@@ -52,8 +53,7 @@ function resetRound() {
 }
 function start() {
   if (live) return;
-  sound ??= new AudioContext();
-  sound.resume().catch(() => {});
+
   players = [player(0), player(1)];
   wins = [0, 0];
   live = true;
@@ -218,19 +218,7 @@ function impact(rival, blocked, special, kick) {
           rival.face * (kind === "uppercut" ? 1.13 : kick ? 0.42 : 0.09);
     o.userData.speed = (special ? 14 : 9) * Math.random() + 1;
   }
-  if (sound?.state === "running") {
-    const osc = sound.createOscillator(),
-      gain = sound.createGain(),
-      now = sound.currentTime;
-    osc.type = blocked ? "triangle" : "sawtooth";
-    osc.frequency.setValueAtTime(blocked ? 720 : heavy ? 92 : kick ? 119 : 185, now);
-    osc.frequency.exponentialRampToValueAtTime(38, now + 0.105);
-    gain.gain.setValueAtTime(0.13, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-    osc.connect(gain).connect(sound.destination);
-    osc.start();
-    osc.stop(now + 0.15);
-  }
+  strike(rival, kind, blocked);
 }
 function update(dt) {
   if (!live) return;
@@ -242,7 +230,7 @@ function update(dt) {
   if (ko) {
     const done = advanceKO(ko, players, dt, (x, i) => {
       groundHit(x, 1);
-      thump(sound, true);
+      splash(x);
       shake = 0.19;
       padFeedback.vibrate(i, 68);
     });
@@ -260,11 +248,16 @@ function update(dt) {
   }
   remaining = Math.max(0, remaining - dt);
   const [a, b] = players;
+  const attackA = a.attack,
+    attackB = b.attack,
+    dodgeA = a.dodge,
+    dodgeB = b.dodge;
   step(players, [cpuFirst() ? cpu(a, b, dt) : keys[0], names[1] ? keys[1] : cpu(b, a, dt)], dt, impact);
+  if ((a.attack && attackA !== a.attack) || (!dodgeA && a.dodge)) swing(a);
+  if ((b.attack && attackB !== b.attack) || (!dodgeB && b.dodge)) swing(b);
   poses.forEach((rig, i) => rig.advance(players[i], dt));
   if (!a.hp || !b.hp) {
     ko = knockout(players);
-    thump(sound);
     freeze = stop;
     burst = 0.46;
     padFeedback.vibrate(0, [45, 40, 110]);

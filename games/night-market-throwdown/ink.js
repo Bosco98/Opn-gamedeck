@@ -119,28 +119,3 @@ export function impactCut(renderer, scene, camera) {
     camera.layers.mask = mask;
   }
 }
-
-// Short noise crack and pitched body thump. The landing has a lower, softer tail.
-export function thump(audio, landing = false) {
-  if (audio?.state !== "running") return;
-  const now = audio.currentTime;
-  const osc = audio.createOscillator(),
-    gain = audio.createGain();
-  osc.frequency.setValueAtTime(landing ? 89 : 164, now);
-  osc.frequency.exponentialRampToValueAtTime(37, now + 0.19);
-  gain.gain.setValueAtTime(landing ? 0.23 : 0.35, now);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.39);
-  osc.connect(gain).connect(audio.destination);
-  osc.start();
-  osc.stop(now + 0.4);
-  const noise = audio.createBuffer(1, Math.floor(audio.sampleRate * 0.17), audio.sampleRate);
-  const wave = noise.getChannelData(0);
-  for (let i = 0; i < wave.length; i++)
-    wave[i] = (Math.random() - 0.5) * 0.52 * (1 - i / wave.length) ** 4;
-  const source = audio.createBufferSource(),
-    filter = audio.createBiquadFilter();
-  source.buffer = noise;
-  filter.frequency.value = landing ? 670 : 3650;
-  source.connect(filter).connect(audio.destination);
-  source.start();
-}

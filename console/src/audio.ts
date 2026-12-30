@@ -1,100 +1,52 @@
-/**
- * Tiny WebAudio synth for console UI sounds — oscillators + gain envelopes,
- * no audio assets. The context is created/resumed by `unlockAudio()` inside
- * the boot-splash click (browser gesture requirement); every other function
- * is a safe no-op until then.
- */
+import { createMix } from "../../audio/mix";
 
-let ctx: AudioContext | null = null;
+const { unlock, hit } = createMix();
+export const unlockAudio = unlock;
+let lastMove = -Infinity;
 
-export function unlockAudio(): void {
-  if (!ctx) {
-    ctx = new AudioContext();
-    // Going fullscreen, switching cartridges, or backgrounding the deck can
-    // suspend the context. Without this the UI sounds never come back.
-    ctx.addEventListener("statechange", resumeAudio);
-    for (const event of ["visibilitychange", "fullscreenchange", "webkitfullscreenchange"]) {
-      document.addEventListener(event, resumeAudio);
-    }
-  }
-  resumeAudio();
+// A switch has a mechanical stop, a short tick, and a quieter case resonance.
+function click(pitch: number, level: number, pan = 0) {
+  hit(pitch, pitch * 0.68, 0.099, level, 0, pan);
+  hit(2900, 1240, 0.065, level * 0.93, 1.2, pan);
+  hit(pitch * 2.32, pitch * 2.21, 0.086, level * 0.22, 0, pan, 0.008);
 }
-
-function resumeAudio(): void {
-  // "interrupted" is Safari-only, hence the widened check.
-  if (ctx && ctx.state !== "running" && !document.hidden) void ctx.resume();
+function glass(pitch: number, level: number, delay = 0) {
+  hit(pitch, pitch * 0.998, 0.56, level, 0, 0, delay, 0.009);
+  hit(pitch * 2.67, pitch * 2.66, 0.22, level * 0.19, 0, 0.22, delay);
 }
-
-interface Note {
-  freq: number;
-  /** Offset from now, seconds. */
-  at: number;
-  duration: number;
-  type?: OscillatorType;
-  gain?: number;
-}
-
-function play(notes: Note[]): void {
-  if (!ctx || ctx.state !== "running") return;
-  const now = ctx.currentTime;
-  for (const note of notes) {
-    const osc = ctx.createOscillator();
-    const amp = ctx.createGain();
-    osc.type = note.type ?? "square";
-    osc.frequency.value = note.freq;
-    const start = now + note.at;
-    const peak = note.gain ?? 0.08;
-    amp.gain.setValueAtTime(0, start);
-    amp.gain.linearRampToValueAtTime(peak, start + 0.01);
-    amp.gain.exponentialRampToValueAtTime(0.0001, start + note.duration);
-    osc.connect(amp).connect(ctx.destination);
-    osc.start(start);
-    osc.stop(start + note.duration + 0.02);
-  }
-}
-
 export const sounds = {
-  boot(): void {
-    play([
-      { freq: 262, at: 0, duration: 0.18, type: "triangle", gain: 0.12 },
-      { freq: 392, at: 0.14, duration: 0.18, type: "triangle", gain: 0.12 },
-      { freq: 523, at: 0.28, duration: 0.34, type: "triangle", gain: 0.14 },
-      { freq: 659, at: 0.42, duration: 0.5, type: "sine", gain: 0.1 },
-    ]);
+  boot() {
+    hit(190, 94, 0.64, 0.14, 0, 0, 0, 0.04);
+    hit(420, 2650, 0.68, 0.1, 0.7, 0, 0, 0.13);
+    glass(580, 0.055, 0.12);
   },
-  move(): void {
-    play([{ freq: 620, at: 0, duration: 0.05 }]);
+  move(direction = 0) {
+    const now = performance.now();
+    if (now - lastMove < 60) return;
+    lastMove = now;
+    click(398 + direction * 26, 0.063, direction * 0.24);
   },
-  confirm(): void {
-    play([
-      { freq: 523, at: 0, duration: 0.07 },
-      { freq: 784, at: 0.06, duration: 0.12 },
-    ]);
+  confirm() {
+    click(332, 0.1);
+    glass(790, 0.059, 0.027);
   },
-  back(): void {
-    play([
-      { freq: 440, at: 0, duration: 0.07 },
-      { freq: 330, at: 0.06, duration: 0.1 },
-    ]);
+  back() {
+    click(282, 0.087);
+    hit(990, 260, 0.26, 0.1, 0.85, -0.12, 0.015, 0.024);
   },
-  join(): void {
-    play([
-      { freq: 660, at: 0, duration: 0.08, type: "triangle", gain: 0.1 },
-      { freq: 880, at: 0.07, duration: 0.14, type: "triangle", gain: 0.1 },
-    ]);
+  join() {
+    click(470, 0.069);
+    glass(904, 0.064, 0.04);
   },
-  leave(): void {
-    play([
-      { freq: 494, at: 0, duration: 0.08, type: "triangle", gain: 0.1 },
-      { freq: 330, at: 0.07, duration: 0.14, type: "triangle", gain: 0.1 },
-    ]);
+  leave() {
+    hit(550, 267, 0.28, 0.066);
+    click(230, 0.049);
   },
-  launch(): void {
-    play([
-      { freq: 392, at: 0, duration: 0.1 },
-      { freq: 523, at: 0.09, duration: 0.1 },
-      { freq: 659, at: 0.18, duration: 0.1 },
-      { freq: 784, at: 0.27, duration: 0.3, type: "triangle", gain: 0.12 },
-    ]);
+  launch() {
+    click(273, 0.095);
+    hit(260, 2150, 0.49, 0.17, 0.73, -0.24, 0, 0.115);
+    hit(162, 52, 0.71, 0.205, 0, 0, 0.114, 0.012);
+    hit(1630, 370, 0.57, 0.126, 1, 0.26, 0.12, 0.02);
+    glass(462, 0.05, 0.14);
   },
 };

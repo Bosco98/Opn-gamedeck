@@ -116,9 +116,11 @@ export class Run {
     this.fuel -= STEP;
     for (const stone of this.stones)
       if (stone.kind === "lift") stone.y = stone.base + 0.7 * Math.sin(this.time * 1.95 + stone.id);
+    const course = this.stones;
     for (const p of this.players) {
       if (!p) continue;
       this.move(p, inputs[p.slot]);
+      if (course !== this.stones) return;
       if (this.phase !== "running") return;
     }
     // Teleport a trailing partner to a safe landing instead of pulling the camera away.
@@ -174,7 +176,11 @@ export class Run {
       p.vy -= 32 * STEP;
     }
     const last = p.y;
-    p.x = clamp(this.stones[this.checkpoint].x + 0.35, p.x + p.vx * STEP, this.goal + 3);
+    p.x = clamp(
+      this.stones[this.checkpoint].x + 0.35,
+      p.x + p.vx * STEP,
+      this.goal + (this.boss ? 8 : 3),
+    );
     p.y += p.vy * STEP;
     p.floor = null;
     for (const s of this.stones) {
@@ -219,9 +225,12 @@ export class Run {
     }
     this.progress = Math.max(this.progress, p.x);
     if (p.x >= this.goal - 0.7 && p.floor?.kind === "goal") {
-      this.phase = "won";
-      this.score += Math.round(this.fuel) * 10;
-      this.emit("won", p);
+      this.arrive(p);
     }
+  }
+  arrive(p) {
+    this.phase = "won";
+    this.score += Math.round(this.fuel) * 10;
+    this.emit("won", p);
   }
 }

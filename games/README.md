@@ -6,7 +6,7 @@ Open a game path on port 5176 and press Enter. A phone uses A to start a game on
 
 ## Emberwick
 
-Open `/emberwick/`. Hold Space to jump higher. Use Shift to dash. Collect sparks before the flame goes out.
+Open `/emberwick/`. Light five beacons. Hold Space to jump higher. Use E for the shield and Shift for the dash after Hollow Vale. Press P to pause.
 See the [course guide](emberwick/README.md) for two-player controls.
 
 ## Tilt Grand Prix
