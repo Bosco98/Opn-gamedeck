@@ -1,3 +1,6 @@
+import { gesture as archeryGesture } from "./archery-gesture.js";
+import { gesture as golfGesture } from "./golf-gesture.js";
+import { gesture as discGesture } from "./disc-gesture.js";
 import * as T from "three";
 import { box, ball, rod, ring, group, line, clamp, label } from "./kit.js";
 import { athlete, palm, pine } from "./meshes.js";
@@ -5,9 +8,10 @@ import { material } from "./surface.js";
 import { wear } from "./wear.js";
 
 export const tips = {
-  archery: "Aim the sight ahead of the raft. Hold A to draw, release at the mark. Gold scores 10.",
-  golf: "Aim and set loft. With motion, hold A and flick up or down. With buttons, release A at the mark.",
-  disc: "Hold A and flick sideways, or release A with buttons. Steer through both hoops to the pad.",
+  archery:
+    "Aim the sight ahead of the raft. Hold A and pull the phone toward you. Release at the mark. Gold scores 10.",
+  golf: "Aim and set loft. With motion, hold A, tip back, then swing forward. With buttons, release A at the mark.",
+  disc: "Aim through the rings. Hold A, wind up and snap sideways. With buttons, release A and steer.",
 };
 const red = 0xff4928,
   ink = 0x142e49,
@@ -227,7 +231,12 @@ function round({ scene, camera, fx, note, finish }, sport, props) {
     bonus,
     report;
 
+  let recognize, stroke, committed, spinRate;
   function reset() {
+    recognize = (arrow ? archeryGesture : golf ? golfGesture : discGesture)();
+    committed = false;
+    stroke = undefined;
+    spinRate = 1;
     mode = "aim";
     elapsed = draw = power = x = y = bank = bonus = 0;
     distance = (
@@ -261,7 +270,7 @@ function round({ scene, camera, fx, note, finish }, sport, props) {
     }
   }
   function drift() {
-    return wind * (arrow ? 0.83 : golf ? 0.29 : 0.42) + bank * 5;
+    return wind * (arrow ? 0.83 : golf ? 0.29 : 0.42 / spinRate) + bank * 5;
   }
   function flightTime(v) {
     return arrow
@@ -344,7 +353,7 @@ function round({ scene, camera, fx, note, finish }, sport, props) {
       }
     }
     if (disc) {
-      shot.rotation.y += dt * 18;
+      shot.rotation.y += dt * 18 * spinRate;
       shot.rotation.z = -bank * 0.58;
       for (const { hoop, rim } of hoops) {
         const h = hoop.position;
@@ -408,14 +417,14 @@ function round({ scene, camera, fx, note, finish }, sport, props) {
       player.userData.rightHand.getWorldPosition(hand);
       if (golf) {
         club.position.copy(hand);
-        const t = aiming ? -power * 1.35 : Math.min(1.5, elapsed * 5);
+        const t = aiming ? -(stroke?.club ?? power) * 1.35 : Math.min(1.5, elapsed * 5);
         const end = clubEnd.set(-0.03, 1.08, 0).sub(hand);
         end.applyAxisAngle(right, t);
         club.scale.y = end.length();
         club.quaternion.setFromUnitVectors(down, end.normalize());
       } else if (aiming) {
         position.copy(hand);
-        shot.rotation.set(0, clock, 0.08);
+        shot.rotation.set(0, clock, -bank * 0.58);
       }
     }
     if (aiming) {
@@ -444,35 +453,54 @@ function round({ scene, camera, fx, note, finish }, sport, props) {
       goal.position.y = 0.21 * Math.sin(clock * 2.55);
     }
     if (mode === "aim") {
+      if (!input.pose && stroke) {
+        recognize = (arrow ? archeryGesture : golf ? golfGesture : discGesture)();
+        bank = draw = 0;
+      }
+      stroke = input.pose ? recognize(dt, input, guide()) : undefined;
       if (input.cancel) draw = 0;
       if (input.alt) x = y = draw = 0;
       const limit = arrow ? 7 : 0.49;
-      if (input.motion) {
+      if (!stroke?.lock && input.motion) {
         // A stationary wrist must hold a stationary sight, even off center.
-        x = input.x * limit;
+        x = input.x * limit + (stroke?.shake || 0);
         y = -input.y * (arrow ? (input.y > 0 ? 2 : 3) : 1);
-      } else {
+      } else if (!input.motion) {
         x = clamp(x + input.x * dt * (arrow ? 3.35 : 0.41), -limit, limit);
         y = clamp(y - input.y * dt * (arrow ? 2.3 : 1.13), arrow ? -2 : -1, arrow ? 3 : 1);
       }
-      if (input.a || input.press) draw += dt;
-      power = 1 - Math.abs(1 - ((draw * 0.83) % 2));
-      const swing = input.swing > 0.25;
-      if ((input.release && draw > 0) || swing) {
-        if (swing && !draw) {
-          // A small natural flick should land near the predicted distance.
-          // Keep softer and harder shots useful for wind and carry.
-          const delta = input.swing - 0.7;
-          const offset = Math.sign(delta) * Math.max(0, Math.abs(delta) - 0.055);
-          power = clamp(guide() + offset * (disc ? 0.43 : 0.55), 0, 1);
-        } else if (draw < 0.12) power = Math.max(0, guide() - 0.09);
+      if (stroke) {
+        bank = stroke.curve || 0;
+        spinRate = disc ? 0.65 + 0.65 * (stroke.spin ?? 0.54) : 1;
+        power = stroke.power;
+        if (stroke.fire) {
+          committed = true;
+          note(arrow ? "Released" : golf ? "Contact" : "Away");
+        }
+      } else {
+        if (input.a || input.press) draw += dt;
+        power = 1 - Math.abs(1 - ((draw * 0.83) % 2));
+        const swing = input.swing > 0.25;
+        if ((input.release && draw > 0) || swing) {
+          if (swing && !draw) {
+            // A small natural flick should land near the predicted distance.
+            // Keep softer and harder shots useful for wind and carry.
+            const delta = input.swing - 0.7;
+            const offset = Math.sign(delta) * Math.max(0, Math.abs(delta) - 0.055);
+            power = clamp(guide() + offset * (disc ? 0.43 : 0.55), 0, 1);
+          } else if (draw < 0.12) power = Math.max(0, guide() - 0.09);
+          if (disc) bank = clamp(input.spin || 0, -1, 1);
+          mode = "flight";
+        }
+      }
+      if (stroke?.fire || mode === "flight") {
         mode = "flight";
         elapsed = 0;
         position.copy(origin);
         launch(power, velocity);
-        if (disc) bank = clamp(input.spin || 0, -1, 1);
-      } else predict(draw >= 0.12 ? power : guide());
+      } else predict(stroke ? power || guide() : draw >= 0.12 ? power : guide());
     } else if (mode === "review") {
+      stroke = undefined;
       if (elapsed > 1.46) {
         if (index === 5) {
           mode = "done";
@@ -484,7 +512,8 @@ function round({ scene, camera, fx, note, finish }, sport, props) {
         }
       }
     } else if (mode !== "done") {
-      if (disc) bank += ((input.x || input.spin || 0) - bank) * Math.min(1, dt * 5);
+      stroke = undefined;
+      if (disc && !committed) bank += ((input.x || input.spin || 0) - bank) * Math.min(1, dt * 5);
       fly(dt);
     }
     animate(dt);
@@ -504,11 +533,17 @@ function round({ scene, camera, fx, note, finish }, sport, props) {
         : draw
           ? "Release at the mark"
           : prompt + (input.flickMode ? "  ·  Hold A to lock" : "  ·  Hold A to charge")
-      : report || (disc ? "Steer left or right" : mode === "roll" ? "Rolling to the cup" : "In flight");
+      : report ||
+        (disc && !committed
+          ? "Steer left or right"
+          : mode === "roll"
+            ? "Rolling to the cup"
+            : "In flight");
     return {
       score,
       stat,
-      hint,
+      drill: stroke?.drill,
+      hint: aiming && stroke ? stroke.hint : hint,
       ...(aiming && !input.flickMode ? { meter: power, target: guide() } : {}),
     };
   };

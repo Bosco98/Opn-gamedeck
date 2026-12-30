@@ -1,3 +1,4 @@
+import { drills } from "./practice.js";
 import { motion } from "./motion.js";
 import * as T from "three";
 import { connect } from "../runtime.js";
@@ -33,6 +34,59 @@ try {
   best = JSON.parse(localStorage.getItem(key)) || {};
 } catch {}
 let lastMotion = -Infinity;
+let lesson,
+  offer = false;
+const seen = new Set();
+const practiceKey = (id) => "breakwater.practice.v1." + id;
+function firstVisit(id) {
+  if (!drills[id] || seen.has(id)) return false;
+  try {
+    return !localStorage.getItem(practiceKey(id));
+  } catch {
+    return true;
+  }
+}
+function coach() {
+  const list = drills[events[current].id];
+  const complete = lesson.index === list.length;
+  $("progress").textContent = complete
+    ? "READY"
+    : "PRACTICE  /  " + (lesson.index + 1) + " OF " + list.length;
+  $("cue").textContent = complete ? "Practice complete. Start a fresh round." : list[lesson.index][1];
+  $("skip").textContent = complete ? "Play" : "Skip";
+  if (!complete) remote.send(0, "motion:coach", { cue: list[lesson.index][1] });
+}
+function startPractice() {
+  if (lesson || !drills[events[current].id]) return;
+  unlock();
+  lesson = { index: 0, replay: 0 };
+  offer = false;
+  switchTo("play");
+}
+function endPractice() {
+  if (!lesson || phase !== "play") return;
+  const id = events[current].id;
+  seen.add(id);
+  try {
+    localStorage.setItem(practiceKey(id), "1");
+  } catch {}
+  lesson = undefined;
+  begin(true);
+}
+function learn(drill) {
+  const list = drills[events[current].id];
+  if (!drill || drill !== list[lesson.index]?.[0]) return;
+  lesson.index++;
+  hit(660, 880, 0.14, 0.075);
+  remote.send(0, "motion:impact", {});
+  if (lesson.index === list.length) {
+    lesson.done = true;
+    // Let the player see the result of the final movement.
+    lesson.replay = 2.4;
+    neutral();
+    syncPhone();
+  } else coach();
+}
 const input = {},
   keys = new Set();
 function neutral() {
@@ -43,6 +97,7 @@ function neutral() {
     a: false,
     b: false,
     motion: false,
+    pose: undefined,
     locked: false,
     flickMode: false,
     pedal: undefined,
@@ -132,7 +187,7 @@ const actions = {
   fencing: ["Lunge", "Parry"],
   tennis: ["Return", "Corner"],
   disc: ["Throw", "Reset"],
-  cycling: ["Pedal", "Sprint"],
+  cycling: ["Gear / Pedal", "Sprint"],
   wakeboard: ["Spin", ""],
 };
 function syncPhone() {
@@ -145,18 +200,31 @@ function syncPhone() {
         : [phase === "ready" ? "Play" : phase === "pause" ? "Resume" : "Retry", "Events"];
   remote.send(0, "motion:labels", {
     title: phase === "menu" ? "Breakwater" : sport.title,
-    a,
-    b,
-    playing: phase === "play",
+    a: phase === "play" && lesson?.done ? "Play" : a,
+    b: phase === "play" && lesson?.done ? "" : b,
+    playing: phase === "play" && !lesson?.done,
+    pose: !!drills[sport.id],
+    practice: phase === "ready" && !!drills[sport.id],
+    practicing: phase === "play" && !!lesson && !lesson.done,
     ...motion[sport.id],
     lateral: !!motion[sport.id].lateral && phase !== "menu",
     flick: !!motion[sport.id].flick,
-    hint: phase === "play" ? motion[sport.id].hint : "Hold securely. Use small wrist turns.",
+    hint:
+      phase !== "play"
+        ? "Hold securely. Use small wrist turns."
+        : lesson?.done
+          ? "Practice complete. Tap Play for a fresh round."
+          : motion[sport.id].hint,
   });
+  if (phase === "play" && lesson) coach();
 }
 function switchTo(p) {
   neutral();
   phase = p;
+  if (p === "menu" || p === "ready") lesson = undefined;
+  $("practice").hidden = p !== "ready" || !drills[events[current].id];
+  $("coach").hidden = !lesson || p !== "play";
+  input.practice = !!lesson;
   syncPhone();
   $("harbor").hidden = p !== "menu";
   $("panel").hidden = p === "menu" || p === "play";
@@ -224,6 +292,10 @@ function show(p, title, tip, record, button) {
 }
 function finish(score, detail) {
   if (phase !== "play") return;
+  if (lesson) {
+    lesson.retry = true;
+    return;
+  }
   const e = events[current],
     old = best[e.id];
   score = Math.round(score);
@@ -244,6 +316,7 @@ function finish(score, detail) {
 function begin(retry = false) {
   unlock();
   const e = events[current];
+  offer = !retry && firstVisit(e.id);
   setup();
   $("event").textContent = e.title;
   show(
@@ -268,6 +341,8 @@ function confirm() {
   else if (phase === "done") begin(true);
   else if (phase !== "play") switchTo("play");
 }
+$("practice").onclick = startPractice;
+$("skip").onclick = endPractice;
 $("start").onclick = confirm;
 $("back").onclick = menu;
 $("pause").onclick = pause;
@@ -279,6 +354,10 @@ function action(button, down) {
   if (phase !== "play") {
     if (down && button === "a") confirm();
     else if (down && button === "b" && phase !== "menu") menu();
+    return;
+  }
+  if (lesson?.done) {
+    if (down && button === "a") endPractice();
     return;
   }
   if (button === "a") {
@@ -307,6 +386,11 @@ function keyboard(e) {
     down = e.type === "keydown";
   if (calibrating) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (lesson && phase === "play" && code === "Enter") {
+    e.preventDefault();
+    if (down && !e.repeat) endPractice();
+    return;
+  }
   if (code === "Escape" && phase !== "menu") {
     e.preventDefault();
     if (down && !e.repeat) {
@@ -324,6 +408,7 @@ function keyboard(e) {
       select(current + dirs[code]);
       return;
     }
+    input.pose = undefined;
     input.motion = input.flickMode = input.locked = false;
     input.spin = input.swing = 0;
     if (down) keys.add(code);
@@ -360,6 +445,11 @@ const remote = connect({
       return;
     }
     if (calibrating) return;
+    if (event === "practice") {
+      if (data.skip) endPractice();
+      else if (phase === "ready") startPractice();
+      return;
+    }
     if (event === "buttonUp" && data.cancelled) {
       if (data.button === "a") {
         input.a = input.press = input.release = false;
@@ -391,9 +481,20 @@ const remote = connect({
         stick = dir;
         return;
       }
-      if (phase !== "play" || keys.size) return;
+      if (phase !== "play" || keys.size || lesson?.done) return;
       // Preserve the aim bundled with a stroke until the next physics tick.
       if (event === "motion" && input.swing > 0 && !data.swing) return;
+      const pose = event === "motion" && drills[events[current].id] && data.pose;
+      const valid =
+        pose &&
+        ["roll", "yaw", "pitch", "up", "forward", "side", "seq"].every((k) => Number.isFinite(pose[k]));
+      if (offer && valid) startPractice();
+      offer = false;
+      if (!valid && input.pose) {
+        input.a = input.b = input.press = input.release = false;
+        input.cancel = true;
+      }
+      input.pose = valid ? pose : undefined;
       input.x = x;
       input.y = y;
       input.motion = event === "motion";
@@ -435,17 +536,39 @@ function frame(now) {
   }
   if (phase === "play" && !calibrating) {
     if (message > 0 && (message -= delta) <= 0) $("note").textContent = "";
-    if (input.motion && now - lastMotion > 200) input.spin = 0;
-    acc += delta;
+    if (lesson?.done) lesson.replay -= delta;
+    if (input.motion && now - lastMotion > 200) {
+      input.spin = 0;
+      if (input.pose) {
+        input.pose = undefined;
+        input.a = input.b = input.press = input.release = false;
+        input.cancel = true;
+        input.x = input.y = 0;
+      }
+    }
+    if (lesson && !lesson.done && !input.pose) {
+      $("hint").textContent = "Enable motion on your phone or skip practice";
+      $("meter").hidden = true;
+    } else acc += delta;
     let state;
-    while (acc >= 1 / 120 && phase === "play") {
+    while (
+      acc >= 1 / 120 &&
+      phase === "play" &&
+      (!lesson?.done || lesson.replay > 0) &&
+      !lesson?.retry
+    ) {
       state = step(1 / 120, input);
+      if (lesson && !lesson.done) learn(state?.drill);
       cloud.update(1 / 120);
       acc -= 1 / 120;
       input.cancel = input.press = input.release = input.alt = false;
       input.swing = 0;
     }
-    hud(state);
+    if (lesson?.retry && !lesson.done) {
+      begin();
+      startPractice();
+    } else hud(state);
+    if (lesson?.done && (lesson.replay <= 0 || lesson.retry)) acc = 0;
   } else acc = 0;
   sky(elapsed, camera);
   water(elapsed, camera);

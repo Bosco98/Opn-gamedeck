@@ -11,11 +11,12 @@ const { sin, cos, abs, PI } = Math;
 const sides = [-1, 1];
 
 export const tips = {
-  canoe: "Alternate A and B in rhythm. Steer between the flags against the current.",
+  canoe:
+    "Tilt left or right. Dip the top, pull toward you and lift. Alternate sides for speed. Repeat a side to turn. With buttons, alternate A and B.",
   wakeboard:
-    "Cut across a white wake. Tap A early for a spin. Center steering before splashdown.",
+    "Roll to carve. Dip, then lift at the wake. Twist in the air and level to land. With buttons, cross the wake and tap A to spin.",
   powerboat:
-    "Hold A for speed. Release or use B to brake into turns. Thread the gates before time runs out.",
+    "Tip forward for speed. Roll to steer. Pull back to brake or lift over waves. Level to land. With buttons, hold A for speed and B to brake.",
 };
 
 // Combine rigid details into a single colored mesh per moving assembly.
@@ -335,23 +336,75 @@ export function canoe({ scene, camera, note, finish, fx }) {
     b = new T.Vector3(),
     axis = new T.Vector3(1, 0, 0),
     dir = new T.Vector3();
+  // A stroke has a catch, a pull and a recovery. Count distinct sensor
+  // packets only, even if the game advances several ticks per frame.
+  let seq,
+    sampled = 0,
+    blade = 0,
+    caught = 0,
+    recovering = false,
+    pulling = false;
+  let turn = 0,
+    pullSamples = 0;
   return (dt, u) => {
     t += dt;
     age += dt;
-    const stroke = u.press ? -1 : u.alt ? 1 : u.swing > 0.25 ? -last : 0;
+    const p = u.pose;
+    let stroke = u.press ? -1 : u.alt ? 1 : 0;
+    let drill;
+    if (!p || stroke || u.cancel) {
+      blade = pullSamples = 0;
+      recovering = pulling = false;
+      seq = undefined;
+      if (!p && !stroke && u.swing > 0.25) stroke = -last;
+    } else if (p.seq !== seq) {
+      if (seq !== undefined && t - sampled > 0.16) {
+        blade = pullSamples = 0;
+        recovering = true;
+      }
+      sampled = t;
+      seq = p.seq;
+      const tilt = abs(p.roll) >= 7 ? p.roll : p.yaw;
+      const side = abs(tilt) >= 7 ? Math.sign(tilt) : 0;
+      if (recovering && p.pitch < 4 && p.up > -0.6) recovering = pulling = false;
+      if (blade && (t - caught > 0.85 || side === -blade || p.pitch < -4)) {
+        blade = pullSamples = 0;
+        recovering = true;
+      }
+      if (!recovering && !blade && side && (p.pitch >= 9 || p.up < -1.35)) {
+        blade = side;
+        caught = t;
+      }
+      if (blade) {
+        pullSamples = p.forward < -1.05 ? pullSamples + 1 : 0;
+        if (age > 0.25 && pullSamples >= 2 && t - caught >= 0.025) {
+          stroke = blade;
+          blade = pullSamples = 0;
+          recovering = pulling = true;
+        }
+      }
+      if (pulling && p.forward >= -0.35) pulling = false;
+    }
     if (stroke && age > 0.22) {
+      drill = stroke < 0 ? "left" : "right";
       const clean = last !== stroke || age > 1.2;
       chain = clean && age < 0.82 ? chain + 1 : 0;
       speed = Math.min(5.35, speed + (clean ? 0.94 : 0.33) + Math.min(chain, 6) * 0.065);
+      // Alternating blades cancel yaw. Repeated strokes turn the bow.
+      if (p) turn = clamp(turn * 0.62 - stroke * (clean ? 1.65 : 2.95), -4, 4);
       vx -= stroke * 0.47;
       if (chain > 0 && chain % 6 === 0) note("In rhythm", "bell");
       age = 0;
       last = stroke;
       fx("spray", x + stroke * 0.77, 0, -d, 0.5);
     }
+    if (pulling && t - sampled < 0.08 && age < 0.24) {
+      speed = Math.min(5.35, speed + dt * clamp(-p.forward, 0, 4));
+    }
+    turn *= Math.exp(-dt * 1.35);
     speed *= 1 - dt * 0.57;
     const flow = sin(0.125 * d + 0.4 * t);
-    vx += (3.37 * u.x + flow - vx) * dt * 4.2;
+    vx += ((p ? turn : 3.37 * u.x) + flow - vx) * dt * 4.2;
     x = clamp(x + vx * dt, -7, 7);
     d += speed * dt;
     if (next < route.length && d >= route[next][1]) {
@@ -372,7 +425,8 @@ export function canoe({ scene, camera, note, finish, fx }) {
     }
     boat.position.set(x, 0.029 * sin(4 * t + d), -d);
     boat.rotation.set(0.017 * sin(t * 3), -0.15 * vx, -0.034 * vx);
-    rider.userData.pose("paddle", (last < 0 ? 0 : 0.5) + 0.5 * clamp(age / 0.47, 0, 1));
+    const side = blade || last;
+    rider.userData.pose("paddle", (side < 0 ? 0 : 0.5) + (blade ? 0 : 0.5 * clamp(age / 0.47, 0, 1)));
     // Open both shoulders for a wide two-handed grip on the shaft.
     rider.userData.rightHand.parent.parent.rotation.y = 0.21;
     rider.userData.leftHand.parent.parent.rotation.y = -0.21;
@@ -386,11 +440,17 @@ export function canoe({ scene, camera, note, finish, fx }) {
     banks(d);
     foam(x, 1 - d, t, speed / 5);
     follow(camera, x, d, 2.53, 6.5, 0.43);
-    const hint =
-      d < 2
+    const hint = p
+      ? blade
+        ? (blade < 0 ? "Left" : "Right") + " blade · Pull toward you"
+        : recovering
+          ? "Lift to reset"
+          : "Tilt and dip  ·  Current " + (flow > 0 ? "→" : "←")
+      : d < 2
         ? "Alternate A / B"
         : (last < 0 ? "B" : "A") + " stroke  ·  Current " + (flow > 0 ? "→" : "←");
     return {
+      drill,
       score,
       stat: hits + " / 9  ·  " + Math.max(0, Math.ceil(75 - t)) + " s",
       hint,
@@ -436,43 +496,99 @@ export function wakeboard({ scene, camera, note, finish, fx }) {
     spin = 0,
     delay = 0;
   const ridge = 2.83;
+  let dip = 0,
+    lift = 0,
+    impulse = 0,
+    sample,
+    armed = true,
+    catchTime = 0;
+  let trim = 0,
+    yaw = 0,
+    turn = 1,
+    spinTime = 0.69,
+    twist = 0;
   return (dt, u) => {
     t += dt;
     d += dt * 10;
     delay -= dt;
+    const p = u.pose;
+    let drill;
+    dip -= dt;
+    lift -= dt;
+    catchTime -= dt;
+    if (!p || u.cancel) {
+      dip = lift = catchTime = 0;
+      armed = true;
+    } else if (p.seq !== sample && y === 0 && delay <= 0) {
+      // Require a separate loading movement before the lift. A single
+      // acceleration spike or simply crossing a wake cannot trigger a jump.
+      if (p.pitch < 5 && abs(p.up) < 0.8) armed = true;
+      if (armed && dip > 0 && p.up > (u.practice ? 1 : 1.6)) {
+        lift = u.practice ? 0.8 : 0.38;
+        impulse = clamp(p.up, 1, 6);
+        armed = false;
+        dip = 0;
+      } else if (armed && (p.pitch >= 9 || p.up < -1.35)) {
+        dip = 0.68;
+      }
+    }
+    if (p) sample = p.seq;
     vx += ((delay > 0 ? 0 : u.x * 7.8) - vx) * dt * (y > 0 ? 2 : 4.8);
     const prev = x;
     x = clamp(x + vx * dt, -6.4, 6.4);
     if (abs(x) === 6.4) vx = 0;
-    if (
-      y === 0 &&
-      delay <= 0 &&
-      abs(vx) > 3 &&
-      sides.some((s) => (prev - s * ridge) * (x - s * ridge) <= 0 && prev !== x)
-    ) {
-      vy = 4.2 + abs(vx) * 0.31;
+    if (y === 0 && delay <= 0 && abs(vx) > (u.practice ? 1 : 3)) {
+      if (p && abs(u.x) > 0.2) drill = "carve";
+      if (sides.some((s) => (prev - s * ridge) * (x - s * ridge) <= 0 && prev !== x))
+        catchTime = p ? 0.21 : dt;
+    }
+    if (u.practice && p && catchTime > 0 && y === 0) {
+      x = Math.sign(x) * ridge;
+      catchTime = 0.21;
+    }
+    if (catchTime > 0 && (!p || lift > 0)) {
+      vy = p ? 4 + abs(vx) * 0.24 + impulse * 0.48 : 4.2 + abs(vx) * 0.31;
+      if (u.practice) vy = Math.max(vy, 7);
       fx("spray", x, 0, -d, 1.2);
-      air = spin = 0;
+      air = spin = catchTime = lift = dip = twist = 0;
+      yaw = p?.yaw ?? 0;
+      drill = "jump";
       note("Air!", "splash");
     }
     roll += (u.x * (y > 0 ? 0.94 : 0.41) - roll) * dt * 6;
+    trim += ((p && y > 0 ? clamp(-p.pitch / 50, -0.7, 0.7) : 0) - trim) * dt * 9;
     if (y > 0 || vy > 0) {
       air += dt;
-      if ((u.press || u.swing > 0.25) && !spin) spin = dt;
-      else if (spin) spin += dt;
+      if (p) {
+        // Track short turns. Ignore slow changes and compass wraparound.
+        twist = twist * Math.exp(-dt * 7) + (((p.yaw - yaw + 540) % 360) - 180);
+        yaw = p.yaw;
+      }
+      if (!spin && (u.press || (!p && u.swing > 0.25) || (p && abs(twist) > 12))) {
+        spin = dt;
+        turn = p && twist < 0 ? -1 : 1;
+        spinTime = p ? clamp(0.89 - abs(twist) * 0.012, 0.48, 0.75) : 0.69;
+      } else if (spin) spin += dt;
       vy -= 10.4 * dt;
       y += vy * dt;
+      const level =
+        Math.max(abs(roll), abs(trim)) < (u.practice ? 0.48 : 0.31) && (!spin || spin >= spinTime);
+      // Give a first-time rider time to straighten up before touchdown.
+      if (u.practice && !level && vy < 0 && y < 0.38) {
+        y = 0.38;
+        vy = 0;
+      }
       if (y <= 0) {
         y = vy = 0;
-        const level = abs(roll) < 0.31 && (!spin || spin >= 0.69);
         if (level) {
+          drill = "land";
           landed++;
           combo = Math.min(5, combo + 1);
           const points = (Math.round(air * 10) * 5 + (spin ? 120 : 0)) * combo;
           score += points;
           note((spin ? "360" : "Smooth") + " ×" + combo + "  +" + points, "bell");
         } else {
-          note(spin && spin < 0.69 ? "Late spin" : "Board tilted", "miss");
+          note(spin && spin < spinTime ? "Late spin" : "Board tilted", "miss");
           delay = 1.16;
           combo = 0;
           vx = 0;
@@ -481,20 +597,20 @@ export function wakeboard({ scene, camera, note, finish, fx }) {
         fx("spray", x, 0, -d, level ? 1 : 1.8);
       }
     }
-    if (t >= 45) finish(score, landed + " clean landings");
+    if (!u.practice && t >= 45) finish(score, landed + " clean landings");
     const offset = Math.sqrt(14 * 14 - x * x);
     tow.position.set(0, 0.048 * sin(4 * t), -d - offset);
     tow.rotation.x = 0.055 + 0.014 * sin(5 * t);
     board.position.set(x, y + 0.012 + 0.029 * sin(8 * t), -d);
     board.rotation.set(
-      0.093 + vy * 0.05,
-      2 * PI * T.MathUtils.smoothstep(spin, 0, 0.69) - 0.07 * vx,
+      0.093 + vy * 0.05 + trim,
+      turn * 2 * PI * T.MathUtils.smoothstep(spin, 0, spinTime) - 0.07 * vx,
       -roll,
     );
     rider.userData.pose("guard", 0.38);
     // Offset front and rear bindings along the board, keep the tow arm extended.
     const hips = rider.children[0];
-    hips.position.y = 0.816;
+    hips.position.y = dip > 0 ? 0.735 : 0.816;
     for (const [i, leg] of hips.children.slice(1).entries()) {
       leg.rotation.set(i ? 0.64 : 0.09, 0, 0);
       leg.children[0].rotation.x = -0.73;
@@ -518,13 +634,22 @@ export function wakeboard({ scene, camera, note, finish, fx }) {
     const remaining = (v + Math.sqrt(v * v + 20.8 * y)) / 10.4;
     const hint =
       y > 0
-        ? remaining >= 0.69 && !spin
-          ? "A to spin"
-          : "Center to land"
+        ? remaining >= 0.75 && !spin
+          ? p
+            ? "Twist to spin · Level to land"
+            : "A to spin"
+          : "Level to land"
         : delay > 0
           ? "Recovering…"
-          : "Carve across the white wake";
+          : p
+            ? lift > 0
+              ? "Cross the wake"
+              : dip > 0
+                ? "Lift at the wake"
+                : "Carve · Dip then lift at the wake"
+            : "Carve across the white wake";
     return {
+      drill,
       score,
       stat: Math.max(0, Math.ceil(45 - t)) + " s  ·  ×" + Math.max(1, combo),
       hint,
@@ -544,6 +669,20 @@ export function powerboat({ scene, camera, note, finish, fx }) {
   const docks = scenery(scene, "race");
   const wash = wake(scene, 1, 17, 3.77);
   const spray = wake(scene, 0.32, 11, 1.21);
+  // One moving strip of breaking foam marks each wave between the gates.
+  const crest = group(scene);
+  for (let i = -20; i <= 20; i++) {
+    ball(crest, aqua, 1, i, -0.29, 0).scale.set(1.3, 0.62, 1.25);
+    ball(crest, white, 1, i, 0.26, 0.24 * sin(i)).scale.set(0.83, 0.13 + 0.04 * sin(i * 4), 0.5);
+  }
+  batch(crest);
+  let wave = 53,
+    pull = 0,
+    pulling = false,
+    height = 0,
+    rise = 0,
+    move,
+    held = 0;
   let d = 0,
     x = 0,
     vx = 0,
@@ -559,13 +698,58 @@ export function powerboat({ scene, camera, note, finish, fx }) {
     burst -= dt;
     if (u.swing > 0.25) throttle = 1.28;
     throttle -= dt;
-    const braking = u.b || u.y > 0.65;
-    const gas = !braking && (u.a || u.y < -0.48 || throttle > 0);
-    speed += dt * ((gas ? 21 : 0) - speed) * (gas ? 0.92 : braking ? 2.3 : 0.47);
+    const pitch = u.pose?.pitch ?? 0;
+    const back = pitch < -6;
+    const gas = u.a || throttle > 0 || (!u.pose && u.y < -0.48) ? 1 : clamp((pitch - 2) / 13, 0, 1);
+    const action = !u.pose
+      ? undefined
+      : back
+        ? "brake"
+        : abs(u.x) > 0.22
+          ? "turn"
+          : gas > 0.2
+            ? "gas"
+            : undefined;
+    held = action === move ? held + dt : 0;
+    move = action;
+    if (back && !pulling && wave - d < speed * 0.68 && speed > 9) pull = 0.93;
+    pulling = back;
+    pull = Math.max(0, pull - dt);
+    const braking = u.b || (u.pose ? back && !pull : u.y > 0.65);
+    const drive = braking ? 0 : gas;
+    // At speed the stern keeps sliding after the wheel straightens. A
+    // raised hull carries momentum until its propeller meets water again.
+    if (!height) speed += dt * (drive * 21 - speed) * (braking ? 2.3 : drive ? 0.92 : 0.47);
     const grip = clamp((23 - speed) / 11, 0.41, 1);
-    vx += (u.x * 10 * grip - vx) * dt * (2.25 + grip * 2.4);
+    if (!height) vx += (u.x * 10 * grip - vx) * dt * (1.1 + grip * 3.6);
     x = clamp(x + vx * dt, -19, 19);
     d += speed * dt;
+    crest.visible = !!u.pose && wave - d < 115;
+    crest.position.set(0, 0.062 * sin(5 * t), -wave);
+    if (d >= wave) {
+      wave += 132;
+      if (u.pose) {
+        rise = pull > 0 && !u.b ? 4.2 : 1.6;
+        pull = 0;
+        fx("spray", x, 0, -d, 1.4);
+      }
+    }
+    if (rise || height) {
+      height += rise * dt;
+      rise -= 9.81 * dt;
+      if (height <= 0) {
+        const jump = rise < -3;
+        height = rise = 0;
+        fx("spray", x, 0, -d, 1.8);
+        if (jump && abs(u.x) < 0.34 && abs(pitch) < 7) {
+          score += 75;
+          note("Soft landing +75", "bell");
+        } else if (jump) {
+          speed *= 0.67;
+          note("Rough landing", "miss");
+        }
+      }
+    }
     if (next < route.length && d >= route[next][1]) {
       const error = abs(x - route[next++][0]);
       if (error < 4.3) {
@@ -583,13 +767,13 @@ export function powerboat({ scene, camera, note, finish, fx }) {
       score += Math.round(Math.max(0, 55 - t) * 20);
       finish(score, hits + " of 16 gates · " + t.toFixed(1) + " s");
     }
-    boat.position.set(x, 0.04 * sin(0.69 * d), -d);
+    boat.position.set(x, height + 0.04 * sin(0.69 * d), -d);
     boat.rotation.set(
-      speed * 0.004 + 0.024 * sin(0.58 * d),
+      rise * 0.068 + speed * 0.004 + 0.024 * sin(0.58 * d),
       -Math.atan2(vx, Math.max(5, speed)) * 0.67,
-      -0.038 * vx,
+      height ? -0.5 * u.x : -0.038 * vx,
     );
-    if (burst <= 0 && dt && speed > 9) {
+    if (!height && burst <= 0 && dt && speed > 9) {
       burst = 0.135;
       for (const s of sides) fx("spray", x + s - 0.1 * vx, 0.04, 1.48 - d, 0.66);
     }
@@ -606,13 +790,16 @@ export function powerboat({ scene, camera, note, finish, fx }) {
     const direction = (ahead ? turn : delta) < 0 ? "←" : "→";
     const tight =
       abs(delta) > 3 && (abs(delta) - 2) / (10 * grip) + 0.55 > distance / Math.max(1, speed);
-    let hint = "A  •  Full throttle";
-    if (ahead && speed > 12) hint = "Release A or brake B  ·  Next " + direction;
+    const slow = u.pose ? "Pull back to brake" : "Release A or brake B";
+    let hint = u.pose ? "Tip forward for speed · Roll to steer" : "A  •  Full throttle";
+    if (ahead && speed > 12) hint = slow + "  ·  Next " + direction;
     else if (abs(delta) >= 3)
-      hint =
-        direction +
-        (speed > 14 || (speed > 10 && tight) ? "  Release A or brake B" : "  Steer through gate");
+      hint = direction + (speed > 14 || (speed > 10 && tight) ? "  " + slow : "  Steer through gate");
+    if (height > 0.15) hint = "Level the phone to land";
+    else if (u.pose && wave - d < speed * 0.68 && speed > 9)
+      hint = pull ? "Bow up" : "Pull back to lift the bow";
     return {
+      drill: held >= 0.1 ? action : undefined,
       score,
       stat: Math.round(speed * 3.6) + " km/h  ·  " + Math.max(0, Math.ceil(55 - t)) + " s",
       hint,

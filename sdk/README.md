@@ -142,3 +142,9 @@ In 0.3.2, set `stroke` to `vertical` or `horizontal` together with `flick: true`
 In 0.3.3, `stroke` also accepts `underarm` and `paddle`. Underarm strokes require a dip and a rising release. The signed `spin` value reports wrist turn during the delivery. Paddle strokes send `sweep` as −1 for left or 1 for right. Positive `spin` means an upward brush and negative means a downward cut. Read these values on the packet that contains the nonzero `swing`.
 
 Send `lateral: true` with the paddle or underarm stroke for relative side steps. Calibration step 5 learns the direction of a short rightward slide. Step 6 asks the player to return their hand to center. Pause the host for both steps. Step 0 ends setup. The profile uses local gravity-free acceleration to estimate relative travel and sends the normalized position in `motion.x`. Sensor drift can accumulate. The Center button resets this position. A horizontal touch slider remains available.
+
+### Guided motion in 0.3.6
+
+Set `pose: true` and `playing: true` in `motion:labels` to receive the optional `motion.pose` object during calibrated play. Angles are relative to center in degrees. Positive yaw turns right, positive pitch points down and positive roll lowers the right edge. The fields `side`, `up` and `forward` are gravity-free acceleration in m/s² toward the right, up and away from the player. Missing acceleration reads as zero. Use `seq` to avoid processing the same packet twice. `landscape` identifies the horizontal grip. Discard stale samples and cancel any unfinished gesture if the stream stops.
+
+Set `practice: true` to offer practice. Set `practicing: true` during a lesson to offer Skip. Listen for the `practice` input and its boolean `skip` field. Send `motion:coach` with a string `cue` after the labels to update the instruction without resetting the controls.

@@ -24,7 +24,10 @@
         <h2 id="title"></h2>
         <p id="tip"></p>
         <p id="record"></p>
-        <div class="buttons"><button id="start">Start</button><button id="back">Events</button></div>
+        <div class="buttons">
+          <button id="start">Start</button><button id="practice" hidden>Practice</button
+          ><button id="back">Events</button>
+        </div>
         <div id="legend">
           Arrows / WASD aim &nbsp; · &nbsp; Space = A &nbsp; · &nbsp; Shift = B<br />Phone · Enable
           motion or use the touch stick
@@ -37,6 +40,9 @@
         ><strong id="score">0</strong>
       </div>
       <output id="note"></output>
+      <aside id="coach" hidden>
+        <b id="progress"></b><span id="cue" aria-live="polite"></span><button id="skip">Skip</button>
+      </aside>
       <div id="lower">
         <div id="meter">
           <div id="fill"></div>

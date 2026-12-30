@@ -49,3 +49,34 @@ export function rollAngle(beta: number, gamma: number, rotation: number) {
   const side: Vec = [Math.cos(rotation * rad), -Math.sin(rotation * rad), 0];
   return Math.asin(Math.max(-1, Math.min(1, -dot(up, side)))) / rad;
 }
+
+// Express gravity-free acceleration along the screen's horizontal heading,
+// its horizontal perpendicular and world up, even with an inclined grip.
+export function handMotion(
+  beta: number,
+  gamma: number,
+  rotation: number,
+  acceleration: DeviceMotionEventAcceleration | null,
+  gravity: DeviceMotionEventAcceleration | null,
+  sign: number,
+) {
+  const up = basis(0, beta, gamma)[2];
+  const side: Vec = [Math.cos(rotation * rad), -Math.sin(rotation * rad), 0];
+  const forward: Vec = [
+    up[1] * side[2] - up[2] * side[1],
+    up[2] * side[0] - up[0] * side[2],
+    up[0] * side[1] - up[1] * side[0],
+  ];
+  const length = Math.max(0.2, Math.hypot(...forward));
+  const read = (v: typeof gravity): Vec => [v?.x || 0, v?.y || 0, v?.z || 0];
+  const a = read(acceleration);
+  // Some browsers reverse both sensor vectors. Prefer a measured slide
+  // sign when available. Never integrate gravity into a gesture.
+  const polarity = sign || (dot(read(gravity), up) - dot(a, up) < -5 ? -1 : 1);
+  const vertical = dot(a, up);
+  return {
+    up: polarity * vertical,
+    forward: (polarity * dot(a, forward)) / length,
+    side: (polarity * (dot(a, side) - vertical * dot(up, side))) / length,
+  };
+}

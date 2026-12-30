@@ -6,7 +6,7 @@ import { wear } from "./wear.js";
 
 export const tips = {
   cycling:
-    "Rock the phone forward and back or tap A in rhythm. Roll to steer. Draft behind riders, then hold B to sprint.",
+    "Rock the phone or alternate pushing each end forward. Roll to steer. Pedal faster to sprint. A shifts gears. With buttons, tap A to pedal and hold B to sprint.",
 };
 const navy = 0x152844,
   white = 0xfff5df,
@@ -108,12 +108,14 @@ function bicycle(scene, color) {
     combine(w);
     return w;
   });
-  function pose(s, x, turn, phase) {
+  function pose(s, x, turn, phase, tuck = 0) {
     root.position.copy(point(s, x, 0.015));
     root.rotation.set(Math.atan(grade(s)), -Math.atan(curve(s) + turn * 0.33), -turn * 0.23, "YXZ");
     wheels.forEach((w) => (w.rotation.x = -s / 0.333));
     crank.rotation.x = phase * tau;
     rider.userData.pose("ride", phase);
+    rider.userData.head.parent.rotation.x -= tuck * 0.16;
+    rider.userData.head.rotation.x += tuck * 0.12;
   }
   return { pose, root };
 }
@@ -260,11 +262,18 @@ export function cycling({ scene, camera, fx, note, finish }) {
   let side = 0,
     lastStroke = -Infinity,
     rpm = 0;
-  let cadenceMode = false;
+  let cadenceMode = false,
+    barMode = false,
+    fastBeats = 0,
+    gear = 0,
+    tuck = 0,
+    tuckTime = 0,
+    coasting = false;
+  const gears = ["Auto", "Low", "High"];
 
   function position() {
     const ramp = grade(s);
-    player.pose(s, x, steer, strokes);
+    player.pose(s, x, steer, strokes, tuck);
     camera.position.copy(point(s - 4.45, x * 0.85, 2.11));
     camera.lookAt(center(s + 6) + x * 0.62, height(s) + 0.96 + ramp * 6, -s - 6);
     for (const r of pack) {
@@ -281,6 +290,10 @@ export function cycling({ scene, camera, fx, note, finish }) {
 
   return (dt, input) => {
     const slope = grade(s);
+    const { pose } = input;
+    const yaw = pose?.landscape ? clamp(pose.yaw / 11, -1, 1) : 0;
+    const pitch = input.pedal ?? clamp((pose?.pitch || 0) / 9, -1, 1);
+    let drill;
     if (dt > 0 && !finished) {
       seconds += dt;
       cooldown = Math.max(0, cooldown - dt);
@@ -294,24 +307,43 @@ export function cycling({ scene, camera, fx, note, finish }) {
       }
       // One crossing is half a crank revolution. Opposite thresholds keep
       // tremor at the midpoint and a held tilt from producing extra strokes.
-      cadenceMode = input.motion && Number.isFinite(input.pedal) && !input.a;
+      cadenceMode = !!pose || (input.motion && Number.isFinite(input.pedal) && !input.a);
       if (cadenceMode) {
-        const next = input.pedal > 0.48 ? 1 : input.pedal < -0.48 ? -1 : 0;
+        if (pose && input.press) gear = (gear + 1) % gears.length;
         const interval = seconds - lastStroke;
-        if (next && next !== side && interval >= 0.23) {
+        // Keep one axis for a whole pedalling sequence. A wobble on the
+        // other axis must not register as another half-turn.
+        if (interval > 0.85) {
+          barMode = Math.abs(yaw) > Math.abs(pitch);
+          rpm = fastBeats = 0;
+          if (pose && Number.isFinite(lastStroke)) {
+            effort = 0;
+            if (!coasting) drill = "coast";
+            coasting = true;
+          }
+        }
+        const axis = barMode ? yaw : pitch;
+        const next = axis > 0.48 ? 1 : axis < -0.48 ? -1 : 0;
+        if (next && next !== side && interval >= 0.21) {
           side = next;
           lastStroke = seconds;
-          rpm = interval < 1.1 ? Math.round(30 / interval) : 0;
-          const matched = rpm >= 55 && rpm <= 110;
-          effort = matched ? 1.1 : rpm > 110 ? 0.68 : 0.56;
-          if (matched) energy = Math.min(1, energy + 0.012);
+          coasting = false;
+          rpm = interval <= 0.85 ? Math.round(30 / interval) : 0;
+          fastBeats = rpm >= 98 ? fastBeats + 1 : 0;
+          const matched = rpm >= 55 && rpm <= 125;
+          effort = matched ? 1.1 : rpm > 125 ? 0.85 : 0.56;
+          if (rpm) drill = fastBeats >= 3 ? "sprint" : "pedal";
+          if (matched && fastBeats < 3) energy = Math.min(1, energy + 0.012);
         }
-        if (seconds - lastStroke > 1.1) rpm = 0;
       } else {
-        side = rpm = 0;
+        side = rpm = fastBeats = 0;
+        barMode = coasting = false;
         lastStroke = -Infinity;
       }
-      if (!tapped && input.press) {
+      // Lower the nose and hold. A normal pedal stroke passes through this angle.
+      tuckTime = pose?.pitch > 11 ? tuckTime + dt : 0;
+      tuck += ((tuckTime > 0.38 ? 1 : 0) - tuck) * Math.min(1, dt * 6);
+      if (!tapped && input.press && !pose) {
         const timing = Math.abs(beat - target);
         tapped = true;
         const clean = timing < 0.135;
@@ -359,21 +391,26 @@ export function cycling({ scene, camera, fx, note, finish }) {
         if (gap >= 1.84 && Math.abs(nextX - r.x) < 0.78) limit = Math.min(limit, r.s - 1.84);
       }
       x = clamp(nextX, -3.64, 3.64);
-      if (!input.b) used = false;
-      sprinting = input.b && energy > 0 && !used;
+      const push = input.b || (pose && fastBeats >= 3 && seconds - lastStroke < 0.42);
+      if (!push) used = false;
+      sprinting = push && energy > 0 && !used;
       if (sprinting) {
         energy = Math.max(0, energy - dt * 0.255);
         if (!energy) used = true;
       } else if (drafting) energy = Math.min(1, energy + dt * 0.151);
-      const drive = Math.max(input.a ? 0.56 : 0, effort);
+      const climbing = slope > 0.025 || v < 8;
+      const low = gear === 0 ? climbing : gear === 1;
+      const ratio = !pose ? 1 : low === climbing ? (gear ? 1.14 : 1.05) : 0.79;
+      const drive = Math.max(!pose && input.a ? 0.56 : 0, effort) * ratio;
       // Power-limited drive, quadratic air drag, rolling loss and gravity.
-      const force = (3.4 + drive * 17.8 + (sprinting ? 18 : 0)) / Math.max(5, v);
-      const drag = v * v * (drafting ? 0.0056 : 0.0088);
+      const force =
+        ((pose && coasting ? 0 : 3.4) + drive * 17.8 + (sprinting ? 18 : 0)) / Math.max(5, v);
+      const drag = v * v * (drafting ? 0.0056 : 0.0088) * (1 - 0.22 * tuck);
       v = clamp(v + (force - drag - 0.122 - 9.81 * slope) * dt, 2, 20);
       blocked = s + v * dt > limit;
       if (blocked) v = Math.max(0, (limit - s) / dt);
       s += v * dt;
-      strokes = (strokes + (v * dt) / 7.4) % 1;
+      strokes = (strokes + dt * (pose ? rpm / 60 : v / 7.4)) % 1;
       rank = 1 + pack.filter((r) => r.s > s).length;
       position();
     }
@@ -407,14 +444,19 @@ export function cycling({ scene, camera, fx, note, finish }) {
           ? (cadenceMode && rpm ? rpm + " rpm · " : "") + "Steer out to pass"
           : cadenceMode
             ? !rpm
-              ? "Rock forward and back"
-              : rpm + " rpm · " + (rpm > 110 ? "Ease off" : rpm < 55 ? "Quicker" : "Good rhythm")
+              ? coasting
+                ? "Coast"
+                : pose?.landscape
+                  ? "Alternate pushing each end"
+                  : "Rock forward and back"
+              : rpm + " rpm · " + (rpm > 125 ? "Ease off" : rpm < 55 ? "Quicker" : "Good rhythm")
             : feedback || "Tap A at the mark";
     return {
       score,
-      stat,
+      drill,
+      stat: stat + (pose ? " · " + gears[gear] + (tuck > 0.5 ? " · Tuck" : "") : ""),
       hint: prompt + "  ·  " + status + "  ·  B " + Math.round(energy * 100) + "%",
-      meter: cadenceMode ? 0.5 + 0.5 * input.pedal : beat,
+      meter: cadenceMode ? 0.5 + 0.5 * (barMode ? yaw : pitch) : beat,
       target: cadenceMode ? (side > 0 ? 0.25 : 0.75) : target,
     };
   };

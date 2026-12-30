@@ -6,7 +6,7 @@ import { wear } from "./wear.js";
 
 export const tips = {
   fencing:
-    "Move left/right. Tap B on the red cue to parry, then tap A to lunge. First to seven touches.",
+    "Move your phone forward or back to step. Sweep sideways on red. Hold A and thrust on green. Buttons: move left/right, B parries, A lunges.",
 };
 const ink = 0x112945,
   white = 0xfff3db,
@@ -90,14 +90,14 @@ function fencer(deck, dir, color) {
   const hand = body.userData.rightHand;
   ball(hand, white, 0.073).scale.set(0.069, 0.089, 0.076);
   const point = new T.Vector3();
-  return (x, extension, angle, bob, lean) => {
+  return (x, extension, angle, bob, lean, yaw = 0) => {
     body.position.set(x, 0.043 + bob, 0);
     body.rotation.z = 0;
     body.rotation.x = -lean;
     body.userData.pose("guard", 0.17 + extension * 0.59);
     hand.getWorldPosition(point);
     blade.position.copy(deck.worldToLocal(point));
-    blade.rotation.set(0, dir === 1 ? 0 : Math.PI, angle, "YXZ");
+    blade.rotation.set(0, dir === 1 ? yaw : Math.PI, angle, "YXZ");
   };
 }
 
@@ -117,6 +117,9 @@ export function fencing({ scene, camera, note, finish, fx }) {
   }
   const danger = cue("PARRY  B", "#ff7553"),
     opening = cue("LUNGE  A", "#dcff46");
+  const high = cue("SWEEP HIGH", "#ff7553"),
+    low = cue("SWEEP LOW", "#ff7553"),
+    push = cue("THRUST", "#dcff46");
   const home = cue("YOU", "#ffe8bb");
   const guard = ring(deck, lime, 0.215, 0.015);
   const warning = ring(deck, orange, 0.225, 0.016);
@@ -139,6 +142,68 @@ export function fencing({ scene, camera, note, finish, fx }) {
     parries = 0,
     flash = 0,
     reply = 0;
+  let lastSample,
+    time = 0,
+    resetAt = 0,
+    rested = 0,
+    foot = 0,
+    bladeHeight = 0,
+    bladeSide = 0,
+    guardLine = 0,
+    stamina = 1;
+  const history = [];
+  // A short history separates a quick sweep from a slow change of guard.
+  // Require rest after a step so the braking impulse cannot take a step back.
+  function readGesture(dt, pose, armed, practice) {
+    time += dt;
+    if (!pose) {
+      history.length = 0;
+      rested = foot = bladeHeight = bladeSide = 0;
+      lastSample = undefined;
+      return;
+    }
+    const blend = 1 - Math.exp(-18 * dt);
+    bladeHeight += (clamp(-pose.pitch / 22, -1, 1) - bladeHeight) * blend;
+    bladeSide += (clamp(pose.yaw / 35, -1, 1) - bladeSide) * blend;
+    if (Math.abs(pose.forward) < 0.85) rested += dt;
+    if (pose.seq === lastSample) return;
+    lastSample = pose.seq;
+    while (history.length && time - history[0].t > 0.19) history.shift();
+    const sweep = history.some((h) => Math.abs(pose.yaw - h.yaw) >= 11);
+    history.push({ t: time, yaw: pose.yaw });
+    const force = pose.forward;
+    const ready = rested >= 0.05 && time >= resetAt;
+
+    if (time < resetAt || recovery || lunging || state === "touch") {
+      rested = 0;
+      history.length = 0;
+      return;
+    }
+    let action;
+    if (armed && sweep && state === "approach" && stamina > 0.55 && !practice) {
+      // A feint draws an early attack. The rival can still be parried.
+      stamina -= 0.22;
+      exchange++;
+      transition("windup", 0.47);
+      history.length = 0;
+      note("Feint");
+      return;
+    }
+    if (!armed && sweep) {
+      action = "parry";
+    } else if (ready && Math.abs(force) > Math.max(1.45, Math.abs(pose.side), Math.abs(pose.up))) {
+      if (!armed) {
+        foot = Math.sign(force) * 0.19;
+        action = "step";
+      } else if (force >= 2.3) action = "thrust";
+    }
+    if (action) {
+      history.length = 0;
+      rested = 0;
+      resetAt = time + (action === "step" ? 0.28 : 0.18);
+    }
+    return action;
+  }
   function transition(next, seconds) {
     state = next;
     duration = seconds;
@@ -171,8 +236,13 @@ export function fencing({ scene, camera, note, finish, fx }) {
     reply = 0;
   }
   return (dt, i) => {
-    clock += dt;
-    beat += dt;
+    if (!i.practice) {
+      clock += dt;
+      beat += dt;
+    }
+    stamina = Math.min(1, stamina + dt * (recovery ? 0.08 : 0.34));
+    const drill = readGesture(dt, i.pose, i.a, i.practice);
+    const attackLine = exchange % 2 ? 1 : -1;
     recovery = Math.max(0, recovery - dt);
     guardTime = Math.max(0, guardTime - dt);
     if (clock >= 75) {
@@ -182,13 +252,18 @@ export function fencing({ scene, camera, note, finish, fx }) {
     if (state !== "touch") {
       if (!lunging) {
         const speed = guardTime ? 1.03 : 1.81;
-        left = clamp(left + i.x * dt * speed, -4.8, Math.min(3.35, right - 1.47));
-        if (!recovery && i.alt) {
-          guardTime = 0.49;
+        const stride = i.pose ? 2.3 * Math.sign(foot) * Math.min(Math.abs(foot), dt) : i.x * speed * dt;
+        foot = Math.sign(foot) * Math.max(0, Math.abs(foot) - dt);
+        left = clamp(left + stride, -4.8, Math.min(3.35, right - 1.47));
+        if (!recovery && (i.alt || drill === "parry")) {
+          guardLine = drill && Math.abs(bladeHeight) > 0.32 ? Math.sign(bladeHeight) : 0;
+          guardTime = guardLine === attackLine ? 0.64 : 0.49;
           recovery = 0.81;
-        } else if (!recovery && (i.press || i.swing > 0.25)) {
+        } else if (!recovery && (i.pose ? drill === "thrust" : i.press || i.swing > 0.25)) {
           lunging = 0.48;
-          recovery = 0.84;
+          foot = 0;
+          recovery = i.pose ? 0.72 + (1 - stamina) * 0.6 : 0.84;
+          if (i.pose) stamina = Math.max(0, stamina - 0.38);
           counter = state === "open" && reply === 1;
         }
       }
@@ -196,7 +271,7 @@ export function fencing({ scene, camera, note, finish, fx }) {
         const before = lunging;
         lunging = Math.max(0, lunging - dt);
         if (before > 0.285) left = Math.min(right - 1.27, left + dt * 3.46);
-        if (before > 0.285 && lunging <= 0.285) {
+        if (!i.practice && before > 0.285 && lunging <= 0.285) {
           if (right - left > 1.72) note("Out of reach", "miss");
           else if (state === "open" || (state === "approach" && right - left < 1.34)) touch(true);
           else {
@@ -208,7 +283,9 @@ export function fencing({ scene, camera, note, finish, fx }) {
         }
       }
 
-      if (state === "approach") {
+      if (i.practice) {
+        right = left + 2.02;
+      } else if (state === "approach") {
         const goal = left + 2.02 + 0.29 * Math.cos(beat * 5.1);
         right = clamp(right + clamp(goal - right, -1.78 * dt, 1.2 * dt), left + 1.47, 4.85);
         if (beat >= duration) {
@@ -231,7 +308,8 @@ export function fencing({ scene, camera, note, finish, fx }) {
             note("Dodged", "hit");
             reply = 0;
             transition("open", 0.92);
-          } else if (guardTime) {
+          } else if (guardTime && guardLine !== -attackLine) {
+            stamina = Math.min(1, stamina + 0.32);
             parries++;
             note("Parry!", "hit");
             fx("spark", (left + right) * 0.5, 2.34, 0, 0.95);
@@ -262,14 +340,21 @@ export function fencing({ scene, camera, note, finish, fx }) {
     player(
       left,
       stab,
-      guardTime ? 1.24 : 0.39 - 0.41 * stab,
+      guardTime ? (guardLine < 0 ? -0.58 : 1.24) : 0.39 - 0.41 * stab + bladeHeight * 0.66 * (1 - stab),
       bob,
       0.23 * stab - (flash < 0 ? 0.22 * hold : 0),
+      bladeSide * 0.56 * (1 - stab),
     );
     rival(
       right,
       thrust,
-      state === "open" ? -0.68 : state === "windup" ? 0.86 : 0.43 - 0.46 * thrust,
+      state === "open"
+        ? -0.68
+        : state === "windup"
+          ? attackLine > 0
+            ? 0.86
+            : -0.35
+          : 0.43 - 0.46 * thrust + attackLine * 0.21 * attack,
       bob,
       0.24 * thrust - (flash > 0 ? 0.23 * hold : 0),
     );
@@ -278,10 +363,12 @@ export function fencing({ scene, camera, note, finish, fx }) {
     warning.visible = state === "attack";
     warning.position.set(right, 1.22, 0.28);
     warning.scale.setScalar(1.9 - progress);
-    danger.visible = state === "attack";
-    danger.position.x = right;
-    opening.visible = state === "open";
-    opening.position.x = right;
+    danger.visible = !i.pose && state === "attack";
+    opening.visible = !i.pose && state === "open";
+    high.visible = !!i.pose && state === "attack" && attackLine > 0;
+    low.visible = !!i.pose && state === "attack" && attackLine < 0;
+    push.visible = !!i.pose && state === "open";
+    for (const sign of [danger, opening, high, low, push]) sign.position.x = right;
     home.visible = clock < 1.3;
     home.position.x = left;
     const radius = 4.2 + Math.max(0, right - left - 2) * 0.56;
@@ -304,7 +391,23 @@ export function fencing({ scene, camera, note, finish, fx }) {
     return {
       score: points,
       stat: "You " + wins + "  ·  " + losses + " Rival · " + Math.ceil(75 - clock) + "s",
-      hint,
+      drill,
+      hint:
+        !i.pose || state === "touch"
+          ? hint
+          : state === "open"
+            ? "Hold A and thrust forward"
+            : state === "attack"
+              ? guardTime
+                ? "Guard up"
+                : "Sweep sideways now"
+              : state === "windup"
+                ? attackLine > 0
+                  ? "Raise guard · Wait for red"
+                  : "Lower guard · Wait for red"
+                : i.a
+                  ? "Push to lunge · Sweep to feint"
+                  : "Move forward or back · Sweep on red",
       meter: state === "attack" || state === "open" ? progress : undefined,
       target: state === "attack" ? 0.65 : undefined,
     };

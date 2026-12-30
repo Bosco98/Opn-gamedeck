@@ -1,11 +1,12 @@
 import { LateralSlide } from "./lateral";
 import { ShortFlick, type StrokeKind } from "./strokes";
-import { pointFrom, rollAngle } from "./pointing";
+import { handMotion, pointFrom, rollAngle } from "./pointing";
 import type { ControllerProfile, RenderContext } from "./profile";
 import { localStickDelta, syntheticRotation } from "../ui/landscape";
 import { installTouchGuards } from "./touch-guards";
 
 export type MotionEvents = {
+  practice: { skip: boolean };
   calibration: { step: number };
   move: { x: number; y: number };
   motion: {
@@ -17,6 +18,16 @@ export type MotionEvents = {
     locked?: boolean;
     flickMode?: boolean;
     pedal?: number;
+    pose?: {
+      yaw: number;
+      pitch: number;
+      roll: number;
+      forward: number;
+      up: number;
+      side: number;
+      seq: number;
+      landscape: boolean;
+    };
   };
   buttonDown: { button: "a" | "b" | "y" };
   buttonUp: { cancelled?: boolean; button: "a" | "b" | "y" };
@@ -106,7 +117,7 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
 </style><div class="oc-motion">
 <div class="oc-stick" aria-label="Aim"><i></i></div>
 <div class="oc-middle"><b>MOTION</b><small role="status">Aim with the stick</small>
-<button class="oc-enable">Enable motion</button><br><button class="oc-center">Center</button><button data-key="y">Events</button><div class="oc-tools" hidden><button class="oc-range" aria-label="Aim sensitivity">Steady</button><button class="oc-flick" aria-pressed="false">Flick off</button></div><small class="oc-help">Hold securely. Use small wrist turns.</small></div>
+<button class="oc-enable">Enable motion</button><br><button class="oc-center">Center</button><button data-key="y">Events</button><div class="oc-tools" hidden><button class="oc-range" aria-label="Aim sensitivity">Steady</button><button class="oc-drill" hidden>Practice</button><button class="oc-flick" aria-pressed="false">Flick off</button></div><small class="oc-help">Hold securely. Use small wrist turns.</small></div>
 <div class="oc-actions"><button class="oc-set oc-strike" hidden>Set center</button><button class="oc-strike" data-key="a">A</button><button data-key="b">B</button></div></div>`;
   const find = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!;
   const status = find("[role=status]"),
@@ -142,9 +153,18 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
     thumbOnly = false,
     screenReady = false;
   function instruction() {
+    if (practicing) return "Guided practice";
     if (lateral) return thumbOnly ? "Slide your thumb to move" : "Slide phone left or right";
+    if (tracked && playing && !steering) return "Motion active";
     return steering ? "Roll to steer" : pointer ? "Point to aim" : "Tilt to aim";
   }
+  const drill = find<HTMLButtonElement>(".oc-drill");
+  let practicing = false,
+    tracked = false,
+    seq = 0,
+    measured = -Infinity;
+  let acceleration = { forward: 0, up: 0, side: 0 };
+  drill.onclick = () => ctx.emit("practice", { skip: practicing });
   let rocking = false;
   let strokeAxis: StrokeKind | undefined;
   let stroke: ShortFlick | undefined;
@@ -174,9 +194,10 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
     };
     const [cue, help] = cues[strokeAxis];
     action.textContent = stroke ? cue : "A · Hold to lock";
-    find(".oc-help").textContent = lateral && strokeAxis === "paddle"
-      ? "Move sideways. Hold A to plant the paddle, then flick left or right."
-      : help;
+    find(".oc-help").textContent =
+      lateral && strokeAxis === "paddle"
+        ? "Move sideways. Hold A to plant the paddle, then flick left or right."
+        : help;
   }
   const spans = [1.15, 1, 0.8];
   range.onclick = () => {
@@ -261,12 +282,30 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
     guide(step + 1);
   };
   const unsubscribe = ctx.onMessage?.((type, payload) => {
+    if (
+      type === "motion:coach" &&
+      practicing &&
+      payload &&
+      typeof payload === "object" &&
+      "cue" in payload
+    ) {
+      if (typeof payload.cue === "string") {
+        normalHint = payload.cue.slice(0, 100);
+        find(".oc-help").textContent = normalHint;
+      }
+      return;
+    }
     if (type === "motion:impact") {
       feedback();
       return;
     }
     if (type !== "motion:labels" || !payload || typeof payload !== "object") return;
     const labels = payload as Record<string, unknown>;
+    tracked = labels.pose === true;
+    practicing = labels.practicing === true;
+    drill.hidden = !labels.practice && !practicing;
+    drill.textContent = practicing ? "Skip" : "Practice";
+    measured = -Infinity;
     const wasPlaying = playing;
     const priorAxis = strokeAxis;
     const wasLateral = lateral;
@@ -332,7 +371,7 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
     normalAction = action.textContent || "A";
     normalHint = find(".oc-help").textContent || "";
     strokeUI();
-    if (lateral && playing && base && !step) send();
+    if ((lateral || tracked) && playing && base && !step) send();
   });
   const guard = new AbortController();
   installTouchGuards(stick, guard.signal);
@@ -420,7 +459,19 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
     clearTrailing();
     last = now;
     show(x, rocking ? unit(rawY / 9) : y);
+    const pose =
+      tracked && playing && latest
+        ? {
+            yaw: rawX,
+            pitch: rawY,
+            roll: rollAngle(latest.beta!, latest.gamma!, angle) - roll,
+            ...(now - measured < 70 ? acceleration : { forward: 0, up: 0, side: 0 }),
+            seq: ++seq,
+            landscape: Math.abs(angle % 180) === 90,
+          }
+        : undefined;
     ctx.emit("motion", {
+      ...(pose ? { pose } : {}),
       x,
       y,
       spin: now - spinTime < 90 ? spin : 0,
@@ -495,7 +546,10 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
     }
     // Keep calibrated angular tracking for the swing only. Turning or
     // pointing the phone never sets the lateral position.
-    if (lateral) return;
+    if (lateral) {
+      if (tracked) send();
+      return;
+    }
     const dx = steering ? rollAngle(e.beta, e.gamma, rot) - roll : rawX;
     const dy = pitch ? rawY : 0;
     // Freeze the sight during the throwing motion. The release packet
@@ -514,6 +568,18 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
   }
   function swing(e: DeviceMotionEvent) {
     const now = performance.now();
+    if (tracked && playing && base && latest && !step) {
+      acceleration = handMotion(
+        latest.beta!,
+        latest.gamma!,
+        angle,
+        e.acceleration,
+        e.accelerationIncludingGravity,
+        slideSign,
+      );
+      measured = now;
+      send();
+    }
     if (lateral) {
       if (
         !base ||

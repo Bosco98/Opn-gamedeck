@@ -11,9 +11,9 @@ def exercise(browser, permission_api):
     page.evaluate("""async ([url, gated]) => {
       const {motionProfile} = await import(url);
       document.body.replaceChildren();
-      window.packets=[];
+      window.packets=[];window.practice=[];
       window.cleanup=motionProfile.render(document.body,{
-        emit:(event,data)=>{if(event==="motion")packets.push(data)},
+        emit:(event,data)=>{if(event==="motion")packets.push(data);if(event==="practice")practice.push(data.skip)},
         onMessage:fn=>{window.labels=fn}
       });
       labels("motion:labels",{holdAim:true,playing:true});
@@ -222,6 +222,39 @@ def exercise(browser, permission_api):
     page.mouse.up()
     assert page.evaluate("hits().length===1 && Math.abs(hits()[0].spin)<.01")
     assert page.evaluate("hits()[0].x")==line
+    # A basketball lift and an archery pull use the same grip, including on
+    # browsers that reverse the sign of linear acceleration.
+    page.evaluate("labels('motion:labels',{playing:false,practice:true,lateral:true,pose:true})")
+    page.locator(".oc-drill").tap()
+    page.evaluate("""()=>{
+      labels("motion:labels",{playing:true,practicing:true,lateral:true,pose:true,flick:false});
+      labels("motion:coach",{cue:"Lift the phone"});
+      window.linear=(beta,sign,up,forward)=>{
+        const r=beta*Math.PI/180;
+        dispatchEvent(Object.assign(new Event("devicemotion"),{acceleration:{
+          x:0,y:sign*(up*Math.sin(r)+forward*Math.cos(r)),
+          z:sign*(up*Math.cos(r)-forward*Math.sin(r))}}));
+      };
+    }""")
+    assert page.locator(".oc-help").inner_text()=="Lift the phone"
+    sign=1 if permission_api else -1
+    aim(0)
+    page.wait_for_timeout(50)
+    page.evaluate(f"linear({grip},{sign},3,0)")
+    page.wait_for_timeout(40)
+    assert page.evaluate("Math.abs(packets.at(-1).pose.up-3)<.01")
+    page.locator(".oc-drill").tap()
+    assert page.evaluate("practice.join()")=="false,true"
+    page.evaluate("labels('motion:labels',{playing:true,pose:true,flick:false})")
+    aim(0)
+    page.wait_for_timeout(50)
+    page.evaluate(f"linear({grip},{sign},0,-4)")
+    page.wait_for_timeout(40)
+    assert page.evaluate("Math.abs(packets.at(-1).pose.forward+4)<.01")
+    aim(9,12)
+    page.wait_for_timeout(50)
+    assert page.evaluate("packets.at(-1).pose.pitch < -10 && packets.at(-1).pose.yaw > 7")
+    page.evaluate("labels('motion:labels',{playing:true,stroke:'underarm',lateral:true,flick:true})")
     page.locator(".oc-enable").tap()
     page.locator(".oc-enable").tap()
     aim(0)

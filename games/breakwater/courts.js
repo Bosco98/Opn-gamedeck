@@ -6,7 +6,7 @@ import { wear } from "./wear.js";
 
 export const tips = {
   basketball:
-    "Move left/right to center the dot. Hold A and release at the mark. B toggles a bank shot.",
+    "Slide to center the dot. Hold A, lift and snap your wrist forward. With buttons, release A at the mark. B toggles bank shots.",
   tennis:
     "Slide the phone left or right. Hold A, then flick at the bounce. With buttons, tap A to hit and B to aim.",
   bowling:
@@ -135,6 +135,10 @@ export function basketball({ scene, camera, fx, note, finish }) {
   const pad = flat(floor, lime, 0.51, 0.027, 0, 0.046, 0);
   const vel = new T.Vector3(),
     p = orb.position;
+  let shot,
+    previousX = 0,
+    armedByPhone = false,
+    backspin = 7;
   let score = 0,
     sunk = 0,
     index = 0,
@@ -162,6 +166,7 @@ export function basketball({ scene, camera, fx, note, finish }) {
   setup();
   return (dt, i) => {
     clock += dt;
+    let drill;
     const [x, v] = marks[index],
       distance = Math.hypot(x, v - z);
     if (i.alt && !flight) bank = !bank;
@@ -170,20 +175,69 @@ export function basketball({ scene, camera, fx, note, finish }) {
       aim = i.motion
         ? i.x + (index ? Math.sign(x || 1) * 0.39 : 0)
         : clamp(aim + i.x * dt * 0.96, -1, 1);
-      if (i.cancel) charge = 0;
-      if (i.a) charge += dt * 0.73;
+      let release = false;
+      if (!i.a || !i.pose || i.cancel) shot = undefined;
+      if (i.a && i.pose) armedByPhone = true;
+      player.position.x = x + (i.pose ? i.x * 0.6 : 0);
+      player.rotation.y = Math.atan2(player.position.x, v - z);
+      if (i.pose) {
+        const { pitch, yaw, seq, up } = i.pose;
+        if (!i.a && Math.abs(i.x - previousX) > 0.04) {
+          drill = "move";
+          previousX = i.x;
+        }
+        charge = 0;
+        if (i.a && !i.cancel) {
+          shot ??= { pitch, yaw, lift: 0, samples: [], peak: 0 };
+          if (shot.seq !== seq) {
+            shot.seq = seq;
+            // An upward acceleration or a small tilt back can start the lift.
+            // A forward snap alone cannot release the ball.
+            if (!shot.lift && (up > 1.25 || shot.pitch - pitch > 8)) {
+              shot.lift = clock;
+              drill = "lift";
+            }
+            if (shot.lift) {
+              const age = clock - shot.lift;
+              if (age < 0.45) shot.peak = Math.max(shot.peak, up, (shot.pitch - pitch) / 5);
+              shot.samples = shot.samples.filter((s) => clock - s.t <= 0.17);
+              const low = Math.min(pitch, ...shot.samples.map((s) => s.pitch));
+              shot.samples.push({ t: clock, pitch });
+              if (age >= 0.07 && pitch - low >= 10) {
+                release = true;
+                drill = "shoot";
+                backspin = clamp(4 + (pitch - low) * 0.45, 7, 16);
+                aim += clamp((yaw - shot.yaw) * 0.012, -0.38, 0.38);
+              }
+            }
+          }
+          if (shot.lift) charge = clamp(0.41 + shot.peak * 0.057, 0, 1);
+        }
+      } else if (i.cancel) charge = 0;
+      else if (i.a) charge += dt * 0.73;
       const power = 1 - Math.abs(1 - (charge % 2));
       player.userData.pose("jump", 0.095 + power * 0.085);
-      p.set(x - 0.12, 1.84 + 0.33 * power, v - 0.44);
+      p.set(player.position.x - 0.12, 1.84 + 0.33 * power, v - 0.44);
       dot.visible = true;
       const gap = 0.4,
         restitution = 0.73;
       const total = p.z - z + (bank ? gap * (1 + 1 / restitution) : 0);
       const bankX = (p.x * gap) / restitution / total;
       dot.position.set((bank ? bankX : 0) + aim, bank ? h + 0.44 : h + 0.15, bank ? z - 0.46 : z);
-      if (dt && (i.release || i.swing > 0.25)) {
-        const err = i.swing > 0.25 && !charge ? (i.swing - 0.66) * 0.31 : power - target;
-        const time = 0.86 + distance * 0.061;
+      // If the sensor stream drops, a cancelled lift must not become a button shot.
+      const launch = i.pose ? release : !armedByPhone && (i.release || i.swing > 0.25);
+      if (!i.a) armedByPhone = false;
+      if (dt && launch) {
+        const err = release
+          ? (power - target) * 0.38
+          : i.swing > 0.25 && !charge
+            ? (i.swing - 0.66) * 0.31
+            : power - target;
+        const time =
+          0.86 + distance * 0.061 + (release ? clamp(clock - shot.lift - 0.25, -0.16, 0.12) : 0);
+        if (!release) backspin = 7;
+        armedByPhone = false;
+        shot = undefined;
         vel.set((aim - p.x) / time, (h - p.y) / time + 4.905 * time + err * 2.25, -total / time);
         flight = dt;
         dot.visible = false;
@@ -196,7 +250,7 @@ export function basketball({ scene, camera, fx, note, finish }) {
       p.addScaledVector(vel, dt);
       p.y -= 4.905 * dt * dt;
       vel.y -= 9.81 * dt;
-      orb.rotation.x += dt * 7;
+      orb.rotation.x += dt * backspin;
       if (!bounced && p.z < z - 0.4 && Math.abs(p.x) < 1.16 && p.y > 2.8 && p.y < 4.3) {
         bounced = true;
         p.z = z - 0.4;
@@ -242,20 +296,27 @@ export function basketball({ scene, camera, fx, note, finish }) {
       1 + (result && ["Bank bonus", "Swish", "Bank"].includes(result) ? 0.14 * Math.sin(clock * 27) : 0);
     return {
       score,
+      drill,
       stat: "Shot " + (index + 1) + "/10 · " + (bank ? "Bank" : "Direct"),
       meter: 1 - Math.abs(1 - (charge % 2)),
       target,
       hint: flight
         ? result || "In flight"
-        : i.a
-          ? Math.abs(aim) > 0.12
-            ? "Center the dot · Release A at the mark"
-            : "Release A at the mark"
-          : Math.abs(aim) > 0.12
-            ? "Center the dot with ← →"
-            : !bank && Math.abs(x) > 2
-              ? "Hold A to charge · B for bank bonus"
-              : "Hold A to charge",
+        : i.pose
+          ? shot?.lift
+            ? "Snap forward · Release A to cancel"
+            : i.a
+              ? "Lift the phone"
+              : "Slide to center the dot · Hold A"
+          : i.a
+            ? Math.abs(aim) > 0.12
+              ? "Center the dot · Release A at the mark"
+              : "Release A at the mark"
+            : Math.abs(aim) > 0.12
+              ? "Center the dot with ← →"
+              : !bank && Math.abs(x) > 2
+                ? "Hold A to charge · B for bank bonus"
+                : "Hold A to charge",
     };
   };
 }

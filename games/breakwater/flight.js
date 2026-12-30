@@ -96,7 +96,7 @@ export function sailplane(parent) {
 }
 export const tips = {
   flight:
-    "Steer through hoops. Up climbs. Hold A to dive for speed, B to brake. Golden hoops recharge.",
+    "Roll to bank. Tip down to gain speed. Lift gently to climb. Bank inside a gold hoop to circle. A dives. B brakes.",
 };
 export function flight({ scene, camera, fx, note, finish }) {
   const plane = sailplane(scene),
@@ -112,6 +112,16 @@ export function flight({ scene, camera, fx, note, finish }) {
     streak = 0,
     score = 0,
     time = 0;
+  let stalled = false,
+    stallTime = 0,
+    thermal = 0,
+    bankTime = 0,
+    orbit = 0,
+    heading = 0,
+    circleX = 0,
+    circleD = 0,
+    previous,
+    held = 0;
   let cleared = 0,
     recovering = false,
     rearmAt = 0;
@@ -156,13 +166,68 @@ export function flight({ scene, camera, fx, note, finish }) {
       note("Lift", "bell");
     }
     const climb = clamp(-k.y, -1, 1);
-    vx += (k.x * 15 - vx) * (1 - Math.exp(-dt * 4));
-    vy += (climb * (lift > 0 ? 10 : 2) - (k.a ? 4 : 0) - 0.6 - vy) * (1 - Math.exp(-dt * 3.8));
-    speed += ((k.b ? 13 : k.a ? 31 : 21) - vy * 0.42 - speed) * dt * 1.7;
-    lift = clamp(lift + dt * (0.025 - vy * 0.019), 0, 1);
-    x = clamp(x + vx * dt, -24, 24);
-    y = clamp(y + vy * dt, 1.8, 34);
-    d += speed * dt;
+    // Prompt only on a sustained, deliberate tilt. Prioritize the nose
+    // angle so a slight residual bank cannot hide a dive or a climb.
+    const movement = !k.pose
+      ? undefined
+      : climb < -0.28
+        ? "dive"
+        : climb > 0.28
+          ? "climb"
+          : Math.abs(k.x) > 0.24
+            ? "bank"
+            : undefined;
+    held = movement === previous ? held + dt : 0;
+    previous = movement;
+    const drill = held >= 0.12 ? movement : undefined;
+    thermal = Math.max(0, thermal - dt);
+    const banking = thermal && Math.abs(k.x) > 0.65 && !stalled && !k.a && !k.b;
+    bankTime = banking ? Math.sign(k.x) * (Math.max(0, Math.sign(k.x) * bankTime) + dt) : 0;
+    if (Math.abs(bankTime) >= 0.24) {
+      orbit = Math.sign(k.x);
+      circleX = x;
+      circleD = d;
+      heading = thermal = 0;
+      note("Riding the thermal", "bell");
+    }
+    if (orbit) {
+      // One complete circle places the glider back on course. Gate
+      // progress is suspended while the aircraft is facing upstream.
+      heading = Math.min(2 * Math.PI, heading + (dt * speed) / 8);
+      x = circleX + orbit * 8 * (1 - Math.cos(heading));
+      d = circleD + 8 * Math.sin(heading);
+      vx = orbit * 12;
+      vy += (2 - vy) * dt * 3;
+      speed += (20 - speed) * dt;
+      lift = Math.min(1, lift + dt * 0.28);
+      y = Math.min(34, y + vy * dt);
+      if (heading >= 2 * Math.PI) orbit = heading = vx = 0;
+    } else {
+      stallTime = climb > 0.78 && speed < 16.5 && !k.practice ? stallTime + dt : 0;
+      if (!stalled && stallTime > 0.32) {
+        stalled = true;
+        note("Stall · Lower the nose", "miss");
+      }
+      if (stalled && (climb < -0.16 || k.a) && speed >= 17) {
+        stalled = false;
+        note("Recovered", "bell");
+      }
+      const steer = stalled ? 5 : 15;
+      const vertical = stalled ? -7 : climb * (lift > 0 ? 10 : 2) - (k.a ? 4 : 0) - 0.6 - k.x ** 2;
+      vx += (k.x * steer - vx) * (1 - Math.exp(-dt * 4));
+      vy += (vertical - vy) * (1 - Math.exp(-dt * 3.8));
+      // Trade airspeed for altitude. Preserve momentum through level flight.
+      const trim = k.b ? 13 : k.a ? 31 : 21;
+      speed = clamp(
+        speed + dt * ((trim - speed) * (k.b || k.a ? 1.7 : 0.55) - (9.81 * vy) / speed),
+        11,
+        36,
+      );
+      lift = k.practice ? 1 : clamp(lift + dt * (0.025 - vy * 0.019), 0, 1);
+      x = clamp(x + vx * dt, -24, 24);
+      y = clamp(y + vy * dt, k.practice ? 6 : 1.8, 34);
+      if (!k.practice) d += speed * dt;
+    }
     // The automatic bounce stays below rearm height. Holding dive skims the water.
     if (recovering && time >= rearmAt && y > 4) recovering = false;
     if (y <= 1.81 && vy < 0) {
@@ -178,18 +243,22 @@ export function flight({ scene, camera, fx, note, finish }) {
       }
     }
     plane.position.set(x, y, -d);
-    plane.rotation.set(Math.atan2(vy, speed) * 0.55, -vx * 0.021, -vx * 0.045, "YXZ");
-    camera.position.set(x - vx * 0.12, y + 3.45, -d + 13);
-    camera.lookAt(x + vx * 0.22, y + 0.45, -d - 19);
+    const turn = heading * orbit;
+    plane.rotation.set(Math.atan2(vy, speed) * 0.55, -turn - vx * 0.021, -vx * 0.045, "YXZ");
+    camera.position.set(x - vx * 0.12 - 13 * Math.sin(turn), y + 3.45, -d + 13 * Math.cos(turn));
+    camera.lookAt(x + vx * 0.22 + 19 * Math.sin(turn), y + 0.45, -d - 19 * Math.cos(turn));
     const gate = gates[count];
-    if (gate && d >= -gate.g.position.z) {
+    if (gate && !orbit && d >= -gate.g.position.z) {
       const offset = Math.hypot(x - gate.g.position.x, y - gate.g.position.y);
       if (offset < 6.4) {
         const points = (offset < 2.25 ? 150 : 90) + Math.min(5, streak) * 15;
         score += points;
         streak++;
         cleared++;
-        if (gate.golden) lift = 1;
+        if (gate.golden) {
+          thermal = 0.85;
+          lift = Math.min(1, lift + 0.36);
+        }
         note((gate.golden ? "Thermal" : offset < 2.25 ? "Bullseye" : "Clear") + " +" + points, "bell");
         fx("spark", x, y, -d, 2);
       } else {
@@ -211,9 +280,18 @@ export function flight({ scene, camera, fx, note, finish }) {
       finish(score, progress + " · " + Math.round(time) + " seconds");
     const target = count < gates.length ? "Gate " + (count + 1) : "Finish";
     return {
+      drill,
       score,
       stat: target + " · " + progress + " · " + Math.round(speed * 3.6) + " km/h",
-      hint: lift < 0.15 ? "Descend to restore lift" : "Steer through the center · Gold refills lift",
+      hint: stalled
+        ? "Lower the nose to recover"
+        : orbit
+          ? "Circling · Lift rising"
+          : thermal
+            ? "Bank firmly to circle"
+            : lift < 0.15
+              ? "Descend to restore lift"
+              : "Steer through the center · Gold refills lift",
       meter: lift,
     };
   };

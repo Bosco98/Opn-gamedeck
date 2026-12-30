@@ -394,3 +394,53 @@ h2 {
     left: 65%;
   }
 }
+.buttons {
+  flex-wrap: wrap;
+}
+#practice,
+#skip {
+  background: #89e4cf;
+  color: var(--ink);
+}
+#coach {
+  position: absolute;
+  left: 3%;
+  bottom: 10vh;
+  width: min(33vw, 420px);
+  padding: 1em 1.2em;
+  border-radius: 0.65em;
+  background: #061f32ef;
+  box-shadow: inset 4px 0 #89e4cf;
+}
+#progress {
+  color: #89e4cf;
+  letter-spacing: 0.1em;
+  font-size: 0.82em;
+}
+#cue {
+  display: block;
+  margin-top: 0.7em;
+  text-wrap: pretty;
+}
+#skip {
+  float: right;
+  pointer-events: auto;
+  border-radius: 0.35em;
+  padding: 0.35em 0.75em;
+}
+#coach #skip {
+  position: absolute;
+  right: 0.7em;
+  top: 0.7em;
+  font-size: 0.84em;
+}
+@media (max-aspect-ratio: 1/1) {
+  #coach {
+    width: 94%;
+    top: 12%;
+    bottom: auto;
+  }
+  #coach:not([hidden]) ~ #note {
+    top: 30%;
+  }
+}
