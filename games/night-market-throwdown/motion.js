@@ -27,7 +27,10 @@ export function phases(a) {
   const phase = (from, to, hold, end) => smoothstep(u, from, to) * (1 - smoothstep(out, hold, end));
   const jab = !a.kick && a.side === -1;
   return {
-    load: smoothstep(u, 0, 0.28) * (1 - smoothstep(u, 0.28, 0.76)),
+    load:
+      a.start >= 0.21
+        ? smoothstep(u, 0, 0.26) * (1 - smoothstep(u, 0.46, 0.87))
+        : smoothstep(u, 0, 0.28) * (1 - smoothstep(u, 0.28, 0.76)),
     hip: phase(0.13, 0.78, 0.02, 0.83),
     chest: phase(0.25, 0.94, 0.08, 0.9),
     extension:
@@ -95,7 +98,7 @@ export function movement(stance = 0.51) {
         if (foot.side === f.attack.side && action.chamber > 0.8)
           foot.anchor = ease(foot.anchor, x - face * foot.side * stance, 36);
       }
-    } else if (f.y > 0 || f.fall) {
+    } else if (f.y > 0 || f.fall || f.knockdown) {
       // Knockback is not a running step. Carry both feet with the body.
       for (const foot of feet) {
         foot.age = 0;
@@ -107,7 +110,7 @@ export function movement(stance = 0.51) {
       // At speed the trailing foot must leave first. Otherwise it drags
       // behind the pelvis and pulls the whole skeleton down on every step.
       const travel = clamp(dx / (dt * 4.5), -1, 1);
-      const running = Math.abs(travel) > 0.48;
+      const running = Math.abs(travel) > 0.29;
       const step = running
         ? feet.find((foot) => foot.side === (next || Math.sign(travel)))
         : Math.abs(delta(feet[0])) > Math.abs(delta(feet[1]))
@@ -116,8 +119,10 @@ export function movement(stance = 0.51) {
       if (running || Math.abs(delta(step)) > 0.125) {
         step.age = 0.0001;
         step.from = step.anchor;
-        step.rate = running ? 11.4 : 8.7;
-        const endX = running ? -step.side * (stance - 0.15) + travel * 0.56 : -step.side * stance;
+        step.rate = running ? 6.5 + 4.9 * Math.abs(travel) : 8.7;
+        const endX = running
+          ? -step.side * (stance - 0.15) + (travel * 6.4) / step.rate
+          : -step.side * stance;
         step.to = x + face * endX;
         next = running ? -step.side : 0;
       } else next = 0;

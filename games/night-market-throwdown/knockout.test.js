@@ -7,10 +7,10 @@ test("a full health fight reaches a knockout and scores only the finishing strik
   const fighters = [player(0), player(1)];
   let strikes = 0;
   for (let i = 0; i < 120 * 45 && fighters[1].hp; i++) {
-    step(fighters, [{ move: 1, b: true }, {}], 1 / 120, () => strikes++);
+    step(fighters, [{ move: 1, b: i % 72 === 0 }, {}], 1 / 120, () => strikes++);
   }
   assert.equal(fighters[1].hp, 0);
-  assert.equal(strikes, 10);
+  assert.equal(strikes, 15);
   const score = fighters[0].score;
   const ko = knockout(fighters),
     impacts = [];

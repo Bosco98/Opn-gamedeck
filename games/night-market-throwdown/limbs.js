@@ -150,7 +150,7 @@ const kai = [
   ],
 ];
 const v = (...a) => new T.Vector3(...a);
-export function segment(group, id, index, side) {
+export function segment(group, id, index, side, style = id) {
   const sections = (id ? kai : mei)[index],
     vertices = [],
     colors = [],
@@ -167,7 +167,17 @@ export function segment(group, id, index, side) {
       const size = r * (index === 2 ? 0.943 : 1) * (1 + (fabric ? 0.051 : 0.009) * crease);
       const stripe = fabric && b * side > 0.979 && index < 2;
       vertices.push(u, offset + size * a, size * b * (index < 2 ? 0.89 : 0.95));
-      const tint = new T.Color(stripe ? (id ? teal : gold) : color);
+      const base = stripe ? (id ? teal : gold) : color;
+      let dye = base;
+      if (style === 2) {
+        if (base === sun || base === gold) dye = 0xca244c;
+        if (base === ink) dye = 0x40223f;
+      }
+      if (style === 3) {
+        if (base === teal) dye = 0x909544;
+        if (base === marine) dye = 0x2a2a21;
+      }
+      const tint = new T.Color(dye);
       // Cloth stress at creases and worn edges, fixed to the mesh through motion.
       if (fabric) tint.multiplyScalar(0.92 + crease * 0.21);
       if (color === wrap && i % 2 === 0) tint.multiplyScalar(0.67);

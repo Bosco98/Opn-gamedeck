@@ -86,12 +86,13 @@ function shade(group) {
     piece.material = materials.get(source);
   });
 }
-export function fighter(id) {
+export function fighter(style) {
+  const id = style % 2;
   const form = forms[id],
     root = new T.Group(),
     chest = new T.Group(),
     hips = new T.Group();
-  const head = createHead(id);
+  const head = createHead(id, style);
   scene.add(root);
   root.visible = false;
   root.add(chest, hips);
@@ -120,12 +121,41 @@ export function fighter(id) {
         leg,
         side,
         end,
-        first: segment(root, id, leg ? 0 : 2, side),
-        second: segment(root, id, leg ? 1 : 3, side),
+        first: segment(root, id, leg ? 0 : 2, side, style),
+        second: segment(root, id, leg ? 1 : 3, side, style),
         shade: leg ? glow(0, 0.018, 0, 0, 0.84, 0.39, 0.84, true) : null,
       });
     }
+  let active = false,
+    loaded = false;
+  function show(value) {
+    active = value;
+    root.visible = shadow.visible = active && loaded;
+    for (const limb of limbs) if (limb.leg) limb.shade.visible = active && loaded;
+  }
+  show(false);
   const ready = Promise.all([...assets[id].map(garment), head.ready]).then(([coat, boot, hand]) => {
+    if (style >= 2) {
+      for (const garment of [coat, hand, boot])
+        garment.traverse((piece) => {
+          if (!piece.isMesh) return;
+          const colors = piece.geometry.attributes.color;
+          for (let i = 0; i < colors.count; i++) {
+            const r = colors.getX(i),
+              g = colors.getY(i),
+              b = colors.getZ(i);
+            if (style === 2 && r > 0.52 && b < 0.1) colors.setXYZ(i, 0.68, 0.026, 0.16);
+            if (style === 3 && g > r * 3 && g > 0.05) colors.setXYZ(i, g * 0.91, g, 0.023);
+          }
+        });
+      if (style === 3) {
+        root.scale.z = 1.15;
+        for (const side of [-1, 1]) {
+          surface(chest, 0x455628, v(0, 0.786, 0.306 * side), v(0.207, 0.156, 0.136));
+          surface(chest, 0xc5ad54, v(0.015, 0.816, 0.308 * side), v(0.212, 0.148, 0.136));
+        }
+      } else surface(chest, 0x981830, v(0, 0.878, 0), v(0.221, 0.104, 0.224));
+    }
     chest.add(coat);
     for (const limb of limbs) {
       const part = (limb.leg ? boot : hand).clone();
@@ -133,7 +163,8 @@ export function fighter(id) {
       limb.end.add(part);
     }
     shade(root);
-    root.visible = true;
+    loaded = true;
+    show(active);
   });
   const move = movement(form.stance);
   let state, owner;
@@ -167,11 +198,12 @@ export function fighter(id) {
       sideOfStrike = attack?.side ?? 1;
     const kick = attack?.kick ? extension : 0;
     const punch = attack?.kick ? 0 : extension;
-    const fall = f.fall || 0,
+    const fall = f.fall || smoothstep(f.rise || 0, 0, 1),
       air = smoothstep(f.y, 0, 0.63);
-    const rhythm = time * (id ? 3.92 : 5.46) + id * 1.72;
+    const rhythm = time * [5.46, 3.92, 6.2, 3.22][style] + id * 1.72;
     const rise = Math.sin(rhythm) * (id ? 0.019 : 0.028);
-    root.position.set(f.x, f.y, 0);
+    root.position.set(f.x, f.y, -0.72 * Math.sin((Math.PI * f.dodge) / 0.32));
+    shadow.position.z = root.position.z;
     root.scale.x = mirrored;
     shadow.position.x = f.x;
     shadow.material.opacity = 0.86 / (1 + 2.8 * f.y);
@@ -179,7 +211,7 @@ export function fighter(id) {
       0.042 * Math.cos(rhythm) +
       0.056 * velocity +
       (jab ? 0.058 : 0.114) * hip -
-      0.07 * load +
+      (sweep ? 0.16 : 0.09) * load +
       0.063 -
       0.112 * recoil -
       0.12 * dodge -
@@ -188,8 +220,9 @@ export function fighter(id) {
       form.waist +
       rise -
       0.042 * guard -
+      0.38 * f.duck -
       0.27 * dodge -
-      (upper ? 0.29 : 0.09) * load -
+      (upper ? 0.33 : sweep ? 0.24 : 0.09) * load -
       0.135 * land -
       (f.reaction === "sweep" ? 0.36 : 0.067) * recoil +
       (sweep ? -0.35 : body ? 0.04 : 0.17) * chamber -
@@ -229,7 +262,8 @@ export function fighter(id) {
       (upper ? 0.28 * punch : 0) +
       (fold ? -0.43 : 0.58) * recoil -
       0.226 * dodge -
-      0.085 * guard +
+      0.085 * guard -
+      0.28 * f.duck +
       0.02 * Math.cos(rhythm);
     chest.position.copy(hips.position);
     chest.position.x += 0.045 * (velocity - follow) + 0.025 * turn;
@@ -294,7 +328,8 @@ export function fighter(id) {
         );
         target.lerp(v(shift + 0.578, height + form.shoulder + 0.17, side * 0.177), guard);
         if (active) {
-          target.x -= 0.061 * load;
+          target.x -= (upper || hook ? 0.18 : 0.061) * load;
+          if (upper) target.y -= 0.24 * load;
           const arc = Math.sin(Math.PI * punch);
           target.lerp(
             v(
@@ -343,12 +378,24 @@ export function fighter(id) {
         }
         target.lerp(v(back ? 0.028 : -1.24, 0.145, side * 0.685), fall);
       }
+      // On a linked hit the new strike starts before the last one has
+      // retracted. Bring the previous glove or boot back along a short arc.
+      if (limb.owner === f && attack && limb.previous !== attack && limb.previous?.clean) {
+        limb.release = end.position.clone();
+      }
+      limb.owner = f;
+      limb.previous = attack;
+      if (limb.release) {
+        if (attack && attack.time < 0.08)
+          target.lerp(limb.release, 1 - smoothstep(attack.time, 0, 0.08));
+        else limb.release = null;
+      }
       const mid = hinge(start, target, side, leg, form, fall);
       limb.first(start, mid);
       limb.second(mid, target);
       end.position.copy(target);
       if (leg) {
-        limb.shade.position.set(f.x + mirrored * target.x, 0.018, target.z);
+        limb.shade.position.set(f.x + mirrored * target.x, 0.018, target.z + root.position.z);
         limb.shade.material.opacity = clamp(1.38 - (target.y + f.y) * 4.1, 0, 1);
       } else {
         const wrist = target.clone().sub(mid).normalize();
@@ -365,5 +412,5 @@ export function fighter(id) {
       }
     }
   }
-  return { ready, pose, advance, strikePoint };
+  return { show, ready, pose, advance, strikePoint };
 }

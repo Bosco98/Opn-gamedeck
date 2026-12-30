@@ -78,7 +78,7 @@ function grid(parent, color, nu, nv, point, material) {
   return object;
 }
 
-export function createHead(id) {
+export function createHead(id, style = id) {
   const group = new T.Group();
   const sculpture = new T.Group();
   const skin = id ? 0x995237 : 0xc67748;
@@ -301,7 +301,7 @@ export function createHead(id) {
     }
   }
   // Hairline follows the temples, with the rear hair cropped over the nape.
-  const hairColor = id ? 0x150f1a : 0x1c1222;
+  const hairColor = style === 2 ? 0xb5b6cf : style === 3 ? 0x302026 : id ? 0x150f1a : 0x1c1222;
   surface(
     sculpture,
     (p) => new T.Color(hairColor).multiplyScalar(0.57 + 1.12 * T.MathUtils.smoothstep(p.y, -0.1, 0.159)),
@@ -316,7 +316,52 @@ export function createHead(id) {
     },
   );
   const tails = [];
-  if (id) {
+  if (style === 2) {
+    // Swept silver bob, split fringe and a pair of enamel clips.
+    for (let i = 0; i < 24; i++) {
+      const a = (tau * i) / 24,
+        x = Math.cos(a),
+        z = Math.sin(a);
+      lock(
+        sculpture,
+        [0xd5d9df, 0x959bbc, 0xb5bbd6][i % 3],
+        [
+          [-0.04, 0.19, 0],
+          [0.126 * x, 0.221, 0.142 * z],
+          [0.186 * x - 0.02, 0.119, 0.184 * z],
+          [0.19 * x - 0.045, 0.031 + 0.07 * x, 0.195 * z],
+          [0.171 * x - 0.084, -0.068 + 0.15 * x, 0.174 * z],
+        ],
+        0.047,
+        0.86,
+        0.13,
+      );
+    }
+    for (const side of [-1, 1])
+      for (const x of [0.02, 0.06])
+        ball(sculpture, 0xd92e58, x, 0.102, side * 0.195, 0.012, 0.048, 0.012).rotation.z = -0.6;
+  } else if (style === 3) {
+    // Top knot, cloth headband and tapered beard.
+    ball(sculpture, 0x2b1a21, -0.091, 0.173, 0, 0.13, 0.1, 0.135);
+    ball(sculpture, 0xddac41, -0.117, 0.246, 0, 0.079, 0.037, 0.072);
+    ball(sculpture, 0x211822, -0.133, 0.301, 0, 0.11, 0.086, 0.113);
+    ball(sculpture, 0x989e32, -0.01, 0.102, 0, 0.196, 0.057, 0.19);
+    for (let i = -9; i <= 9; i++) {
+      const u = i / 9;
+      lock(
+        sculpture,
+        0x311e24,
+        [
+          [0.108 - 0.075 * u * u, -0.121, 0.119 * u],
+          [0.112 - 0.055 * u * u, -0.185, 0.11 * u],
+          [0.082, -0.247 + 0.077 * u * u, 0.079 * u],
+        ],
+        0.029,
+        0.84,
+        0.1,
+      );
+    }
+  } else if (id) {
     // Coils clustered over the crown above a narrow fade.
     for (let i = 0; i < 78; i++) {
       const a = i * 2.399963,

@@ -152,7 +152,7 @@ function startController(
   // Show the action on the thumb button itself. Keep external cartridges
   // on their unmodified SDK layout.
   const actions: Record<string, Record<string, string>> = {
-    fighter: { a: "Punch", b: "Kick", x: "Guard", y: "Heat" },
+    fighter: { a: "Punch", b: "Kick", x: "Guard", y: "Skill" },
     platformer: { a: "Jump", b: "Dash" },
     racing: { a: "Nitro", b: "Drift" },
   };
