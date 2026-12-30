@@ -11,9 +11,12 @@ The campaign has 50 story chapters. Each chapter has eight seeded passages. A pa
 | Jump | A or Up | Space or Up | W |
 | Jar Shield, later Solar Flare | X | E | G |
 | Ember Dash | B | Shift or X | F |
-| Pause or resume | Y | P | P |
+| Flame strike | Y | J | H |
+| Pause or resume | Menu | P | P |
 
 Press 2 to add or remove a second keyboard player. A second phone joins automatically. Players share life, fuel, progress and the flare charge. If a teammate lands far ahead, the other player catches up.
+
+Hold Strike for a three-hit chain. The third hit deals double damage. Free the three ferry lights and bring them to the river. Jump over the Toll Keeper’s wave or raise the jar shield to reflect it. Strike when his armor turns green.
 
 ## The five beacons
 

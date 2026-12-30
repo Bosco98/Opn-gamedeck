@@ -7,14 +7,14 @@ const controls: Record<string, string[]> = {
     "Move to aim, left click for A and right click for B. Click an event to select it."
   ],
   platformer: [
-    "← → move · Space jump · Shift dash · E flare · P pause",
-    "Left stick to move. A / × jumps, B / ○ dashes, X / □ fires a flare. Start pauses.",
-    "Move to either side to walk. Left click to jump, right click to dash, middle click for a flare.",
+    "← → move · Space jump · J strike · Shift dash · E shield / flare · P pause",
+    "Left stick to move. A / × jumps, B / ○ dashes, Y / △ strikes, X / □ shields or fires a flare. Start pauses.",
+    "Move to either side to walk. Left click to jump, right click to dash, middle click for the shield or flare. Scroll to strike.",
   ],
   racing: [
-    "Arrows steer and control pedals · Space nitro · X drift · Q / E shift · P pause",
-    "Left stick to steer. RT / R2 accelerates and LT / L2 brakes. A / × boosts, B / ○ drifts. Use the bumpers to shift. Start pauses.",
-    "Move to steer. Hold left for gas, right for brake, both to drift. Middle click for nitro. Scroll to shift.",
+    "Arrows steer and control pedals · Space auto/manual · X drift · Q / E shift · P pause",
+    "Left stick to steer. RT / R2 accelerates and LT / L2 brakes. A / × switches auto/manual, B / ○ drifts. Use the bumpers to shift. Start pauses.",
+    "Move to steer. Hold left for gas, right for brake, both to drift. Middle click switches auto/manual. Scroll to shift.",
   ],
   fighter: [
     "WASD move · J punch · K kick · U guard · I skill · M moves",

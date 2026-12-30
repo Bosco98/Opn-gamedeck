@@ -1,3 +1,4 @@
+import { populate, patrol, strike, damage } from "./skirmish.js";
 import { Run, runner, STEP } from "./course.js";
 import { chapters, passages, total, realms } from "./chapters.js";
 import { route } from "./journey.js";
@@ -43,6 +44,7 @@ export class Campaign extends Run {
     this.charge = 1;
     this.flash = 0;
     this.kills = 0;
+    populate(this);
     this.players = this.players.map((p, i) => (p ? runner(i, this.stones[0]) : null));
   }
   get chapter() {
@@ -71,8 +73,18 @@ export class Campaign extends Run {
   }
   get mission() {
     if (this.boss) return objective(this.boss, this.world);
-    if (this.foes.some((f) => !f.dead && f.x > this.progress && f.x - this.progress < 9) && !this.world)
-      return "E / X · Raise the jar shield just before contact";
+    if (this.keeper && !this.keeper.dead && this.keeper.home - this.progress < 11)
+      return this.keeper.warning
+        ? "Toll Keeper  ·  Jump the wave or reflect it with E / X"
+        : "Toll Keeper  ·  Strike now with J / Y";
+    const captive = this.cages.find((f) => !f.dead);
+    if (captive && captive.home - this.progress < 10)
+      return (
+        "Move close and hold J / Y  ·  Free the lanterns " +
+        this.cages.filter((f) => f.dead).length +
+        "/" +
+        this.cages.length
+      );
     const gate = this.gates.find((g) => !g.open && g.x - this.progress < 13);
     if (gate) return gate.flare ? "E / X · Burn the violet ward" : "Shift / B · Dash through bronze";
     const next = this.stones.find((s) => s.x > this.progress && s.x - this.progress < 15);
@@ -82,6 +94,11 @@ export class Campaign extends Run {
         : "Jump again in the air";
     if (this.progress < 17 && this.n === 0) return "Follow the sparks · Hold Space / A to jump";
     if (this.progress < 17 && this.n % (10 * passages) === 0) return realms[this.world - 1][3];
+    if (captive)
+      return (
+        "Free the lanterns  ·  " + Math.ceil(captive.home - this.progress) + " m to the next guard →"
+      );
+    if (this.cages.length) return "Lead the lights to the beacon →  ·  " + this.challenge[0];
     const [goal, met] = this.challenge;
     return (met ? "◆  " : "◇  ") + goal;
   }
@@ -170,11 +187,7 @@ export class Campaign extends Run {
     this.flash = Math.max(0, this.flash - STEP);
     if (this.boss) this.fuel += STEP;
     if (this.mode === "chase" && !this.boss) this.wall += STEP * (4.65 + this.world * 0.27);
-    for (const f of this.foes) {
-      const t = f.offset + this.time * 2.4;
-      f.x = f.home + Math.sin(t) * 1.38;
-      f.y = f.base + (f.flying ? 1.36 + Math.cos(t) * 0.95 : 0.48);
-    }
+    if (!this.boss) patrol(this);
     super.step(inputs);
     if (this.n !== n || this.phase !== "running") return;
     if (this.boss) encounter(this, STEP);
@@ -185,6 +198,7 @@ export class Campaign extends Run {
   }
   move(p, input) {
     const n = this.n;
+    strike(this, p, input);
     p.cool = Math.max(0, (p.cool || 0) - STEP);
     if (p.floor) p.airJump = this.world >= 2;
     if (this.world >= 2 && input.jump && !p.jump && !p.floor && p.grace <= 0 && p.airJump && !p.dash) {
@@ -207,8 +221,7 @@ export class Campaign extends Run {
       for (const g of this.gates) if (Math.abs(p.x - g.x) < 6) g.open = true;
       for (const f of this.foes)
         if (!f.dead && Math.abs(p.x - f.x) < 6) {
-          f.dead = true;
-          this.kills++;
+          damage(this, p, f, 4);
         }
       if (this.boss) this.boss.shots = [];
     }
@@ -227,6 +240,15 @@ export class Campaign extends Run {
       this.rescue(p);
       return;
     }
+    if (this.keeper && !this.keeper.dead && p.x > this.keeper.home - 1) {
+      p.x = this.keeper.home - 1;
+      p.vx = 0;
+    }
+    for (const f of this.cages)
+      if (!f.dead && p.x > f.home - 0.85 && p.x < f.home + 2) {
+        p.x = f.home - 0.85;
+        p.vx = 0;
+      }
     for (const gate of this.gates)
       if (!gate.open && p.x >= gate.x - 0.6) {
         if (!gate.flare && p.dash) {
@@ -242,16 +264,22 @@ export class Campaign extends Run {
         this.emit("spark", p);
       }
     for (const f of this.foes) {
-      if (f.dead || Math.abs(p.x - f.x) > 0.77 || p.y > f.y + 0.65 || p.y + 1.58 < f.y - 0.46) continue;
+      if (
+        f.dead ||
+        f.keeper ||
+        f.stun ||
+        Math.abs(p.x - f.x) > (f.guard ? 1.12 : 0.77) ||
+        p.y > f.y + 0.65 ||
+        p.y + 1.58 < f.y - 0.46
+      )
+        continue;
       if (p.dash || p.shieldTime > 1.34 || (p.vy < 0 && p.y > f.y + 0.06)) {
-        f.dead = true;
-        this.kills++;
-        this.emit("crack", p);
+        damage(this, p, f, 1);
         if (!p.dash && !(p.shieldTime > 1.34)) {
           p.vy = 10;
           p.floor = null;
         }
-      } else this.hurt(p);
+      } else if (f.active) this.hurt(p);
     }
   }
 }

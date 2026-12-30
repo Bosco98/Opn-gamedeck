@@ -115,7 +115,7 @@ export function localControls(game, { onInput, onJoin, onLeave }, playing) {
       if (!mouse || !playing() || !e.deltaY) return;
       e.preventDefault();
       if (race) send(0, "shift", { direction: e.deltaY < 0 ? 1 : -1 });
-      else if (fight) {
+      else if (fight || game === "platformer") {
         button(0, "y", true);
         button(0, "y", false);
       }

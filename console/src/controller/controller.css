@@ -351,3 +351,21 @@ html, body {
 @media (orientation: portrait) {
   .remote[data-game=breakwater][data-view=ingame] :is(.role, .room-id) { display:none; }
 }
+
+.game-trigger, .game-options button {
+  pointer-events:auto; touch-action:manipulation; color:#f6faf8; background:#19262d;
+  border:1px solid #ffffff36; font:700 15px/1.25 system-ui; min-height:46px; padding:9px 14px; border-radius:13px;
+}
+.game-trigger {position:absolute;top:calc(6px + env(safe-area-inset-top));right:max(67px,calc(env(safe-area-inset-right) + 55px));z-index:6;border-radius:28px}
+.game-options {
+  position:absolute;inset:0;z-index:9;pointer-events:auto;overflow:auto;touch-action:pan-y;
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;
+  padding:max(14px,env(safe-area-inset-top)) 7% max(16px,env(safe-area-inset-bottom));
+  align-content:safe center;background:linear-gradient(145deg,#142a32,#091119 74%);color:white;
+}
+.game-options strong {grid-column:1/-1;font:750 clamp(19px,5vmin,28px)/1.2 system-ui;margin-bottom:5px}
+.game-options button:first-of-type {background:#a6f5df;color:#082023}
+.game-options button:active {background:#457568}
+@media(max-aspect-ratio:1/1){.game-options{grid-template-columns:repeat(2,minmax(0,1fr));padding-inline:4%}}
+.remote[data-view=ingame]:has(.game-trigger:not(.hidden)) .role {display:none}
+.game-options button {touch-action:pan-y}

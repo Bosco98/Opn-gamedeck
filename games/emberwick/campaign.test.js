@@ -73,3 +73,30 @@ test("dash unlocks after the vale and solar flare opens a ward", () => {
   spire.step([{ dx: 1, flare: true }]);
   assert.ok(gate.open && spire.charge < 0.1);
 });
+
+test("the first guard blocks passage until Wick frees the ferry light", () => {
+  const r = start(0);
+  assert.equal(r.cages.length, 3);
+  const guard = r.cages[0];
+  for (let i = 0; i < 75; i++) r.step([{ dx: 1 }]);
+  assert.ok(guard.warning && r.players[0].x < guard.home);
+  for (let i = 0; i < 15; i++) r.step([{ dx: 0, attack: true }]);
+  assert.equal(guard.hp, 2);
+  assert.equal(guard.warning, false);
+  for (let i = 0; i < 72; i++) r.step([{ dx: 0, attack: true }]);
+  assert.ok(guard.dead);
+  assert.equal(r.kills, 1);
+  assert.ok(r.fuel > 90);
+});
+
+test("the Toll Keeper blocks strikes while charging and takes reflected damage", () => {
+  const r = start(0);
+  const p = r.players[0],
+    k = r.keeper;
+  Object.assign(p, { x: k.home - 1.3, floor: r.stones.at(-1) });
+  for (let i = 0; i < 100; i++) r.step([{ dx: 0, attack: true }]);
+  assert.equal(k.hp, k.max);
+  for (let i = 0; i < 55; i++) r.step([{ dx: 0, flare: true }]);
+  assert.equal(k.hp, k.max - 2);
+  assert.equal(r.hearts, r.maxHearts);
+});

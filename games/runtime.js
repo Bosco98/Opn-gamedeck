@@ -1,3 +1,4 @@
+import { menuBridge } from "./phone-menu.js";
 import { localControls } from "./local.js";
 import { OpenControl, isConsoleEmbedded } from "@bosco98/opencontrol-sdk";
 
@@ -11,6 +12,7 @@ export function connect({ game, playing, profile, maxPlayers = 2, ...callbacks }
         session = host;
         bindPlayers(host, {
           ...callbacks,
+          game,
           onJoin(i, name) {
             local.phoneJoin(i);
             callbacks.onJoin?.(i, name);
@@ -33,22 +35,36 @@ export function connect({ game, playing, profile, maxPlayers = 2, ...callbacks }
   };
 }
 
-export function bindPlayers(host, { onInput, onJoin, onLeave }) {
+export function bindPlayers(host, { onInput, onJoin, onLeave, game, menu, pause }) {
+  const bridge = menu && menuBridge(game, menu, pause);
   const subscriptions = new Map();
   function attach(player) {
     if (subscriptions.has(player)) return;
     subscriptions.set(
       player,
-      player.onAnyInput((event, data) => onInput(player.index, event, data ?? {})),
+      player.onAnyInput((event, data) => {
+        if (event === "game:request" && bridge) bridge.sync(player, true);
+        else if (event === "game:action" && bridge) bridge.handle(player, data || {});
+        else onInput(player.index, event, data ?? {});
+      }),
     );
     onJoin?.(player.index, player.name);
+    bridge?.sync(player);
   }
   function release(player) {
     const unsubscribe = subscriptions.get(player);
     if (!unsubscribe) return;
     unsubscribe();
+    bridge?.remove(player);
     subscriptions.delete(player);
     onLeave?.(player.index);
+  }
+  if (bridge) {
+    // Timers, keyboard and gamepad actions can all change the screen.
+    const timer = setInterval(() => {
+      for (const player of subscriptions.keys()) bridge.sync(player);
+    }, 120);
+    host.on("close", () => clearInterval(timer));
   }
   host.on("join", attach);
   host.on("reconnect", attach);

@@ -10,7 +10,7 @@ Open `/breakwater/` for twelve solo events. See [controls and motion setup](brea
 
 ## Emberwick
 
-Open `/emberwick/`. Light five beacons. Hold Space to jump higher. Use E for the shield and Shift for the dash after Hollow Vale. Press P to pause.
+Open `/emberwick/`. Free the ferry lights and light five beacons. Hold J or phone Y to strike. Hold Space to jump higher. Use E for the shield and Shift for the dash after Hollow Vale. Press P to pause.
 See the [course guide](emberwick/README.md) for two-player controls.
 
 ## Tilt Grand Prix
@@ -27,14 +27,14 @@ Use the arrow keys or the phone B button to change mode. Use C or the phone − 
 | Steer | Tilt or drag | Left and right arrows | A and D |
 | Accelerate | Gas | Up arrow | W |
 | Brake | Brake | Down arrow | S |
-| Hold for nitro | A | Space | Left Shift |
+| Switch Auto / Manual | A | Space | Left Shift |
 | Drift | B | X | F |
 | Shift down | − | Q | Z |
 | Shift up | + | E | C |
 
-Each race starts with automatic shifts. Press either shift button for manual control. Shift up when the engine speed bar turns green. The car blocks unsafe downshifts.
+Auto is the default. It changes gears and eases the throttle before tight turns. Select Manual with M before the race or switch during the race. Only Manual uses the shift buttons. Shift up when the engine speed bar turns green. The car blocks unsafe downshifts.
 
-Follow a car closely to charge nitro. Cross a blue pad for a free boost. Hold drift through a bend and release it when you see “Drift ready”.
+Draft and pass to charge boost. Blue pads and clean drift exits store a burst. Both modes use it automatically on clear straights. Lift off or brake to stop the boost. Hold drift through a bend and release it when you see “Drift ready”.
 
 Press 2 before a race to use a split screen. A second phone activates the split screen automatically. Press P to pause. Press R while paused to select a different circuit.
 

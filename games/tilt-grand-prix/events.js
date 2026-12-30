@@ -4,7 +4,7 @@ export const modes = [
   {
     id: "prix",
     name: "Grand Prix",
-    description: "Two laps, six cars. Draft, pass and boost to the flag.",
+    description: "Two laps, six cars. Draft and pass to earn automatic boost on clear straights.",
     laps,
   },
   {

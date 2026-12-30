@@ -1,3 +1,4 @@
+import { gameMenu } from "./game-menu";
 import { unlockAudio, sounds } from "../audio";
 import {
   OpenControl,
@@ -138,6 +139,7 @@ function startController(
   lock.surface.append(profileMount, overlay);
 
   const chrome = renderChrome(overlay, session);
+  const menus = gameMenu(overlay, session);
   const banner = document.createElement("div");
   banner.className = "banner hidden";
   banner.textContent = "Reconnecting…";
@@ -153,14 +155,15 @@ function startController(
   // on their unmodified SDK layout.
   const actions: Record<string, Record<string, string>> = {
     fighter: { a: "Punch", b: "Kick", x: "Guard", y: "Skill" },
-    platformer: { a: "Jump", b: "Dash", x: "Flare", y: "Pause" },
-    racing: { a: "Nitro", b: "Drift" },
+    platformer: { a: "Jump", b: "Dash", x: "Shield", y: "Strike" },
+    racing: { a: "Start / Gears", b: "Drift" },
   };
 
   function updateView() {
     const surface = lock.surface;
     const menu = currentProfile === MENU_PROFILE;
     const lobby = display.view === "lobby";
+    menus.profile(menu ? undefined : display.gameId, crowned);
     surface.dataset.game = display.gameId ?? "";
     surface.dataset.view = menu ? display.view ?? "library" : "ingame";
     surface.dataset.lead = String(crowned);
@@ -227,7 +230,8 @@ function startController(
   };
 
   session.on("message", ({ type, data }) => {
-    if (type === MSG_PROFILE) {
+    if (type === "game:menu") menus.receive(data);
+    else if (type === MSG_PROFILE) {
       display = data as ProfilePayload;
       renderProfile(display.profile);
       updateView();
@@ -296,7 +300,7 @@ function renderChrome(overlay: HTMLElement, session: ControllerSession) {
       homeBtn.classList.toggle("hidden", !lead || menu);
       if (!lead || menu) cancelHold();
       title.textContent = lobby ? "Lobby" : display.title ?? "Game library";
-      detail.textContent = !menu ? (lead ? "Hold Home to exit" : "") :
+      detail.textContent = !menu ? (lead ? "Menu to pause or leave" : "") :
         !lead ? (leader ? `P${leader} controls the menu` : "Waiting for the lead player") :
         lobby ? "You control the menu" : "Choose a game";
     },

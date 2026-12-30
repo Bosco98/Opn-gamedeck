@@ -1,3 +1,4 @@
+import { asphalt as halfWidth, roadOffset } from "./road.js";
 import {roadside} from "./roadside.js";
 import { waterline } from "./drainage.js";
 import * as T from "three";
@@ -117,7 +118,7 @@ export function scenery(scene) {
     const lateral = right.dot(sun),
       longitudinal = dir.dot(sun);
     if (x * lateral < 0) return;
-    const cast = (dx, t) => pt(s - longitudinal * h * t * 1.8 + dx, x - lateral * h * t * 1.8, 0.083);
+    const cast = (dx, t) => track(s - longitudinal * h * t * 1.8 + dx, roadOffset(x) - lateral * h * t * 1.8, 0.083).p;
     for (let i = 0; i < 6; i++) {
       const l = i / 6,
         r = l + 1 / 6;
@@ -134,10 +135,13 @@ export function scenery(scene) {
       );
     }
   }
-  const pt = (s, x, y = 0) => track(s, x, y).p;
+  // Terrain and rail locations are authored relative to the old verge.
+  // Pad positions and tire marks stay in absolute road coordinates.
+  const pt = (s, x, y = 0) => track(s, roadOffset(x), y).p;
+  const onRoad = (s, x, y = 0) => track(s, x, y).p;
   const quad = (...args) => road.face(...args);
-  const strip = (s, e, x, z, y, h, tint, batch = road) =>
-    batch.face(pt(s, x, y), pt(e, x, y), pt(e, z, h), pt(s, z, h), tint, x / 6, s / 6, z / 6, e / 6);
+  const strip = (s, e, x, z, y, h, tint, batch = road, point = pt) =>
+    batch.face(point(s, x, y), point(e, x, y), point(e, z, h), point(s, z, h), tint, x / 6, s / 6, z / 6, e / 6);
   const count = routeIndex?976:600,
     step = length / count;
   const offset = (j) => Math.sin(j * 0.041) * 1.2 + Math.pow(Math.sin(j * 0.021 + 0.43), 4) * 12;
@@ -187,9 +191,9 @@ export function scenery(scene) {
       pt(e, 6),
       pt(s, 6),
       0xc5cee7,
-      -0.83,
+      -0.83 * halfWidth / 6,
       asphaltUV(s),
-      0.83,
+      0.83 * halfWidth / 6,
       asphaltUV(e),
     );
     for (const sign of [-1, 1]) {
@@ -231,7 +235,7 @@ export function scenery(scene) {
       }
       for (let i = 0; i < 3; i++) {
         const x = 0.8 + 3.5 * i - 2.8 - Math.sin(s * 0.018 + i * 0.17) * 0.48;
-        strip(s, e, x + sign * 0.81, x + sign * 1.1, 0.027, 0.027, 0x041022, rubber);
+        strip(s, e, x + sign * 0.81, x + sign * 1.1, 0.027, 0.027, 0x041022, rubber, onRoad);
       }
     }
     if(port)continue;
@@ -264,29 +268,30 @@ export function scenery(scene) {
     if (rand() < 0.63) pine(pt(s, 20 + offset(j), -2), 9 + rand() * 14);
   }
   for (const [s, x] of pads) {
-    strip(s - 4, s + 4, x - 1.65, x + 1.65, 0.05, 0.05, 0x00b9df);
+    strip(s - 4, s + 4, x - 1.65, x + 1.65, 0.05, 0.05, 0x00b9df, road, onRoad);
     for (let j = -4; j < 3; j += 2)
       for (const side of [-1, 1]) {
         const a = x + side * 1.45;
         quad(
-          pt(s + j, a, 0.075),
-          pt(s + j + 1, x, 0.075),
-          pt(s + j + 1.7, x, 0.075),
-          pt(s + j + 0.7, a, 0.075),
+          onRoad(s + j, a, 0.075),
+          onRoad(s + j + 1, x, 0.075),
+          onRoad(s + j + 1.7, x, 0.075),
+          onRoad(s + j + 0.7, a, 0.075),
           0xe2ffff,
         );
       }
   }
-  for (let i = 0; i < 28; i++)
+  for (let i = 0; i < 4 * (halfWidth + 1); i++)
     for (let j = 0; j < 3; j++)
       strip(
         j * 0.5,
         j * 0.5 + 0.5,
-        i * 0.5 - 7,
-        i * 0.5 - 6.5,
+        i * 0.5 - halfWidth - 1,
+        i * 0.5 - halfWidth - 0.5,
         0.045,
         0.045,
         (i + j) % 2 ? 0x151718 : 0xffffff,
+        road, onRoad,
       );
   const pavement = asphalt.add(scene, { color: 0xababc6 });
   const boundary = [];
@@ -318,7 +323,7 @@ export function scenery(scene) {
    float lane=vMapUv.x*7.22891566;
    float grit=texture2D(map,vMapUv*.47).r;
    float mask=abs(lane)-(lane<0.?edge.x:edge.y)+.29*sin(world.x*5.+world.z*2.)+(grit-.135)*4.;
-   float wet=smoothstep(-.18,.05,mask)*(1.-smoothstep(5.47,5.8,abs(lane)));
+   float wet=smoothstep(-.18,.05,mask)*(1.-smoothstep(${halfWidth - .53},${halfWidth - .2},abs(lane)));
    float grain=texture2D(map,vMapUv*2.5).r-.12;
    vec3 glint=normalize(vec3(-.33,-.25,-.94));
    float incidence=max(0.,dot(view,glint));

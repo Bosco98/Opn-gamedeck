@@ -434,6 +434,21 @@ document.addEventListener("visibilitychange", () => {
 const remote = connect({
   game: "breakwater",
   profile: "motion",
+  pause,
+  menu() {
+    if (calibrating) return null;
+    if (phase === "play") return lesson?.done ? { title: "Practice complete", actions: [["Play", endPractice], ["Events", menu]] } : null;
+    if (phase === "menu") return {
+      title: "Breakwater · Choose a sport",
+      actions: events.map((sport,i) => [sport.title, () => { select(i); begin(); }]),
+    };
+    const actions = [[phase === "pause" ? "Resume" : phase === "done" ? "Retry" : "Play", confirm]];
+    if (phase === "ready" && drills[events[current].id]) actions.push(["Practice", startPractice]);
+    if (phase === "pause" && lesson) actions.push(["Skip practice", () => {pause();endPractice();}]);
+    if (phase === "pause" && !lesson) actions.push(["Restart", () => begin(true)]);
+    actions.push(["Events", menu]);
+    return { title: events[current].title, actions };
+  },
   maxPlayers: 1,
   playing: () => phase === "play",
   onJoin: syncPhone,

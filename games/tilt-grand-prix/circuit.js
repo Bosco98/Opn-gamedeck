@@ -1,3 +1,4 @@
+import { laneLimit } from "./road.js";
 import { nitro } from "./gearbox.js";
 import { integrateCar, steerLock } from "./handling.js";
 import { onWater } from "./drainage.js";
@@ -149,17 +150,16 @@ export function bend(s) {
 }
 export const laps = 2;
 export function grid() {
-  return [-1.9, 1.9, -2, 2, -2, 2].map((lane, id) => ({
+  return [-2.6, 2.6, -3.4, 3.4, -2.4, 2.4].map((lane, id) => ({
     id,
     lane,
-    distance: Math.floor(id / 2) * 8,
+    distance: Math.floor(id / 2) * 12,
     speed: 0,
     steer: 0,
     charge: 60,
     boost: 0,
     burst: 0,
     lock: 0,
-    kick: 0,
     burning: false,
     gear: 1,
     rpm: 0.16,
@@ -167,7 +167,7 @@ export function grid() {
     rejected: 0,
 
     flash: 0,
-    recover: 0,
+    rail: 0,
     contact: 0,
     pass: 0,
     passed: new Set(),
@@ -208,30 +208,30 @@ function rival(c, cars, curve, dt) {
     gap = 28;
   for (const o of cars) {
     if (o === c || o.out || o.finish) continue;
-    const d = o.distance - c.distance;
+    const d = mod(o.distance - c.distance);
     if (d > 0 && d < gap && Math.abs(c.lane - o.lane) < 2.6) {
       gap = d;
       nearest = o;
     }
   }
   c.committed = Math.max(0, c.committed - dt);
-  const attacking = nearest && gap < 15 && c.speed > nearest.speed - 1;
+  const attacking = nearest && gap < 22 && c.speed > nearest.speed - 1;
   if (!c.committed && attacking) {
-    const choices = [nearest.lane - 3.1, nearest.lane + 3.1].filter(
+    const choices = [nearest.lane - 3.6, nearest.lane + 3.6].filter(
       (x) =>
-        Math.abs(x) < 4.95 &&
+        Math.abs(x) < laneLimit - 1 &&
         !cars.some(
           (o) =>
             o !== c &&
             !o.out &&
             !o.finish &&
-            Math.abs(o.distance - c.distance) < 8 &&
-            Math.abs(o.lane - x) < 2.3,
+            Math.abs(mod(o.distance - c.distance + length / 2) - length / 2) < 16 &&
+            Math.abs(o.lane - x) < 2.95,
         ),
     );
     if (choices.length) {
       c.targetLane = choices.sort((a, b) => Math.abs(a) - Math.abs(b))[0];
-      c.committed = 1.05;
+      c.committed = 1.45;
     }
   }
   c.slip = !!nearest && gap > 4 && Math.abs(nearest.lane - c.lane) < 1.9;
@@ -243,28 +243,30 @@ function rival(c, cars, curve, dt) {
         ? pad[1]
         : c.slip && gap > 14
           ? nearest.lane
-          : racingLine + (c.id % 2 ? 1 : -1) * 1.48;
+          : racingLine + (c.id % 2 ? 1 : -1) * 2.45;
   }
 
   c.charge = Math.min(100, c.charge + dt * (c.slip ? 19 : 1.6));
-  if (
-    c.speed > 32 &&
-    !c.boost &&
-    c.charge >= 48 &&
-    Math.abs(ahead) < 0.009 &&
-    (!nearest || c.committed)
-  ) {
-    c.burst = 1.05;
-    c.charge -= 48;
+  // Protect the other driver's line. Keep clear through the entire pass,
+  // including when a slower rival is still alongside on corner exit.
+  for (const o of cars) {
+    if (o === c || o.out || o.finish) continue;
+    const offset = mod(o.distance - c.distance + length / 2) - length / 2;
+    if (offset < -6 || offset > 10) continue;
+    const side = Math.sign(c.lane - o.lane) || (c.id < o.id ? -1 : 1);
+    const clearance = o.lane + side * 3.2;
+    if (Math.abs(clearance) < laneLimit - 0.45 && (c.targetLane - clearance) * side < 0)
+      c.targetLane = clearance;
   }
-  const pace = (c.pace || 0) + 39 + c.id * 1.75 + 1.25 * Math.sin(c.distance / 78 + c.id * 2);
+  const pace = (c.pace || 0) + 38 + c.id * 1.45 + 1.25 * Math.sin(c.distance / 78 + c.id * 2);
   // Brake early for the next apex. The same tire model limits every car.
   const sharp = Math.max(Math.abs(ahead), Math.abs(curve), Math.abs(bend(c.distance + 10)));
   const target = Math.min(
     pace + (c.boost ? 9 : 0),
     Math.sqrt((25 + c.id * 1.45) / Math.max(0.003, sharp)),
   );
-  const error = target - c.speed;
+  const following = nearest && gap < 14 && Math.abs(nearest.lane - c.lane) < 2.4;
+  const error = Math.min(target, following ? nearest.speed + (gap - 8) * 1.25 : Infinity) - c.speed;
   const aim = clamp((c.targetLane - c.lane) / Math.max(12, c.speed * 0.54), -0.21, 0.21);
   const future = bend(c.distance + c.speed * 0.17);
   const steer =
@@ -293,14 +295,14 @@ function corner(c, input, curve, dt) {
     c.slide += dt * Math.min(1.7, Math.abs(curve) * 95);
 
     if (c.slide > 1.45) {
-      c.speed *= 0.76;
-      c.flash = 0.27;
+      // An overlong slide forfeits the reward. Tire scrub already costs speed.
+      c.nextSlide = c.distance + 40;
       c.slide = 0;
       c.burst = c.boost = 0;
       c.drifting = false;
     }
   } else if (c.drifting) {
-    if (c.slide >= 0.24 && !c.contact && !c.flash && Math.abs(c.lane) < 5.15) {
+    if (c.slide >= 0.24 && !c.contact && !c.flash && Math.abs(c.lane) < laneLimit - 0.7) {
       c.charge = Math.min(100, c.charge + Math.round(6 + 11 * c.slide));
       c.burst = Math.max(c.burst, 0.37 + 0.41 * c.slide);
       c.banks++;
@@ -320,8 +322,8 @@ export function step(cars, inputs, time, dt, raceLaps = laps, solo = false) {
     c.pass = Math.max(0, c.pass - dt);
     const curve = bend(c.distance),
       input = inputs[c.id];
-    const manual = input && !c.finish;
-    if (manual) {
+    const player = !!input;
+    if (player) {
       c.slip =
         !solo &&
         cars.some(
@@ -334,8 +336,35 @@ export function step(cars, inputs, time, dt, raceLaps = laps, solo = false) {
         );
       c.charge = Math.min(100, c.charge + dt * (c.slip ? 22 : 2));
     }
-    const control = manual ? input : rival(c, cars, curve, dt);
-    nitro(c, control, dt);
+    let control = player ? input : rival(c, cars, curve, dt);
+    const ahead = Math.max(
+      Math.abs(curve),
+      Math.abs(bend(c.distance + c.speed * 0.42)),
+      Math.abs(bend(c.distance + c.speed * 0.85)),
+    );
+    // Ease off before the apex in automatic. The player still chooses
+    // the racing line, when to brake harder, and when to initiate a drift.
+    if (player && !control.manual && !control.drift && control.gas) {
+      const safe = Math.sqrt([34, 30, 33][routeIndex] / Math.max(0.001, ahead));
+      const excess = c.speed - safe;
+      if (excess > 0)
+        control = {
+          ...control,
+          gas: control.gas * Math.max(0, 1 - excess / 3),
+          brake: Math.max(control.brake, clamp((excess - 2) * 0.07, 0, 0.62)),
+        };
+    }
+    const blocked =
+      !solo &&
+      cars.some(
+        (o) =>
+          o !== c &&
+          !o.out &&
+          !o.finish &&
+          mod(o.distance - c.distance) < 16 &&
+          Math.abs(o.lane - c.lane) < 2.5,
+      );
+    nitro(c, control, dt, !blocked && ahead < 0.009 && (c.speed + 6) ** 2 * ahead < 24);
     const wet = onWater(c.distance, c.lane + Math.sign(c.lane) * 0.91);
     integrateCar(
       c,
@@ -343,49 +372,59 @@ export function step(cars, inputs, time, dt, raceLaps = laps, solo = false) {
       { curve, grade: track(c.distance).dir.y, wet, surface: [1, 0.88, 0.96][routeIndex] },
       dt,
     );
+    c.braking = control.brake > 0.08 || !!control.drift;
     corner(c, control, curve, dt);
-    if (manual) {
+    if (player) {
       for (const [i, [s, x]] of pads.entries()) {
         if (Math.abs(s - mod(c.distance)) < 4 && Math.abs(x - c.lane) < 2 && c.pad !== i) {
           c.pad = i;
           c.charge = Math.min(100, c.charge + 35);
-          c.burst = c.boost = Math.max(c.burst, 1.2);
-          c.kick = 0.21;
+          c.burst = Math.max(c.burst, 1.2);
         }
       }
       if (c.pad >= 0 && Math.abs(pads[c.pad][0] - mod(c.distance)) > 6) c.pad = -1;
     }
     c.flash = Math.max(0, c.flash - dt);
-    c.burst = Math.max(0, c.burst - dt);
     c.distance += c.forward * dt;
     if (c.distance >= raceLaps * length)
       c.finish = time - (c.distance - raceLaps * length) / Math.max(0.01, c.forward);
   }
   if (solo) return;
-  for (const c of cars)
-    for (const o of cars) {
-      if (c === o || c.finish || o.finish || c.out || o.out) continue;
-      const gap = mod(o.distance - c.distance);
-      if (gap >= 4.67 || Math.abs(o.lane - c.lane) >= 2.3) continue;
-      // A glancing hit rubs doors. Only a square rear impact stalls the chase.
-      if (gap > 2.8 && c.speed > o.speed && Math.abs(o.lane - c.lane) < 1.45) {
-        c.speed = Math.max(0, o.speed - 1);
-        o.speed += 2;
-        c.flash = 0.17;
+  // Resolve each pair once. Share a rear impact without stopping the
+  // faster car or steering either car into the next lane.
+  for (let i = 0; i < cars.length; i++) {
+    for (let j = i + 1; j < cars.length; j++) {
+      const c = cars[i],
+        o = cars[j];
+      if (c.finish || o.finish || c.out || o.out) continue;
+      const gap = mod(o.distance - c.distance + length / 2) - length / 2;
+      const overlap = 2.12 - Math.abs(o.lane - c.lane);
+      if (Math.abs(gap) >= 4.48 || overlap <= 0) continue;
+      const [back, front] = gap >= 0 ? [c, o] : [o, c];
+      const closing = back.speed - front.speed;
+      if (Math.abs(gap) > 2.8 && overlap > 0.8 && closing > 0 && !back.contact) {
+        const loss = Math.min(4, closing * 0.34);
+        back.speed -= loss;
+        front.speed += Math.min(2, loss * 0.65);
+        if (closing > 12) back.flash = 0.1;
       }
-      if (!c.contact && !o.contact) {
-        const side = Math.sign(o.lane - c.lane) || 1;
-        const impulse = clamp((c.lateral - o.lateral) * side * 0.38 + 1.15, 0, 4.1);
-        c.travel -= (side * impulse) / Math.max(16, c.speed);
-        o.travel += (side * impulse) / Math.max(16, o.speed);
-        c.yaw -= side * 0.12;
-        o.yaw += side * 0.12;
-      }
-      c.contact = o.contact = 0.7;
-      const push = (2.3 - Math.abs(o.lane - c.lane)) * 0.51 * (o.lane < c.lane ? -1 : 1);
-      o.lane = clamp(o.lane + push, -5.8, 5.8);
-      c.lane = clamp(c.lane - push, -5.8, 5.8);
+      // Soft separation over several ticks. Rivals give the player space.
+      const side = Math.sign(o.lane - c.lane) || 1;
+      // Close the remaining overlap before the axles pass, even when a
+      // stopped car is being lapped. Low-speed rubs stay gradual.
+      const separation = Math.max(5, (closing * overlap) / Math.max(0.5, Math.abs(gap) - 0.5));
+      const push = Math.min(overlap, dt * (back.contact ? separation : 5));
+      const share = !!inputs[c.id] === !!inputs[o.id] ? 0.5 : inputs[c.id] ? 0.15 : 0.85;
+      const move = clamp(
+        push * share,
+        Math.max(0, push - (laneLimit - side * o.lane)),
+        laneLimit + side * c.lane,
+      );
+      c.lane -= side * move;
+      o.lane += side * (push - move);
+      c.contact = o.contact = 0.35;
     }
+  }
   // Credit each rival once per lap, only on a clean, close crossing.
   for (const c of cars) {
     if (!inputs[c.id] || c.out || c.finish || c.contact || c.flash) continue;

@@ -49,6 +49,7 @@ export function auto(r, p) {
       (long && !p.airJump && target.x > p.x && r.world >= 3);
   return {
     dx: 1,
+    attack: true,
     jump,
     boost:
       r.gates.some((g) => !g.open && !g.flare && Math.abs(g.x - p.x) < 1.3) ||

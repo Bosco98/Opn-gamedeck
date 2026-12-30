@@ -4,7 +4,7 @@ Win two rounds. Each round lasts up to 60 seconds.
 
 Choose your fighter with A and D. Use Q and E to change the computer opponent.
 On a phone, move the stick left or right. Connect two phones for a local duel.
-Press Space or phone A to start. Use M to pause and see the move list.
+Press T or tap CPU on the phone to select Club, Street or Expert. Press Space or phone A to start. Use M to pause and see the move list.
 
 | Action | Keyboard | Phone |
 |---|---|---|

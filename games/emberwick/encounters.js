@@ -27,8 +27,8 @@ export function objective(b, w) {
     );
   const action = b.open
     ? w === 0
-      ? "Stomp the antlers!"
-      : "Dash into the core!"
+      ? "Strike or stomp!"
+      : "Strike or dash!"
     : w === 0
       ? "Jump over the hart"
       : w === 3
@@ -68,8 +68,10 @@ export function encounter(run, dt) {
     b.open = u > 0.6 && !b.struck;
     for (const p of riders) {
       if (b.marks && u > 0.23 && u < 0.32 && b.marks.some((x) => Math.abs(p.x - x) < 0.96)) run.hurt(p);
-      if (Math.abs(p.x - b.x) > 1.53 || p.y > b.y + 1.22 || p.y + 1.55 < b.y - 1) continue;
-      if (b.open && (w === 0 ? p.vy < 0 && p.y > b.y + 0.26 : p.dash > 0)) {
+      const slash = b.open && p.slash && (b.x - p.x) * p.swing >= -0.55;
+      if (Math.abs(p.x - b.x) > (slash ? 2.7 : 1.53) || p.y > b.y + 1.22 || p.y + 1.55 < b.y - 1)
+        continue;
+      if (slash || (b.open && (w === 0 ? p.vy < 0 && p.y > b.y + 0.26 : p.dash > 0))) {
         b.hp--;
         b.hit = 0.39;
         b.struck = true;

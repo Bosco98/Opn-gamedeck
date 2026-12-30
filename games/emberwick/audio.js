@@ -19,6 +19,17 @@ export function forest(event, p, streak) {
     hit(f * 1.006, f, 0.62, amp * 0.31, 0, -pan, delay + 0.023, 0.014);
   };
   switch (event) {
+    case "slash":
+      hit(1390, 280, .13, .105, .88, pan);
+      break;
+    case "hit":
+      hit(202, 53, .16, .24, .26, pan);
+      break;
+    case "keeper":
+    case "free":
+      ring(769,.09);
+      ring(1154,.06,.12);
+      break;
     case "start":
       breeze(321, 0.064, 0.55);
       flame(1150, 0.024, 0.25);

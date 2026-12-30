@@ -23,24 +23,51 @@ test("a paddle moves one ratio, manual holds it and an unsafe downshift is refus
   assert.equal(c.gear, 1);
 });
 
-test("nitro adds immediate speed, release stops the burn and quick taps cannot reset the kick", () => {
+test("automatic boost waits for clear road, ramps up and cuts on braking", () => {
   const [boost, normal] = grid();
   for (const c of [boost, normal]) {
-    c.speed = 20;
+    c.speed = 31;
     c.gear = 3;
-    for (let i = 0; i < 24; i++) {
-      nitro(c, { boost: c === boost }, tick);
+    c.charge = 90;
+    nitro(c, gas, tick, false);
+    assert.equal(c.boost, 0);
+    assert.equal(c.charge, 90);
+    for (let i = 0; i < 60; i++) {
+      nitro(c, gas, tick, c === boost);
+      if (!i) assert.ok(c.boost < 0.03);
       integrateCar(c, gas, flat, tick);
     }
   }
-  assert.ok(boost.speed - normal.speed > 6);
-  const charge = boost.charge,
-    kick = boost.kick;
-  nitro(boost, gas, tick);
+  assert.ok(boost.speed - normal.speed > 2 && boost.speed - normal.speed < 4);
+  assert.equal(boost.charge, 40);
+  nitro(boost, { ...gas, brake: 1 }, tick, true);
   assert.equal(boost.boost, 0);
-  assert.equal(boost.charge, charge);
-  nitro(boost, { boost: true }, tick);
-  assert.ok(boost.kick < kick);
+  assert.ok(boost.burst > 0);
+  nitro(boost, gas, tick, true);
+  assert.equal(boost.boost, 0);
+});
+
+test("rail contact preserves steering, a light brush gives no crash flash", () => {
+  for (const travel of [0.035, 0.55]) {
+    const car = grid()[0];
+    Object.assign(car, { lane: 7.9, travel, heading: travel, speed: 46, gear: 4 });
+    integrateCar(car, gas, flat, tick);
+    assert.equal(car.travel, 0);
+    assert.ok(car.speed > 39.8);
+    assert.equal(!!car.flash, travel > 0.1);
+    for (let i = 0; i < 35; i++) integrateCar(car, { ...gas, turn: -1 }, flat, tick);
+    assert.ok(car.lane < 7.4 && car.speed > 37);
+  }
+});
+
+test("boost leaves steering and rear grip unchanged", () => {
+  const [a, b] = grid();
+  for (const c of [a, b]) {
+    Object.assign(c, { speed: 40, gear: 4, heading: 0.15, travel: 0.03, boost: Number(c === b) });
+    integrateCar(c, { ...gas, turn: 1 }, flat, tick);
+  }
+  assert.equal(a.yaw, b.yaw);
+  assert.equal(a.travel, b.travel);
 });
 
 test("a drift rotates the nose ahead of the travel direction, then grip returns", () => {

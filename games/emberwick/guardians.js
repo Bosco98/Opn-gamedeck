@@ -163,7 +163,36 @@ export function drawQuests(run, t, X, Y, rect, aura) {
     const x = X(f.x),
       y = Y(f.y);
     if (x < -40 || x > 680) continue;
-    aura(x, y, 38, "#ff135e87");
+    if (f.keeper) {
+      const c = f.warning ? "#ff663f" : "#66e6d1";
+      aura(x, y - 12, 58, c + "88");
+      rect(x - 23, y - 27, 46, 41, "#251836");
+      rect(x - 20, y - 25, 40, 13, "#693959");
+      for (const d of [-1, 1]) {
+        rect(x + d * 21 - 5, y - 20, 10, 31, c);
+        rect(x + d * 14 - 4, y - 35, 8, 14, "#ffc55f");
+      }
+      for (let i = 0; i < f.max; i++)
+        rect(x - f.max * 6 + i * 12, y - 47, 10, 4, i < f.hp ? c : "#462d46");
+      if (f.wave != null && !f.reflected) {
+        const wx = X(f.wave);
+        aura(wx, Y(0.4), 33, "#ff412bdd");
+        for (let i = 0; i < 5; i++) rect(wx + i * 4, Y(0) - 24 + i * 4, 4, 24 - i * 4, "#ffe873");
+      }
+    }
+    if (f.guard) {
+      const lamp = X(f.home),
+        h = Y(f.base + 2.34) + 2 * Math.sin(t * 4);
+      aura(lamp, h, 30, "#ffbb44ad");
+      gem(lamp, h, 7, "#fff49b");
+      for (let i = -1; i <= 1; i++) rect(lamp + i * 9 - 1, h - 12, 2, 24, "#803758");
+      for (const i of [-1, 1]) rect(lamp - 12, h + i * 12, 24, 3, "#eb9162");
+    }
+    aura(x, y, 38, f.warning ? "#ff9f1dca" : "#ff135e87");
+    if (f.warning) {
+      rect(x - 2, y - 33, 4, 9, "#ffe381");
+      rect(x - 2, y - 22, 4, 3, "#ffe381");
+    }
     for (const d of [-1, 1]) {
       rect(x + 10 * d - 3, y - 15, 6, 12, "#9d315f");
       rect(x + 14 * d - 6, y + 6, 11, 5, "#512345");
@@ -173,6 +202,16 @@ export function drawQuests(run, t, X, Y, rect, aura) {
     }
     rect(x - 13, y - 8, 26, 17, "#4d224b");
     rect(x - 10, y - 11, 20, 17, "#21132f");
+    if (f.guard) {
+      rect(x - 17, y - 13, 34, 6, "#b95a34");
+      for (const d of [-1, 1]) {
+        rect(x + d * 16 - 5, y - 8, 10, 18, "#f99945");
+        rect(x + d * 16 - 4, y - 6, 8, 13, "#632943");
+      }
+      for (let i = 0; i < f.max; i++)
+        rect(x - f.max * 5 + i * 10, y + 14, 8, 3, i < f.hp ? "#ffd775" : "#472744");
+    }
+    if (f.stun > 0.27) rect(x - 11, y - 10, 22, 18, "#fffacc");
     for (const d of [-1, 1]) rect(x + d * 5 - 2, y - 4, 5, 4, "#ff6258");
   }
   for (const g of run.gates)

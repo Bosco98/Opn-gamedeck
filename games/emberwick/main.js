@@ -29,11 +29,25 @@ function pause() {
     keys.clear();
     pending[0] = {};
     pending[1] = {};
+    phones[0] = {};
+    phones[1] = {};
   }
 }
 function effect(event, p) {
   if (event === "passage") {
-    expires = 0;
+    const news = [
+      "Marn  ·  The ferry is home. A child found blue glass in the hull.",
+      "Wick  ·  The glass shows a hidden path above the river.",
+      "Marn  ·  The King has sent a patrol to the orchard.",
+      "Wick  ·  I can hear the lanterns under the branches.",
+      "Marn  ·  Follow the blue glass to the old waterwheel.",
+      "Wick  ·  The wheel is turning again. Ride the lifts!",
+      "Marn  ·  Cross the last ridge to Ashfield.",
+    ][run.n];
+    el("#message").textContent =
+      news ||
+      realms[run.world][0] + "  ·  " + run.chapter[0] + "  ·  Passage " + ((run.n % passages) + 2);
+    expires = news ? 5 : 2;
     forest("fire", p, run.streak);
     padFeedback.vibrate(p.slot, [25, 40, 30]);
     return;
@@ -42,6 +56,9 @@ function effect(event, p) {
   if (event === "rescue") padFeedback.vibrate(p.slot, 75);
   if (event === "fire" || event === "won") padFeedback.vibrate(p.slot, [22, 45, 35]);
   const notices = {
+    keeper: "Toll Keeper defeated  ·  Cross the bridge",
+    free: "Lantern freed  ·  +4 s",
+    hit: p?.combo === 2 ? "One more strike to finish the chain" : "Guard staggered",
     fire: "Lantern lit  +6 s",
     rescue: "Flame restored  −3 s",
     hurt: "Flame lost",
@@ -54,6 +71,7 @@ function effect(event, p) {
   if (event === "jump" || event === "land") disturb(p, event);
   else if (p) burst(p.x, p.y, event === "spark" ? 7 : 15, p.slot ? "#50e5ff" : "#ffab36");
   forest(event, p, run.streak);
+  if (event === "free" || event === "hit") padFeedback.vibrate(p.slot, event === "free" ? 55 : 18);
 }
 function start() {
   if (paused) {
@@ -72,6 +90,7 @@ function input(i) {
   return {
     dx: Number(key("ArrowRight", "KeyD")) - Number(key("ArrowLeft", "KeyA")) || pad.dx || 0,
     jump: !!(pending[i].jump || key("Space", "KeyW") || key("ArrowUp", "KeyW") || pad.a || pad.up),
+    attack: !!(pending[i].attack || key("KeyJ", "KeyH") || pad.y),
     flare: !!(pending[i].flare || key("KeyE", "KeyG") || pad.x),
     boost: !!(
       pending[i].boost ||
@@ -89,6 +108,8 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (paused && e.code !== "Enter" && e.code !== "Space") return;
+  if (e.code === "KeyJ") pending[0].attack = true;
+  if (e.code === "KeyH") pending[1].attack = true;
   if (e.code === "KeyE") pending[0].flare = true;
   if (e.code === "KeyG") pending[1].flare = true;
   if (run.phase === "running") {
@@ -113,8 +134,48 @@ el("button").onclick = () => {
 };
 const padFeedback = connect({
   game: "platformer",
-  playing: () => run.phase==="running" && !paused,
+  playing: () => run.phase === "running" && !paused,
   profile: "classic",
+  pause,
+  menu() {
+    if (run.phase === "running" && !paused) return null;
+    const label = paused
+      ? "Resume"
+      : run.phase === "won"
+        ? "New journey"
+        : run.phase === "lost"
+          ? "Retry"
+          : run.save.n
+            ? "Continue"
+            : "Begin";
+    const actions = [[label, start]];
+    if (paused) {
+      actions.push(
+        [
+          "Restart passage",
+          () => {
+            pause();
+            run.startRun(slots());
+          },
+        ],
+        [
+          "Journey menu",
+          () => {
+            pause();
+            run.phase = "ready";
+            cardKey = "";
+          },
+        ],
+      );
+    }
+    return {
+      title: paused
+        ? "Journey paused"
+        : "Emberwick · " +
+          chapters[Math.min(chapters.length - 1, Math.floor(run.save.n / passages))][0],
+      actions,
+    };
+  },
   maxPlayers: 2,
   onJoin(i) {
     connected.add(i);
@@ -127,13 +188,15 @@ const padFeedback = connect({
     sync();
   },
   onInput(i, event, data) {
-    if(event==="pause")return pause();
+    if (event === "pause") return pause();
     const pad = phones[i];
-    if (event === "buttonDown" && data.button === "y") {
+    if (event === "start" && run.phase === "running") {
       pause();
       return;
     }
+    if (paused && event !== "start") return;
     if (run.phase === "running" && event === "buttonDown") {
+      if (data.button === "y") pending[i].attack = true;
       if (data.button === "a") pending[i].jump = true;
       if (data.button === "b") pending[i].boost = true;
       if (data.button === "x") pending[i].flare = true;
@@ -152,7 +215,7 @@ function ui() {
   el("section").hidden = live;
   el("header").hidden = !live;
   el("#message").hidden = !live || run.time >= expires || !!run.boss;
-  el("#coop").textContent = run.players.every(Boolean) ? "P2 · A D / W / F / G" : "2 · Co-op";
+  el("#coop").textContent = run.players.every(Boolean) ? "P2 · A D / W / F / G / H" : "2 · Co-op";
   el("#moves").textContent =
     run.world > 0
       ? "Shift / B · Dash"
@@ -237,7 +300,7 @@ function ui() {
                 " shards    ·    " +
                 run.seals +
                 " seals"
-              : "Five beacons   ·   Solo or co-op   ·   Autosave";
+              : "Hold J / Y for a three-hit attack   ·   E / X to block";
   el("button").textContent =
     (done
       ? "New journey"
@@ -261,6 +324,8 @@ function frame(now) {
   if (carry >= STEP) {
     pending[0] = {};
     pending[1] = {};
+    phones[0] = {};
+    phones[1] = {};
   }
   while (carry >= STEP) {
     run.step(inputs);

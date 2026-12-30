@@ -31,6 +31,14 @@ const play = document.querySelector("#play"),
   mode = document.querySelector("#mode"),
   exit = document.querySelector("#exit"),
   guide = document.querySelector("#guide");
+const levels = ["Club", "Street", "Expert"];
+let difficulty = 0;
+const level = document.querySelector("#level");
+function changeLevel() {
+  difficulty = (difficulty + 1) % levels.length;
+  updateMenu();
+}
+level.onclick = changeLevel;
 let practice = false,
   dummyMode = 0;
 const dummy = document.querySelector("#dummy");
@@ -53,24 +61,26 @@ let players = [player(0), player(1)],
   live = false,
   freeze = 0,
   t = 0,
-  cpu = bot();
+  cpu = bot(difficulty);
 let ko = null;
 const drawInk = ink();
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 let wins = [0, 0],
   breakTime = 0;
 function newPlayer(i) {
-  return player(i, choices[i]);
+  return { ...player(i, choices[i]), human: i === 0 ? !cpuFirst() : !!names[1] };
 }
 function updateMenu() {
   document.querySelector("#arts").textContent =
     "Back + punch · " + choices.map((i) => roster[i].art.name + " — " + roster[i].art.tip).join(" ");
   document.querySelector("#routes").textContent =
-    "Tap punch three times on impact. " +
+    "Tap punch three times in rhythm. You can enter the next punch early. " +
     choices.map((i) => roster[i].name + " — " + roster[i].route + ".").join(" ");
   const duo = !!names[0] && !!names[1];
   if (duo) practice = false;
   mode.textContent = duo ? "Local duel" : practice ? "Practice · R / X" : "Versus CPU · R / X";
+  level.hidden = duo || practice;
+  level.textContent = "CPU · " + levels[difficulty] + " / T";
   mode.disabled = duo;
   picks.forEach((pick, i) => {
     const profile = roster[choices[i]];
@@ -128,6 +138,8 @@ mode.onclick = () => {
 };
 exit.onclick = () => {
   live = false;
+  breakTime = 0;
+  play.hidden = false;
   ko = null;
   freeze = burst = shake = 0;
   main.hidden = false;
@@ -143,7 +155,7 @@ function resetRound() {
   ko = null;
   burst = shake = 0;
   freeze = 0;
-  cpu = bot();
+  cpu = bot(difficulty);
   main.hidden = true;
   document.querySelector("#matchup").hidden = false;
   dummy.hidden = exit.hidden = !practice;
@@ -236,7 +248,8 @@ function keyboard(event) {
         return select(0, map[code] === "right" ? 1 : -1);
       }
       if (code === "KeyQ" || code === "KeyE") return select(1, code === "KeyE" ? 1 : -1);
-      if (code === "KeyR" || code === "KeyT") return mode.click();
+      if (code === "KeyT" && !level.hidden) return changeLevel();
+      if (code === "KeyR") return mode.click();
     }
   }
   if (code === "Space" || code === "Enter") {
@@ -265,6 +278,53 @@ const padFeedback = connect({
   game: "fighter",
   playing: () => live && guide.hidden,
   profile: "classic",
+  pause: toggleGuide,
+  menu(slot) {
+    if (!guide.hidden)
+      return {
+        title: live ? "Fight paused" : "Move list",
+        actions: [
+          [live ? "Resume" : "Back", toggleGuide],
+          ...(live && practice ? [["Dummy · " + dummy.textContent.split(" ·")[0], changeDummy]] : []),
+          ...(live
+            ? [
+                [
+                  "Restart fight",
+                  () => {
+                    toggleGuide();
+                    exit.click();
+                    start();
+                  },
+                ],
+                [
+                  "Fighter selection",
+                  () => {
+                    toggleGuide();
+                    exit.click();
+                  },
+                ],
+              ]
+            : []),
+        ],
+      };
+    if (live) return null;
+    return {
+      title: choices.map((i) => roster[i].name).join(" vs "),
+      actions: [
+        [practice ? "Start practice" : "Fight", start],
+        ["Previous fighter", () => select(slot, -1)],
+        ["Next fighter", () => select(slot, 1)],
+        ...(!names[1 - slot]
+          ? [
+              ["Opponent · " + roster[choices[1 - slot]].name, () => select(1 - slot, 1)],
+              [practice ? "Versus CPU" : "Practice", () => mode.click()],
+              ...(!practice ? [["CPU · " + levels[difficulty], changeLevel]] : []),
+            ]
+          : []),
+        ["Moves", toggleGuide],
+      ],
+    };
+  },
   maxPlayers: 2,
   onJoin: (slot, name) => {
     names[slot] = name || "P" + (slot + 1);
@@ -277,16 +337,17 @@ const padFeedback = connect({
     keys[slot] = {};
   },
   onInput(slot, event, data) {
-    if(event==="guide")return toggleGuide();
+    if (event === "guide") return toggleGuide();
     if (event === "move" && guide.hidden) {
       if (!live && Math.abs(data.x) > 0.5 && !(Math.abs(keys[slot].move) > 0.5))
         select(slot, Math.sign(data.x));
       Object.assign(keys[slot], { move: data.x, down: data.y > 0.5, up: data.y < -0.5 });
     }
-    if (event === "buttonDown" || event === "buttonUp") input(slot, data.button, event === "buttonDown");
+    if (event === "buttonDown" || event === "buttonUp")
+      input(slot, data.button, event === "buttonDown");
     if (event === "start") {
       if (!guide.hidden) return toggleGuide();
-      if (live && practice) exit.click();
+      if (live) toggleGuide();
       else start();
     }
   },
@@ -364,7 +425,7 @@ function impact(rival, blocked, special, kick) {
   if (kind === "sweep" && !blocked) groundHit(rival.x + rival.face * 0.46, 0.83);
   padFeedback.vibrate(defender, blocked ? 14 : special ? [48, 32, 67] : heavy || kick ? 45 : 27);
   padFeedback.vibrate(1 - defender, blocked ? 8 : 16);
-  freeze = blocked ? 0.03 : special ? 0.14 : heavy ? 0.088 : kick ? 0.069 : 0.043;
+  freeze = blocked ? 0.016 : special ? 0.118 : heavy ? 0.071 : kick ? 0.046 : 0.022;
   burst = blocked ? 0.21 : heavy ? 0.38 : kick ? 0.33 : rival.reaction === "jab" ? 0.215 : 0.265;
   shake = blocked ? 0.025 : special ? 0.2 : heavy ? 0.092 : kick ? 0.065 : 0.028;
   flash.position.set(rival.x + rival.face * 0.037, rival.y + 2.16, 0.38);
@@ -523,7 +584,7 @@ function render(dt) {
     const move = { uppercut: "Uppercut", sweep: "Sweep", body: "Body kick", high: "High kick" }[
       f.lastMove
     ];
-    const callout =
+    let callout =
       f.salute > 0.03 || f.fall > 0.85
         ? ""
         : f.parry
@@ -541,8 +602,20 @@ function render(dt) {
                     : f.heat === 100
                       ? "Heat!"
                       : "";
+    const link =
+      f.human &&
+      f.chain &&
+      !f.stun &&
+      f.combo < 3 &&
+      {
+        jab: "Punch → Cross   Kick → Body",
+        cross: "Punch → Finish   Kick → Sweep",
+        body: "Punch → Launch   Kick → Sweep",
+      }[f.lastMove];
     const message = ui.querySelector("b");
+    if (link) callout = link;
     if (message.textContent !== callout) {
+      message.classList.toggle("link", !!link);
       message.classList.toggle("named", callout.includes("·"));
       message.textContent = callout;
       if (callout && !matchMedia("(prefers-reduced-motion: reduce)").matches)

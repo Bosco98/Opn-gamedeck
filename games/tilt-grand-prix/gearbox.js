@@ -29,26 +29,28 @@ export function gearbox(c, input, dt) {
   );
 }
 
-// A blue pad and a drift exit are free bursts. The button spends only
-// while held, with a short lockout on the kick to prevent tap-spamming.
-export function nitro(c, input, dt) {
-  c.kick = Math.max(0, c.kick - dt);
+// Pads and drift exits store a burst. Spend it only with clear road ahead.
+// The normalized boost also drives the camera, so neither snaps on release.
+export function nitro(c, input, dt, clear) {
   c.lock = Math.max(0, c.lock - dt);
-  const held =
-    input.boost &&
-    !c.recover &&
-    c.speed > 4 &&
+  const ready =
+    clear &&
+    !c.rail &&
+    !c.contact &&
+    !input.drift &&
     !input.brake &&
-    c.charge > 0 &&
-    (c.burning || c.charge >= 10);
-  if (held) {
-    if (!c.burning && !c.lock) {
-      c.kick = 0.3;
-      c.lock = 1.25;
-      c.charge -= 7;
-    }
-    c.charge = Math.max(0, c.charge - dt * 34);
+    input.gas > 0.55 &&
+    c.speed > 14 &&
+    Math.abs(c.travel) < 0.12 &&
+    Math.abs(c.steer) < 0.55;
+  if (ready && !c.lock && !c.burst && c.charge >= 75) {
+    c.burst = 1.2;
+    c.charge -= 50;
   }
-  c.burning = !!held;
-  c.boost = Math.max(c.burst, held ? dt : 0);
+  const burning = ready && !c.lock && c.burst > 0;
+  if (burning) c.burst = Math.max(0, c.burst - dt);
+  if (c.burning && !burning) c.lock = c.burst ? 0.55 : 1.4;
+  c.burning = burning;
+  c.boost = burning ? Math.min(1, c.boost + dt * 2.5) : Math.max(0, c.boost - dt * 7);
+  if (input.brake || !input.gas) c.boost = 0;
 }

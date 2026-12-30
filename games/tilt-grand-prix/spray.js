@@ -1,4 +1,5 @@
 import { onWater } from "./drainage.js";
+import { asphalt } from "./road.js";
 import * as T from "three";
 
 // World-space tire particles. Each wheel sheds dust along its path, so an
@@ -77,7 +78,7 @@ export function tireSpray(scene) {
           for (let i = 0; i < samples; i++) {
             const a = (i + Math.random()) / samples;
             const water = onWater(c.distance - 1.43 - (1 - a) * c.speed * dt, x);
-            const dirt = Math.abs(x) > 5.8;
+            const dirt = Math.abs(x) > asphalt - 0.2;
             if (!dirt && !water && !skid) continue;
             const p = pool[cursor++ % count];
             p.pos

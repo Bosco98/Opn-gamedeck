@@ -178,7 +178,7 @@
         letter-spacing: 0;
       }
       .hit {
-        box-shadow: inset 0 0 5vw #ff3c22ac;
+        box-shadow: inset 0 0 2vw #ff8e5260;
       }
       @media (max-width: 580px) {
         #hint {
@@ -269,11 +269,11 @@
       }
       #menu {padding:5vh 5vw;background:linear-gradient(105deg,#061325df,transparent 70%),linear-gradient(transparent 42%,#04101ef2)}
       #modes{display:flex;gap:.5em;align-items:center}
-      #modes button,#pace {font:800 .85em Sans,sans-serif;letter-spacing:.055em;background:#07182fc9;color:white;border:1px solid #c6e1ff55;margin:0;padding:.74em 1.2em;text-transform:uppercase}
+      #modes button,#pace,#transmission {font:800 .85em Sans,sans-serif;letter-spacing:.055em;background:#07182fc9;color:white;border:1px solid #c6e1ff55;margin:0;padding:.74em 1.2em;text-transform:uppercase}
       #modes button[aria-pressed=true]{background:#a6f7ff;color:#07182f}
-      #modes button:hover,#pace:hover{border-color:white}
+      #modes button:hover,#pace:hover,#transmission:hover{border-color:white}
       #description{font-size:.9em; margin:1.6vh 0 2.6vh;letter-spacing:.025em;text-transform:none}
-      #pace{font-size:.84em;margin-left:0;vertical-align:middle}
+      #pace,#transmission{font-size:.84em;margin-left:0;margin-right:.6em;vertical-align:middle}
       #record{color:#abf7ff;letter-spacing:.08em}
       #pause{position:absolute;inset:0;padding:26vh 0;text-align:center;background:#041426bc;text-transform:uppercase}
       .gap{position:absolute;top:3%;left:50%;transform:translateX(-50%);font-size:.82em;letter-spacing:.09em;color:#c4f7ff}
@@ -281,7 +281,7 @@
       .status.running{top:12%;white-space:nowrap}
       @media(max-width:690px){
         #menu{font-size:min(3.1vw,3.5vh)}
-        #modes button,#pace,#second,#start{padding:.7em .83em;margin-right:.35em}
+        #modes button,#pace,#transmission,#second,#start{padding:.7em .83em;margin-right:.35em}
         #modes{gap:.2em}
         #hint{font-size:.82em}
         .gap{top:15%;font-size:.71em}
@@ -309,10 +309,10 @@
       <footer>
         <nav id="modes" aria-label="Race mode"><button>Grand Prix</button><button>Knockout</button><button>Time Attack</button></nav>
         <div id="description"></div>
-        <button id="start">Race ›</button><button id="second">+ PLAYER 2 [2]</button><button id="pace"></button>
+        <button id="start">Race ›</button><button id="second">+ PLAYER 2 [2]</button><button id="pace"></button><button id="transmission" aria-label="Manual gears" aria-pressed="false">Auto [M]</button>
         <div id="hint">
           ← → / B Mode &nbsp; · &nbsp; T / + Track &nbsp; · &nbsp; C / − Rivals &nbsp; · &nbsp; Enter / A Start &nbsp; · &nbsp; P Pause<br>
-          ↑ ↓ Pedals &nbsp; ← → Steer &nbsp; Hold Space / A Nitro &nbsp; X / B Drift &nbsp; Q E / − + Shift<br>Auto until first shift &nbsp; · &nbsp; P2 WASD &nbsp; Shift Nitro &nbsp; F Drift &nbsp; Z C Shift
+          ↑ ↓ Pedals &nbsp; ← → Steer &nbsp; Space / A Auto or Manual &nbsp; X / B Drift &nbsp; Q E / − + Manual shift<br>Auto boost on clear straights &nbsp; · &nbsp; P2 WASD &nbsp; Left Shift Gears &nbsp; F Drift &nbsp; Z C Shift
         </div>
       </footer>
     </section>

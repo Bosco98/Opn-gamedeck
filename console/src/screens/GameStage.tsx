@@ -31,15 +31,15 @@ export function GameStage({ game, curtain, hasPhones, onEject, onIframe }: Props
     fight = game.id === "fighter";
   const sports=game.id==="breakwater";
   const help = sports?"Move to aim · Left A · Right B":race
-    ? "Left gas · Right brake · Both drift · Middle nitro · Scroll shifts"
+    ? "Left gas · Right brake · Both drift · Middle auto/manual · Scroll shifts"
     : fight
       ? "Move to walk, jump or duck · Left punch · Right kick · Middle guard · Wheel skill"
-      : "Move to walk · Left jump · Right dash · Middle flare";
+      : "Move to walk · Left jump · Right dash · Middle shield · Wheel strike";
   const buttons = sports?{y:"Events"}:race
-    ? { a: "Nitro", b: "Drift" }
+    ? { a: "Start / Gears", b: "Drift" }
     : fight
       ? { x: "Guard", y: "Skill" }
-      : { x: "Flare" };
+      : { x: "Shield", y: "Strike" };
   return (
     <>
       <iframe
@@ -58,7 +58,7 @@ export function GameStage({ game, curtain, hasPhones, onEject, onIframe }: Props
           <div className="loading">Inserting {game.title}…</div>
         </div>
       )}
-      <nav className="stage-tools" aria-label="Console controls">
+      <nav className="stage-tools" data-phone={hasPhones} aria-label="Console controls">
         <button onClick={onEject}>‹ Library</button>
         {!curtain && game.origin === location.origin && (
           <>
@@ -94,7 +94,7 @@ export function GameStage({ game, curtain, hasPhones, onEject, onIframe }: Props
       </nav>
       {mouse && <div className="mouse-help">{help}</div>}
       {!curtain && (
-        <div className="stage-hint">{hasPhones ? "P1 · Hold ⌂ to exit" : "Esc or Select · Library"}</div>
+        <div className="stage-hint">{hasPhones ? "Phone · Menu to pause · Library to exit" : "Esc or Select · Library"}</div>
       )}
     </>
   );

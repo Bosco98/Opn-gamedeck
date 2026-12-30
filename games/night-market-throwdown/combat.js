@@ -58,7 +58,75 @@ export function player(id, style = id) {
   };
 }
 
-export function bot() {
+// The club opponent commits to a decision and leaves time to answer.
+// It reads spacing and guard, never a pending attack or buffered input.
+export function bot(level = 0, random = Math.random) {
+  if (level === 2) return tournament();
+  let wait = 0.45,
+    move = {},
+    string,
+    last,
+    attacks = 0,
+    defend = false;
+  return (f, rival, dt) => {
+    if (f.stun || f.knockdown) {
+      // After a combo, Street guards high on recovery. A sweep or a
+      // delayed strike can beat that habit.
+      if (level && rival.combo >= 2) defend = true;
+      string = null;
+      wait = level ? 0.12 : 0.24;
+      return (move = {});
+    }
+    if (level && !f.attack && (f.counter || (f.brace && !f.low))) {
+      if (!f.buffer) press(f, "a");
+      wait = 0.48;
+      return (move = {});
+    }
+    if (defend && !f.launched && Math.abs(f.x - rival.x) < 2.2) {
+      defend = false;
+      wait = 0.42;
+      return (move = { x: true });
+    }
+    if (f.attack?.clean && f.attack !== last) {
+      last = f.attack;
+      if (f.attack.kind === "jab" && random() < (level ? 0.59 : 0.28)) string = f.attack;
+    }
+    if (string && string === f.attack && string.time > 0.17) {
+      press(f, random() < 0.6 ? "a" : "b");
+      string = null;
+      wait = 0.63;
+    }
+    wait -= dt;
+    if (wait > 0 || f.attack) return move;
+    const gap = Math.abs(f.x - rival.x);
+    move = {};
+    wait = 0.22 + random() * 0.13;
+    if (gap > 2.18) {
+      move.move = f.face * (gap > 3 ? 0.82 : 0.47);
+    } else if (rival.knockdown || attacks >= (level ? 3 : 2)) {
+      attacks = 0;
+      move.move = -0.48 * f.face;
+      wait = 0.32;
+    } else {
+      const roll = random();
+      if (roll < (level ? 0.27 : 0.18)) {
+        move.x = true;
+        move.down = random() < 0.2;
+      } else if (roll < 0.36) {
+        move.move = gap < 1.85 ? -0.4 * f.face : 0.44 * f.face;
+      } else {
+        attacks++;
+        if (roll > 0.92 && !f.skillTime) press(f, "y");
+        else if (level && rival.guard && !rival.low && roll > 0.68) press(f, "b", { down: true });
+        else if (gap > 1.89 || roll > 0.7) press(f, "b");
+        else press(f, "a");
+        wait = (level ? 0.44 : 0.65) + random() * 0.23;
+      }
+    }
+    return move;
+  };
+}
+function tournament() {
   let lastJab,
     answered = false,
     thought = Math.random() * 0.16,
@@ -228,6 +296,12 @@ export function press(f, key, keys = {}) {
     }
     if (key === "y" && f.skillTime && f.heat < 100) return;
     if (f.knockdown > 0.13 || f.stun > 0.23) return;
+    // Store one extra deliberate tap through hit stop. Only a landed
+    // strike can spend it. Blocking, missing and taking a hit clear it.
+    if (f.human && f.buffer && key !== "y" && f.intent !== "y") {
+      f.nextTap ??= key;
+      return;
+    }
     const direction = (keys.move || 0) * f.face;
     f.command =
       key === "a" && direction < -0.5
@@ -243,7 +317,7 @@ export function press(f, key, keys = {}) {
                 : "";
     f.intent = key;
     // A hit confirm has a wider input window than a missed attack.
-    f.buffer = f.attack?.hit ? 0.24 : 0.15;
+    f.buffer = f.human && f.attack ? 0.32 : f.attack?.hit ? 0.24 : 0.15;
   }
 }
 
@@ -268,7 +342,12 @@ function announce(f, text, duration = 0.58) {
 function selectMove(f, key) {
   if (key === "y") return "heat";
   if (key === "a" && f.counter) return "hook";
-  if (f.buffer && f.command) return f.command;
+  if (
+    f.buffer &&
+    f.command &&
+    !(f.human && f.combo && f.command === "uppercut" && ["jab", "cross"].includes(f.lastMove))
+  )
+    return f.command;
   if (f.lastMove === "body" && key === "b") return "sweep";
   if (f.lastMove === "body" && key === "a") return "uppercut";
   if (f.lastMove === "cross" && key === "a" && f.buffer) return roster[f.style].ender;
@@ -369,6 +448,16 @@ function advance(f, rival, keys, dt) {
     "jabPressure",
   ])
     f[key] = Math.max(0, f[key] - dt);
+  if (
+    f.nextTap &&
+    (keys.x || f.stun || f.knockdown || (!f.attack && !f.buffer) || (f.attack?.hit && !f.attack.clean))
+  )
+    f.nextTap = null;
+  if (f.nextTap && f.attack?.clean && !f.buffer) {
+    const key = f.nextTap;
+    f.nextTap = null;
+    press(f, key);
+  }
   if (!f.chain) {
     f.combo = 0;
     f.lastMove = "";
@@ -475,8 +564,10 @@ function advance(f, rival, keys, dt) {
         ? f.attack.duration - 0.055
         : f.attack.start + 0.085
       : f.attack.duration;
-    if (f.attack.time >= recovery) f.attack = null;
-    else return;
+    if (f.attack.time >= recovery) {
+      if (!f.attack.clean) f.nextTap = null;
+      f.attack = null;
+    } else return;
   }
   if (f.dodge) return;
   f.face = rival.x > f.x ? 1 : -1;
@@ -518,7 +609,7 @@ function advance(f, rival, keys, dt) {
     // Brake quickly on release and plant before changing direction.
     const axis = Math.max(-1, Math.min(1, keys.move || 0));
     const target = axis * roster[f.style].walk * (axis * f.face < 0 ? 0.76 : 1);
-    const change = dt * (pace * target <= 0 ? 96 : 62);
+    const change = dt * (pace * target <= 0 ? 66 : 40);
     f.pace = pace + Math.max(-change, Math.min(change, target - pace));
     f.walk = Math.abs(f.pace) / roster[f.style].walk;
     f.x = clamp(f.x + f.pace * dt);
@@ -612,6 +703,7 @@ function hit(f, rival, attack, impact) {
     f.combo++;
     f.score += (f.combo - 1) * 35;
     f.chain = kind === "body" ? 0.61 : f.combo >= 3 || kick ? 0.45 : 0.57;
+    if (f.human && f.combo < 3 && ["jab", "cross", "body"].includes(kind)) f.chain += 0.14;
     f.heat = Math.min(100, f.heat + (special ? 0 : kick ? 24 : 18));
     rival.heat = Math.min(100, rival.heat + 10);
     rival.reaction = kind === "uppercut" || kind === "high" || special ? "launch" : kind;

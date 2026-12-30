@@ -1,3 +1,4 @@
+import { roadOffset, extra } from "./road.js";
 import * as T from "three";
 import { track, length } from "./circuit.js";
 
@@ -5,7 +6,7 @@ import { track, length } from "./circuit.js";
 export function roadside(scene, port) {
   const sets = [[], []];
   function beam(at, x, y, width, height, depth, color, lit = false, tilt = 0) {
-    const { p, dir } = track(at, x, y);
+    const { p, dir } = track(at, roadOffset(x), y);
     const rotation = new T.Quaternion().setFromEuler(
       new T.Euler(0, Math.atan2(-dir.x, -dir.z), tilt, "YXZ"),
     );
@@ -60,7 +61,7 @@ export function roadside(scene, port) {
         beam(s, side * 7.8, 3.8, 0.75, 8, 0.69, 0x475163);
         beam(s, side * 6.6, 7.38, 1.42, 0.24, 0.37, port ? 0xff682d : 0x8bfaff, true);
       }
-      beam(s, 0, 8, 17, 0.87, port ? 1.6 : 7.5, port ? 0x364761 : 0x8198af);
+      beam(s, 0, 8, 17 + extra * 2, 0.87, port ? 1.6 : 7.5, port ? 0x364761 : 0x8198af);
     }
   }
   sets.forEach((list, i) => {

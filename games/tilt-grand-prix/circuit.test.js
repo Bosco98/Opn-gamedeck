@@ -5,7 +5,7 @@ import { Race, modes } from "./events.js";
 import { selectRoute, bend, grid, step, rank, track, length, pads } from "./circuit.js";
 
 const dt = 1 / 120;
-const throttle = { turn: 0, gas: 1, brake: 0, boost: false };
+const throttle = { turn: 0, gas: 1, brake: 0 };
 
 test("each racer has a distinct place on the grid and after tied finishes", () => {
   const cars = grid();
@@ -31,7 +31,8 @@ test("drafting charges faster and a single pad crossing grants only one bonus", 
   [c.distance, c.lane] = pads[0];
   c.charge = 0;
   for (let i = 1; i < 10; i++) step(cars, [throttle], dt * i, dt);
-  assert.ok(c.boost > 1);
+  assert.equal(c.boost, 0);
+  assert.equal(c.burst, 1.2);
   assert.ok(c.charge >= 35 && c.charge < 36);
 });
 
@@ -88,12 +89,16 @@ test("a close pass earns charge once per rival per lap, contact cancels it", () 
 test("a glancing scrape preserves momentum, a square impact slows the car", () => {
   for (const offset of [0, 1.8]) {
     const cars = grid().slice(0, 2);
-    Object.assign(cars[0], { speed: 40, lane: 0 });
-    Object.assign(cars[1], { speed: 30, lane: offset, distance: 4.6 });
+    Object.assign(cars[0], { speed: 40, gear: 4, lane: 0 });
+    Object.assign(cars[1], { speed: 30, gear: 3, lane: offset, distance: 4.45 });
     step(cars, [throttle, throttle], 1, dt);
     assert.ok(cars[0].contact > 0);
     assert.equal(cars[0].speed > 39, offset > 0);
-    assert.ok(Math.abs(cars[0].lane - cars[1].lane) >= 2.3);
+    assert.ok(cars[0].speed > 36);
+    assert.ok(Math.abs(cars[0].lane) < 0.03);
+    for (let i = 0; i < 60; i++) step(cars, [throttle, throttle], 1 + i * dt, dt);
+    assert.ok(Math.abs(cars[0].lane - cars[1].lane) >= 2.1);
+    assert.ok(cars[0].speed > 36);
   }
 });
 
@@ -108,8 +113,7 @@ function driver(player) {
       0.48 * (heading - travel)) /
     steerLock(speed);
   const turn = Math.abs(wheel) > 0.43 ? Math.sign(wheel) : 0;
-  const boost = !brake && sharp < 0.008 && player.charge > 25;
-  return { ...throttle, turn, brake, boost };
+  return { ...throttle, turn, brake };
 }
 test("each course loops and times twelve sectors against the saved record", () => {
   try {
@@ -134,4 +138,49 @@ test("each course loops and times twelve sectors against the saved record", () =
   } finally {
     selectRoute(0);
   }
+});
+
+test("six-car races leave passing room on every course at full throttle", () => {
+  try {
+    for (const route of [0, 1, 2]) {
+      selectRoute(route);
+      const cars = grid(),
+        player = cars[0];
+      let input = throttle,
+        contacts = 0,
+        peakLoss = 0;
+      for (let i = 1; i <= 120 * 120 && !player.finish; i++) {
+        if (i % 18 === 0) input = { ...driver(player), brake: 0 };
+        const { speed, contact } = player;
+        step(cars, [input], i * dt, dt);
+        if (!contact && player.contact) contacts++;
+        peakLoss = Math.max(peakLoss, speed - player.speed);
+      }
+      assert.ok(player.finish, "Did not finish track " + route);
+      assert.ok(contacts < 9, "Crowded track " + route + ": " + contacts);
+      assert.ok(peakLoss < 5, "Abrupt speed loss " + peakLoss);
+    }
+  } finally {
+    selectRoute(0);
+  }
+});
+
+test("a slower car cannot spin the player at the lap seam", () => {
+  const cars = grid().slice(0, 2);
+  Object.assign(cars[0], { distance: length - 2, speed: 55, lane: 1 });
+  Object.assign(cars[1], { distance: 2, speed: 16, lane: 1 });
+  step(cars, [throttle, throttle], dt, dt);
+  assert.ok(cars[0].speed >= 50.9 && cars[0].contact);
+  assert.ok(Math.abs(cars[0].yaw) < 0.01 && Math.abs(cars[0].lane - 1) < 0.03);
+});
+
+test("a high speed approach separates before the cars pass side by side", () => {
+  const cars = grid().slice(0, 2);
+  Object.assign(cars[0], { lane: 0, speed: 65, gear: 6 });
+  Object.assign(cars[1], { lane: 0, speed: 0, distance: 5 });
+  for (let i = 1; i < 30 && cars[0].distance < cars[1].distance; i++)
+    step(cars, [throttle, { ...throttle, gas: 0 }], i * dt, dt);
+  assert.ok(cars[0].distance > cars[1].distance);
+  assert.ok(Math.abs(cars[0].lane - cars[1].lane) > 2);
+  assert.ok(cars[0].speed > 57);
 });

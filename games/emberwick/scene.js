@@ -198,7 +198,7 @@ function placeBeacons(stones, meshes) {
       if (s.kind !== "fire" && s.kind !== "goal") continue;
       const base = model.clone();
       base.position.set(s.center - s.x, 0, -0.34);
-      if(s.kind==="goal")lastBeacon=base;
+      if (s.kind === "goal") lastBeacon = base;
       meshes[s.id].add(base);
     }
   });
@@ -246,13 +246,32 @@ export function draw(run, t, dt) {
     bg.drawImage(sky, -center * 0.52, -39, 820, 421);
     bg.globalAlpha = 1;
   }
-  if(lastBeacon)lastBeacon.visible=!run.boss;
-  if(run.phase==="won"){
-    const dawn=bg.createLinearGradient(0,0,0,300);
-    dawn.addColorStop(0,"#cf46994a");
-    dawn.addColorStop(1,"#ffb24ec4");
-    bg.fillStyle=dawn;
-    bg.fillRect(0,0,W,H);
+  // Shift the sky and the weather as the route leaves the river.
+  const weather = {
+    orchard: ["#72468255", "#ffc4a5"],
+    patrol: ["#9c233f55", "#ff7342"],
+    steps: ["#254bae44", "#bce6ff"],
+    chase: ["#40012077", "#fd506c"],
+    garden: ["#09583955", "#bbff6c"],
+    lift: ["#00496a66", "#75e5ff"],
+    embers: ["#97390c55", "#ffbd66"],
+  }[run.mode];
+  if (weather) {
+    box(bg, 0, 0, W, H, weather[0]);
+    const rain = run.mode === "steps" || run.mode === "chase";
+    for (let i = 0; i < 90; i++) {
+      const x = (i * 197 + W - ((center * 2) % W) + Math.sin(i + t) * 11) % W;
+      const y = (i * 51 + t * (rain ? 149 : 11)) % H;
+      box(bg, x, y, rain ? 1 : 3, rain ? 10 : 2, weather[1] + "80");
+    }
+  }
+  if (lastBeacon) lastBeacon.visible = !run.boss;
+  if (run.phase === "won") {
+    const dawn = bg.createLinearGradient(0, 0, 0, 300);
+    dawn.addColorStop(0, "#cf46994a");
+    dawn.addColorStop(1, "#ffb24ec4");
+    bg.fillStyle = dawn;
+    bg.fillRect(0, 0, W, H);
   }
   updateGuardian(run);
   // Dolly back just enough to keep two players in view.
@@ -349,6 +368,39 @@ export function draw(run, t, dt) {
       );
   }
   drawQuests(run, t, X, Y, rect, aura);
+  if (!run.boss) {
+    const guide = run.players.find((p) => p && p.x === lead);
+    run.cages
+      ?.filter((f) => f.dead)
+      .forEach((f, i) => {
+        const x = X(lead - (i + 1) * 0.72 * guide.face),
+          y = Y(guide.y + 1.9 + 0.22 * Math.sin(t * 5 + i));
+        aura(x, y, 20, "#ff9f16a0");
+        rect(x - 2, y - 3, 5, 7, "#ffeb89");
+      });
+  }
+  for (const p of run.players)
+    if (p?.slash) {
+      const u = 1 - p.slash / 0.21,
+        heavy = p.combo === 3;
+      ink.save();
+      ink.translate(X(p.x, p.y), Y(p.y + 1));
+      ink.scale(p.swing, p.combo === 2 ? -1 : 1);
+      ink.globalAlpha = Math.min(1, p.slash * 18);
+      const radius = (X(p.x + 1, p.y) - X(p.x, p.y)) * (heavy ? 3 : 2.45);
+      for (const [color, width] of [
+        ["#ff67106e", 14],
+        ["#ffaf39", 6],
+        ["#fffcd7", 2],
+      ]) {
+        ink.strokeStyle = color;
+        ink.lineWidth = width;
+        ink.beginPath();
+        ink.arc(0, 0, radius, -1.3 + u * 1.65, -0.54 + u * 1.9);
+        ink.stroke();
+      }
+      ink.restore();
+    }
   drawDebris(ink, X, Y, dt);
   // Keep both faces readable when one runner overlaps the other's scarf.
   for (const p of run.players) if (p) scarf(p, X(p.x, p.y), Y(p.y + 1.08) + 20, t);

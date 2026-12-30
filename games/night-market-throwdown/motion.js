@@ -43,8 +43,10 @@ export function phases(a) {
 
 export function movement(stance = 0.51) {
   let prev, face, x, guard, dodge, hurt, land, air, stride, velocity, follow;
+  let hipTurn, shoulderTurn;
   let feet, lastAttack, release, next, twist, recoil, landingAge;
   function reset(f) {
+    hipTurn = shoulderTurn = 0;
     lastAttack = null;
     release = 0;
     recoil = twist = 0;
@@ -71,6 +73,11 @@ export function movement(stance = 0.51) {
     const dx = (f.x - x) * f.face;
     x = f.x;
     const ease = (value, target, rate) => lerp(value, target, 1 - Math.exp(-dt * rate));
+    // Preserve body rotation when a new attack cancels the previous
+    // recovery. The fist still follows the exact contact clock.
+    const side = lastAttack?.side ?? 1;
+    hipTurn = ease(hipTurn, action.hip * side, 46);
+    shoulderTurn = ease(shoulderTurn, lastAttack?.kick ? 0 : action.chest * side, 50);
     guard = ease(guard, +f.guard, 27);
     dodge = ease(dodge, smoothstep(f.dodge, 0, 0.14), 22);
     hurt = ease(hurt, smoothstep(f.stun, 0, 0.118), f.stun > 0.12 ? 38 : 19);
@@ -119,7 +126,7 @@ export function movement(stance = 0.51) {
       if (running || Math.abs(delta(step)) > 0.125) {
         step.age = 0.0001;
         step.from = step.anchor;
-        step.rate = running ? 6.5 + 4.9 * Math.abs(travel) : 8.7;
+        step.rate = running ? 6.1 + 4.6 * Math.abs(travel) : 7.1;
         const endX = running
           ? -step.side * (stance - 0.15) + (travel * 6.4) / step.rate
           : -step.side * stance;
@@ -134,14 +141,16 @@ export function movement(stance = 0.51) {
           foot.to = ease(foot.to, x - face * foot.side * stance, 32);
         }
         foot.anchor = lerp(foot.from, foot.to, smoothstep(foot.age, 0, 1));
-        foot.lift = Math.sin(Math.PI * foot.age) * (0.075 + strideSpeed * 0.105);
+        foot.lift = Math.sin(Math.PI * foot.age) * (0.064 + strideSpeed * 0.083);
         if (foot.age === 1) foot.age = 0;
       }
       foot.x = (foot.anchor - x) * face;
     }
-    stride = feet[0].lift - feet[1].lift;
+    stride = ease(stride, feet[0].lift - feet[1].lift, 28);
     return {
       action,
+      hipTurn,
+      shoulderTurn,
       attack: lastAttack,
       feet,
       guard,

@@ -11,7 +11,7 @@ export const chapters = [
   [
     "The Last Lantern",
     "Marn",
-    "The Wind King blew out a thousand lanterns. You survived in my bell jar, Wick. Take my scarf. Find the five beacons.",
+    "Wick, the Wind King trapped our ferry lights. The children are still out on the river. Break the three guards and bring the lights home.",
   ],
   [
     "Ashfield",

@@ -1,3 +1,4 @@
+import { roadOffset } from "./road.js";
 import { startRace, drive, finishRace } from "./audio.js";
 import { Race, modes, tick as dt } from "./events.js";
 import * as T from "three";
@@ -51,7 +52,7 @@ function loadTrack(index) {
     const dome = scenery(group);
     const markers = [];
     for (let s = 0; s < length; s += 20)
-      for (const side of [-1, 1]) markers.push(track(s, 6.86 * side).p);
+      for (const side of [-1, 1]) markers.push(track(s, roadOffset(6.86 * side)).p);
     addMarkers(group, markers);
     scene.add(group);
     landscapes[index] = { group, dome };
@@ -165,7 +166,7 @@ const views = [0, 1].map((i) => {
           '" stroke="white" stroke-width="3"/>',
       )
       .join("") +
-    '</svg><div class="turbo">BOOST<div class="rail"><div class="fill"></div></div></div><div class="speed"></div><div class="status"></div>';
+    '</svg><div class="turbo">AUTO BOOST<div class="rail"><div class="fill"></div></div></div><div class="speed"></div><div class="status"></div>';
   document.querySelector("#hud").append(div);
   div.hidden = true;
   return {
@@ -189,14 +190,28 @@ window.addEventListener("resize", resize);
 
 const keys = new Set(),
   phones = new Set();
-const blank = () => ({ turn: 0, gas: 0, brake: 0, boost: false, drift: false, manual: false, shift: 0 });
+const blank = () => ({ turn: 0, gas: 0, brake: 0, drift: false, manual: false, shift: 0 });
 const controls = [blank(), blank()];
+const transmission = document.querySelector("#transmission");
+let manualStart = false;
+function toggleGears(slot) {
+  if (phase !== "race") {
+    manualStart = !manualStart;
+    transmission.textContent = (manualStart ? "Manual" : "Auto") + "  [M]";
+    transmission.setAttribute("aria-pressed", String(manualStart));
+  } else if (slot < players && !paused) {
+    const p = controls[slot];
+    p.manual = !p.manual;
+    p.shift = 0;
+  }
+}
+transmission.onclick = () => toggleGears(0);
 function input(slot) {
   if (slot === 0 && players === 2 && phones.has(1) && !phones.has(0) && !duo) return undefined;
   const k =
     slot === 0
-      ? ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"]
-      : ["KeyA", "KeyD", "KeyW", "KeyS", "ShiftLeft"];
+      ? ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]
+      : ["KeyA", "KeyD", "KeyW", "KeyS"];
   const p = controls[slot];
   return {
     turn: Number(keys.has(k[1])) - Number(keys.has(k[0])) || p.turn,
@@ -205,7 +220,6 @@ function input(slot) {
     manual: p.manual,
     shift: p.shift,
     drift: keys.has(slot === 0 ? "KeyX" : "KeyF") || p.drift,
-    boost: keys.has(k[4]) || p.boost,
   };
 }
 function updateSecond() {
@@ -244,7 +258,7 @@ function begin() {
   startRace();
   players = duo || phones.has(1) ? 2 : 1;
   for (const p of controls) {
-    p.manual = false;
+    p.manual = manualStart;
     p.shift = 0;
   }
   race = new Race(modes[selection], players, pace);
@@ -263,8 +277,7 @@ function begin() {
 function paddle(slot, dir) {
   if (phase !== "race" || paused || slot >= players || time < 0) return;
   const p = controls[slot];
-  p.manual = true;
-  p.shift = dir;
+  if (p.manual) p.shift = dir;
 }
 start.onclick = () => {
   begin();
@@ -276,6 +289,7 @@ window.addEventListener("keydown", (e) => {
       "Enter",
       "Digit2",
       "KeyX",
+      "KeyM",
       "KeyF",
       "KeyC",
       "KeyP",
@@ -298,6 +312,10 @@ window.addEventListener("keydown", (e) => {
     return;
   e.preventDefault();
   if (e.repeat) return;
+  if (e.code === "KeyM" || (phase === "race" && ["Space","ShiftLeft"].includes(e.code))) {
+    toggleGears(e.code === "ShiftLeft" ? 1 : 0);
+    return;
+  }
   if (phase === "race" && e.code === "KeyP") {
     togglePause();
     return;
@@ -326,7 +344,7 @@ window.addEventListener("keydown", (e) => {
   }
   keys.add(e.code);
   if (e.code === "Digit2" && phase !== "race") second.click();
-  if (["Enter", "Space"].includes(e.code)) {
+  if (["Enter"].includes(e.code)) {
     begin();
   }
 });
@@ -336,6 +354,24 @@ const padFeedback = connect({
   game: "racing",
   playing: () => phase==="race",
   profile: "tilt",
+  pause: togglePause,
+  menu(slot) {
+    if (phase === "race") return paused ? {
+      title: "Race paused",
+      actions: [["Resume", togglePause], ["Restart race", () => { quit(); begin(); }], ["Race menu", quit]],
+    } : null;
+    return {
+      title: routes[routeIndex].name + " · " + modes[selection].name,
+      actions: [
+        [phase === "results" ? "Race again" : "Start race", begin],
+        ["Next track", nextCourse],
+        ["Gears · " + (manualStart ? "Manual" : "Auto"), () => toggleGears(slot)],
+        ...modes.map((mode,i) => [mode.name, () => choose(i)]),
+        ...(selection === 2 ? [] : [["Rivals · " + levels[pace], changePace]]),
+        ...(second.disabled ? [] : [[duo ? "Remove P2" : "Add P2", () => second.click()]])
+      ],
+    };
+  },
   maxPlayers: 2,
   onJoin(slot) {
     phones.add(slot);
@@ -375,9 +411,8 @@ const padFeedback = connect({
     if (event === "start" && phase === "race") togglePause();
     if (event === "buttonDown" && data.button === "a") {
       if (phase !== "race") begin();
-      else p.boost = true;
+      else toggleGears(slot);
     }
-    if (event === "buttonUp" && data.button === "a") p.boost = false;
   },
 });
 
@@ -464,20 +499,19 @@ function guidance(c) {
         : clock(c.splits.at(-1) ?? c.lapTimes.at(-1)))
     );
   }
-  if (c.burning) return "Nitro";
-  if (c.shiftTime && c.perfect) return "Clean shift";
+  if (c.burning) return "Auto boost";
+  if (controls[c.id].manual && c.shiftTime && c.perfect) return "Clean shift";
   if (c.rpm > 0.93 && controls[c.id].manual && c.gear < 6) return "Shift up";
   if (c.understeer) return "Ease off";
   if (c.wet) return "Low grip";
   if (c.drifting) return c.slide > 1.08 ? "Release now" : c.slide >= 0.32 ? "Drift ready" : "Sliding";
-  if (c.bank) return "Drift boost";
+  if (c.bank) return "Drift banked";
   if (c.pass) return "Clean pass +15";
-  if (c.boost) return "Boost";
   if (c.slip) return "Drafting";
   if (race.deadline < Infinity) return Math.ceil(race.deadline - time) + "s left";
   const bendAhead = bend(c.distance + Math.max(11, c.speed * 0.8));
   if (Math.abs(bendAhead) > 0.013) return bendAhead < 0 ? "‹  Tight left" : "Tight right  ›";
-  return "";
+  return c.burst && !c.boost ? "Boost ready" : "";
 }
 function showHud(v, c) {
   // Only pulse on contact or boost onset, even if an effect lasts several frames.
@@ -504,7 +538,7 @@ function showHud(v, c) {
       "</small>";
   v.speed.innerHTML =
     '<span class="gear">' +
-    (controls[c.id].manual ? "M" : "A") +
+    (controls[c.id].manual ? "M " : "AUTO ") +
     c.gear +
     "</span> <b>" +
     Math.round(c.speed * 3.6) +
@@ -546,7 +580,7 @@ function render(delta) {
   models.forEach((m, i) => {
     m.visible = !!cars[i] && !cars[i].out;
   });
-  const braking = controls.map((p) => p?.brake || p?.drift);
+  const braking = cars.map(c => c.braking || false);
   for (const c of cars) {
     const model = models[c.id],
       { p, dir } = track(c.distance, c.lane, 0.027);
@@ -577,15 +611,15 @@ function render(delta) {
     // Trail the car slightly around corners so the player can see the next apex.
     const ahead = track(c.distance + 12, c.lane);
     const turn = ahead.dir.dot(right);
-    const kick = race && c.boost ? c.kick / 0.3 : 0;
+    const boost = race ? c.boost : 0;
     v.chase ??= 0;
     v.chase += ((race ? c.heading * 0.38 + c.travel * 0.62 : 0) - v.chase) * Math.min(1, delta * 6);
-    const dist = race ? 6.98 + kick * 1.18 : 6.29;
+    const dist = race ? 7.28 + boost * 0.27 : 6.29;
     camera.position
       .copy(p)
       .addScaledVector(dir, -dist)
       .addScaledVector(right, race ? -v.chase * 4.6 - turn * 0.81 : -3.39);
-    camera.position.y += race ? 2.29 - 0.004 * c.speed : 1.28;
+    camera.position.y += race ? 2.56 - 0.002 * c.speed : 1.28;
     const target = p
       .clone()
       .addScaledVector(dir, race ? 8 : 2)
@@ -595,7 +629,7 @@ function render(delta) {
     if (race) camera.rotateZ(-turn * 0.075 - c.steer * 0.022);
     camera.aspect = w / h;
     camera.fov +=
-      ((race ? (c.boost ? 64 + kick * 6 : 46 + c.speed * 0.16) : 50) +
+      ((race ? (48 + c.speed * 0.14 + boost * 3) : 50) +
         Math.max(0, 1 - w / h) * 32 -
         camera.fov) *
       Math.min(1, delta * 7);

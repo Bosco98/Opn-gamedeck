@@ -209,6 +209,7 @@ export function fighter(style) {
     shadow.material.opacity = 0.86 / (1 + 2.8 * f.y);
     const shift =
       0.042 * Math.cos(rhythm) +
+      0.17 * stride +
       0.056 * velocity +
       (jab ? 0.058 : 0.114) * hip -
       (sweep ? 0.16 : 0.09) * load +
@@ -227,7 +228,7 @@ export function fighter(style) {
       (f.reaction === "sweep" ? 0.36 : 0.067) * recoil +
       (sweep ? -0.35 : body ? 0.04 : 0.17) * chamber -
       0.204 * Math.abs(stride);
-    hips.rotation.set(0, -0.39 + 0.51 * hip * sideOfStrike, 0.042 * stride + 0.097 * chamber, "ZXY");
+    hips.rotation.set(0, -0.39 + 0.51 * state.hipTurn, 0.19 * stride + 0.097 * chamber, "ZXY");
     const socket = (side) => v(0, 0, side * (id ? 0.128 : 0.107)).applyQuaternion(hips.quaternion);
     // Sink the pelvis if an extended stride would otherwise pull a shoe upward.
     for (const foot of feet) {
@@ -245,7 +246,7 @@ export function fighter(style) {
     hips.position.set(shift, height, 0).lerp(v(0, 0.225, 0), fall);
     hips.rotation.z = lerp(hips.rotation.z, 1.5, fall);
     hips.updateMatrix();
-    const wind = attack?.kick ? 0 : turn * sideOfStrike;
+    const wind = state.shoulderTurn;
     const twist =
       (id ? 0.49 : 0.62) -
       (jab ? 0.37 : hook ? 1.38 : 0.97) * wind +
@@ -268,7 +269,7 @@ export function fighter(style) {
     chest.position.copy(hips.position);
     chest.position.x += 0.045 * (velocity - follow) + 0.025 * turn;
     chest.rotation.set(
-      0.073 * wind,
+      0.073 * wind - 0.17 * stride,
       -lerp(twist, 1.09, salute) * (1 - fall),
       lerp(lerp(lean, 0, salute), 1.5, fall),
       "ZXY",
@@ -322,8 +323,12 @@ export function fighter(style) {
         // Mei holds a long lead guard. Kai fights from a narrower boxing shell.
         const offset = id ? (back ? 0.569 : 0.786) : back ? 0.549 : 0.827;
         target = v(
-          shift + offset - 0.14 * stride * side,
-          height + form.shoulder + (back ? (id ? 0.026 : 0.008) : id ? 0.039 : -0.047) + rise,
+          shift + offset - 0.52 * stride * side + 0.064 * (follow - velocity),
+          height +
+            form.shoulder +
+            (back ? (id ? 0.026 : 0.008) : id ? 0.039 : -0.047) +
+            rise +
+            0.21 * stride * side,
           side * 0.167,
         );
         target.lerp(v(shift + 0.578, height + form.shoulder + 0.17, side * 0.177), guard);

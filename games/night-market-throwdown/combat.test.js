@@ -214,3 +214,28 @@ test("walking accelerates, reverses and stops without drifting", () => {
   frames(20);
   assert.equal(a.x, x);
 });
+
+test("three taps link at fast, moderate and delayed intervals", () => {
+  for (const spacing of [10, 21, 34, 42]) {
+    const { a, frames, impacts } = match();
+    a.human = true;
+    for (let i = 0; i < 3; i++) {
+      press(a, "a");
+      frames(spacing);
+    }
+    frames(70);
+    assert.equal(impacts.length, 3);
+  }
+});
+
+test("blocking clears the extra queued combo tap", () => {
+  const { a, frames } = match();
+  a.human = true;
+  press(a, "a");
+  frames(3, {}, { x: true });
+  press(a, "a");
+  press(a, "b");
+  assert.equal(a.nextTap, "b");
+  frames(24, {}, { x: true });
+  assert.ok(!a.nextTap);
+});
