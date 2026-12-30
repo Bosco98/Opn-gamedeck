@@ -166,13 +166,15 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
       horizontal: ["Flick ↔", "Hold A to lock. Flick sideways. Release to cancel."],
       underarm: [
         stroke?.dipped ? "Lift to roll ↑" : "Dip ↓",
-        "Hold A. Dip, then flick up. Turn your wrist for hook.",
+        lateral
+          ? "Slide to line up. Hold A, dip and flick up. Twist for hook."
+          : "Hold A. Dip, then flick up. Turn your wrist for hook.",
       ],
       paddle: ["Sweep ↔", "Hold A at the bounce. Sweep toward a corner. Brush up for topspin."],
     };
     const [cue, help] = cues[strokeAxis];
     action.textContent = stroke ? cue : "A · Hold to lock";
-    find(".oc-help").textContent = lateral
+    find(".oc-help").textContent = lateral && strokeAxis === "paddle"
       ? "Move sideways. Hold A to plant the paddle, then flick left or right."
       : help;
   }
@@ -492,7 +494,7 @@ function render(root: HTMLElement, ctx: RenderContext<MotionEvents>) {
       return;
     }
     // Keep calibrated angular tracking for the swing only. Turning or
-    // pointing the phone never sets the paddle position.
+    // pointing the phone never sets the lateral position.
     if (lateral) return;
     const dx = steering ? rollAngle(e.beta, e.gamma, rot) - roll : rawX;
     const dy = pitch ? rawY : 0;

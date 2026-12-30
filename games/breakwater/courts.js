@@ -10,7 +10,7 @@ export const tips = {
   tennis:
     "Slide the phone left or right. Hold A, then flick at the bounce. With buttons, tap A to hit and B to aim.",
   bowling:
-    "Line up. Hold A, dip the phone and flick up. Turn your wrist for hook. With buttons, tap A and steer.",
+    "Slide the phone sideways. Hold A, dip and flick up. Twist for hook. With buttons, tap A and steer.",
 };
 const cream = 0xfff2d1,
   navy = 0x102744,
@@ -699,7 +699,7 @@ export function bowling({ scene, camera, fx, note, finish }) {
         ? i.locked
           ? "Line locked · Dip then flick up"
           : i.flickMode
-            ? "Line up · Hold A"
+            ? "Slide to line up · Hold A"
             : "← → Line up · Tap A to bowl"
         : gutter
           ? "Gutter"

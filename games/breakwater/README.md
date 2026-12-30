@@ -7,20 +7,20 @@ Choose Breakwater in OpenDeck. Select a sport and press A to start. Each attempt
 1. Open the deck over HTTPS. Select **Connect phone** and scan the code.
 2. Select Breakwater. Hold the phone securely in one hand. Use the touch stick to choose a sport.
 3. Tap **Enable motion**. Allow motion access. Keep your usual grip throughout setup.
-4. For Table tennis, use the slide setup below. For other sports, point at the center of the TV and tap **Set center**. Follow the target to the left edge and the top edge. Tap the large button at each position.
+4. For Bowling and Table tennis, use the slide setup below. For other sports, point at the center of the TV and tap **Set center**. Follow the target to the left edge and the top edge. Tap the large button at each position.
 5. Return to the center and tap **Finish setup**. Tap **Center** to repeat setup. The round stops during setup.
 
 **Steady** gives the finest control. Tap it for **Normal** or **Sensitive**. The game calculates a direction from the orientation of your phone. It does not use the camera. If heading data is unavailable, tilt the phone instead. Select **Use touch** if you cannot complete setup.
 
-Roll your wrist to steer in Gliding, Powerboat, Wakeboard, Canoeing and Cycling. In Gliding, point up to climb. In Table tennis, move the phone sideways. In the remaining sports, point to aim or move. The game adjusts sensitivity for each sport.
+Roll your wrist to steer in Gliding, Powerboat, Wakeboard, Canoeing and Cycling. In Gliding, point up to climb. In Bowling and Table tennis, move the phone sideways. In the remaining sports, point to aim or move. The game adjusts sensitivity for each sport.
 
 In Golf and Flying disc, point first. Hold **A** to lock the guide. Make a short vertical flick for golf or a sideways flick for the disc. Release A without a flick to cancel. Each hold can launch one shot. Tap **Flick on** to switch to button control. Canoeing still starts with flicks disabled.
 
-For Bowling, line up and hold **A**. Dip the phone slightly, then flick up in a short underarm arc. Turn your wrist during the lift to hook the ball. The release sets the speed and curve. Steering after release has no effect on a flicked ball.
+For Bowling and Table tennis, keep the screen facing you and move your whole hand to the right by about a hand’s width. Bring it back and tap **Finish setup**. Use short sideways movements to line up with the pins or follow the ball. The accelerometer estimates each movement. Tap **Center** to reset your position if it drifts. If the sensor is unavailable, choose **Use thumb instead** and drag the slider to move.
 
-For Table tennis, keep the screen facing you and move your whole hand to the right by about a hand’s width. Bring it back and tap **Finish setup**. Slide left or right in short movements to follow the bounce. The accelerometer estimates each movement. Tap **Center** to reset the paddle if it drifts. If the sensor is unavailable, choose **Use thumb instead** and drag the slider to move.
+For Bowling, slide to line up and hold **A**. Dip the phone slightly, then flick up in a short underarm arc. Turn your wrist during the lift to hook the ball. The release sets the speed and curve. Steering after release has no effect on a flicked ball.
 
-Hold **A** to set the paddle position. Sweep left or right at the stripe to choose the return corner. Brush up for topspin or down for backspin. Release A between strokes.
+For Table tennis, follow the bounce. Hold **A** to set the paddle position. Sweep left or right at the stripe to choose the return corner. Brush up for topspin or down for backspin. Release A between strokes.
 
 Use small wrist movements and keep a firm grip. Tap **Flick on** to return to button controls.
 

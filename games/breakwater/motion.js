@@ -36,6 +36,7 @@ export const motion = {
   },
   tennis: {
     stroke: "paddle",
+    lateral: true,
     gain: 0.86,
     pitch: false,
     shot: true,
@@ -45,12 +46,13 @@ export const motion = {
   },
   bowling: {
     stroke: "underarm",
+    lateral: true,
     gain: 1.04,
     pitch: false,
     shot: true,
     holdAim: true,
     flick: true,
-    hint: "Point to line up. Tap A to roll. Twist gently.",
+    hint: "Slide sideways to line up. Tap A to roll.",
   },
   cycling: {
     pedal: true,

@@ -149,7 +149,7 @@ function syncPhone() {
     b,
     playing: phase === "play",
     ...motion[sport.id],
-    lateral: sport.id === "tennis" && phase !== "menu",
+    lateral: !!motion[sport.id].lateral && phase !== "menu",
     flick: !!motion[sport.id].flick,
     hint: phase === "play" ? motion[sport.id].hint : "Hold securely. Use small wrist turns.",
   });

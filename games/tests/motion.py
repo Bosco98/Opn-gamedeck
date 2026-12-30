@@ -138,7 +138,7 @@ def exercise(browser, permission_api):
     for side in [-1,1]:
         hit=stroke("paddle",[[side*x,side*x*.5,0] for x in [0,3,6,9,6,3,0]])
         assert len(hit)==1 and hit[0]["sweep"]==side and hit[0]["spin"]*side>.25
-    # Table tennis estimates short lateral slides. Reverse the simulated
+    # Table tennis and bowling share the same lateral calibration. Reverse the simulated
     # sensor sign on the second device. Both must play identically.
     page.evaluate("""sign=>{
         window.slide=(direction,rotation=0)=>{
@@ -194,6 +194,34 @@ def exercise(browser, permission_api):
     page.locator(".oc-center").tap()
     page.wait_for_timeout(40)
     assert page.evaluate("packets.at(-1).x===0")
+    # Change sports without a second calibration. A sideways move sets the
+    # approach, then the dip and lift deliver the ball from that same spot.
+    page.evaluate("""()=>{
+      labels("motion:labels",{playing:false,a:"Play"});
+      labels("motion:labels",{playing:true,stroke:"underarm",lateral:true,
+          flick:true,holdAim:true,pitch:false,a:"Roll",b:""});
+      packets.length=0;
+    }""")
+    assert not set_point.is_visible()
+    assert "line up" in page.locator(".oc-help").inner_text()
+    page.wait_for_timeout(220)
+    aim(0)
+    page.evaluate("slide(-1)")
+    page.wait_for_timeout(45)
+    line=page.evaluate("packets.at(-1).x")
+    assert line < -.15 and page.evaluate("hits().length===0")
+    page.locator("[data-key=a]").hover()
+    page.mouse.down()
+    page.evaluate("slide(1)")
+    page.evaluate("""async grip=>{
+      for(const pitch of [0,-3,-6,-9,-6,-3,0,3]){
+        await new Promise(resolve=>setTimeout(resolve,16));
+        aim(3,grip+pitch,0);
+      }
+    }""",grip)
+    page.mouse.up()
+    assert page.evaluate("hits().length===1 && Math.abs(hits()[0].spin)<.01")
+    assert page.evaluate("hits()[0].x")==line
     page.locator(".oc-enable").tap()
     page.locator(".oc-enable").tap()
     aim(0)
