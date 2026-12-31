@@ -185,7 +185,9 @@ export function scenery({
     for (const f of [-1, 1]) {
       const edge = x + f * (width + 0.35);
       if (orchard || timber) {
-        const clearing = timber && Math.sin(s * 0.029 + f) > 0.66;
+        const clearing = timber
+          ? Math.sin(s * 0.029 + f) > 0.66
+          : Math.sin(s * 0.021 + f) > 0.37;
         for (let i = 0; i < (timber ? 2 : 1); i++) {
           const offset = width + 2 + rand() * (orchard ? 10 : 18);
           if (!clearing || i)
@@ -241,26 +243,6 @@ export function scenery({
           );
           post(iron, edge, y + 0.77, z, 0.5, 0.08, 3.6, pitch(s), yaw(s));
           if (s % 36 === 0) {
-            if (Math.abs(yaw(s + 14) - yaw(s)) > 0.29) {
-              const side = Math.sign(yaw(s + 14) - yaw(s));
-              const along = yaw(s);
-              post(iron, edge, y + 1.44, z, 1.26, 1.05, 0.13, 0, along);
-              for (const d of [-1, 1])
-                post(
-                  amber,
-                  edge,
-                  y + 1.44 + d * 0.188,
-                  z + 0.12,
-                  0.73,
-                  0.18,
-                  0.075,
-                  0,
-                  along,
-                  d * side * 0.56,
-                  true,
-                );
-            }
-
             const c = palette([0xee4337, 0x31978e, 0xffad18]);
             post(iron, edge, y + 2.45, z, 0.084, 4.9, 0.084);
             post(c, edge + f * 0.54, y + 3.53, z, 1.1, 2.72, 0.09);
@@ -544,6 +526,106 @@ export function scenery({
           place(banner, 0xffc5a5, X + 1.1, y + 3, z, 2.7, 6, 0.24);
         }
       }
+    }
+    // Alternate open groves with a covered market and a hillside mill.
+    const segment = s % 792;
+    if (orchard && segment >= 255 && segment <= 345 && s % 9 === 0) {
+      for (const f of [-1, 1]) {
+        const side = x + f * (width + 0.75);
+        post(wood, side, y + 3.8, z, 0.42, 7.6, 0.44);
+        post(amber, side, y + 5, z, 0.6, 0.4, 0.6);
+        post(wood, x + f * 6.5, y + 6.15, z, 0.38, 3.6, 0.42, 0, 0, f * 0.78);
+      }
+      post(wood, x, y + 7.42, z, 16.3, 0.48, 0.64);
+      const hue = s % 18 ? 0xfb5945 : 0xffce55;
+      for (let k = -4; k <= 4; k++) {
+        place(
+          light,
+          k % 2 ? hue : cream,
+          x + k * 1.45,
+          y + 6.86,
+          z,
+          0.54,
+          0.68,
+          0.54,
+          0,
+          0,
+          0,
+          true,
+        );
+        post(iron, x + k * 1.45, y + 7.18, z, 0.08, 0.48, 0.08);
+      }
+    }
+    if (orchard && (segment === 87 || segment === 525 || segment === 633)) {
+      const mx = x + (segment === 525 ? -15 : 16);
+      place(pole, cream, mx, y + 5, z, 7, 11, 7);
+      place(banner, 0xd4482c, mx, y + 12, z, 7, 4, 7);
+      for (let i = 0; i < 4; i++) {
+        const angle = i * Math.PI * 0.5 + 0.42;
+        post(
+          wood,
+          mx - 3 * Math.sin(angle),
+          y + 9 + 3 * Math.cos(angle),
+          z + 3,
+          0.4,
+          6,
+          0.28,
+          0,
+          0,
+          angle,
+        );
+        post(
+          cream,
+          mx - 4 * Math.sin(angle),
+          y + 9 + 4 * Math.cos(angle),
+          z + 3.2,
+          1.25,
+          3.8,
+          0.1,
+          0,
+          0,
+          angle,
+        );
+      }
+      place(leaf, amber, mx, y + 9, z + 3.4, 1.6, 1.6, 1.6);
+    }
+    if (orchard && s % 66 === 0 && s > 0) {
+      const f = s % 132 === 0 ? -1 : 1;
+      const bx = x + f * 16,
+        by = y + 13 + 5 * Math.sin(s * 0.08);
+      const paint = f === 1 ? 0xf45032 : 0x1f98ad;
+      place(leaf, paint, bx, by, z, 7, 8, 7);
+      place(leaf, cream, bx, by, z, 7.22, 4, 7.22);
+      place(leaf, amber, bx, by, z, 7.3, 1.7, 7.3);
+      place(pole, wood, bx, by - 5, z, 1.8, 1.3, 1.8);
+      for (const side of [-1, 1])
+        post(iron, bx + side * 0.65, by - 4, z, 0.09, 1.7, 0.09);
+    }
+    if (
+      orchard &&
+      s % 24 === 0 &&
+      s > 0 &&
+      Math.abs(yaw(s + 10) - yaw(s)) > 0.13
+    ) {
+      const f = Math.sign(yaw(s + 10) - yaw(s)) || 1;
+      const edge = x + f * (width + 2.2);
+      post(iron, edge, y + 1.4, z, 0.17, 2.8, 0.2);
+      post(iron, edge, y + 2.5, z, 3.4, 1.6, 0.19);
+      for (const shift of [-0.95, 0, 0.95])
+        for (const side of [-1, 1])
+          post(
+            0xffd32b,
+            edge + shift,
+            y + 2.5 + side * 0.31,
+            z + 0.13,
+            0.32,
+            0.92,
+            0.08,
+            0,
+            0,
+            -side * f * 0.77,
+            true,
+          );
     }
     if (orchard && s % 9 === 0)
       post(cream, x, y + 0.024, z, 0.13, 0.032, 3, pitch(s), yaw(s));

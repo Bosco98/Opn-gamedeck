@@ -1,0 +1,142 @@
+body[data-title="rally"] header {
+  padding: 0;
+  gap: 0;
+  background: linear-gradient(
+    #28112e45,
+    transparent 22%,
+    transparent 77%,
+    #25132e66
+  );
+}
+.instruments {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  font: italic 2.6vmin Anton;
+  text-transform: uppercase;
+  color: #fff7d8;
+  --lime: #dcff53;
+}
+.instruments > div {
+  position: absolute;
+  background: #201938ed;
+  border-radius: 0.35em;
+  transform: skewX(-8deg);
+  padding: 0.25em 0.8em;
+  border-bottom: 0.15em solid #fa673f;
+  box-shadow: 0 0.15em 0.55em #30143744;
+}
+.instruments strong {
+  font-weight: 400;
+  color: var(--lime);
+  font-size: 1.85em;
+  line-height: 1.22;
+}
+.instruments .place {
+  top: 4%;
+  left: 4%;
+}
+.instruments .pace {
+  bottom: 5%;
+  left: 4%;
+  border-color: var(--lime);
+}
+.instruments .lap {
+  top: 4%;
+  right: 4%;
+  font-size: 1.2em;
+}
+.instruments .item {
+  bottom: 5%;
+  right: 4%;
+  color: #201938;
+  background: var(--lime);
+  font-size: 1.16em;
+}
+.instruments .effect {
+  top: 17%;
+  left: 50%;
+  transform: translateX(-50%) skewX(-8deg);
+  color: var(--lime);
+  white-space: nowrap;
+}
+.instruments .route {
+  bottom: 5%;
+  left: 50%;
+  width: 22%;
+  transform: translateX(-50%);
+  padding: 0;
+  border: 0;
+  background: #191534a8;
+}
+.route svg {
+  display: block;
+  width: 100%;
+}
+.route i {
+  position: absolute;
+  border-radius: 50%;
+  width: 1.45vmin;
+  height: 1.45vmin;
+  transform: translate(-50%, -50%);
+  background: #ff7552;
+  border: 0.22vmin solid #211d34;
+}
+.route .self {
+  background: var(--lime);
+  z-index: 1;
+  width: 2.35vmin;
+  height: 2.35vmin;
+}
+.turbo .pace strong {
+  color: #6bffff;
+}
+.instruments .item:empty,
+.instruments .effect:empty {
+  display: none;
+}
+body[data-title="rally"][data-split="true"] .route {
+  bottom: 17%;
+  width: 34%;
+}
+body[data-title="rally"][data-split="true"] .instruments {
+  font-size: 2.15vmin;
+}
+body[data-title="rally"] section {
+  --accent: #dcff53;
+  background: linear-gradient(
+    100deg,
+    #211732fa,
+    #211732dd 31%,
+    transparent 74%
+  );
+}
+body[data-title="rally"] h1 {
+  max-width: 7ch;
+  line-height: 1;
+  font-size: 12vmin;
+  filter: drop-shadow(0.045em 0.05em #df4724);
+  transform: rotate(-4deg);
+  margin: 0.24em 0;
+}
+body[data-title="rally"] button {
+  transform: skewX(-8deg);
+  font: italic 1.3em Anton;
+  text-transform: uppercase;
+  padding: 0.5em 1.45em;
+}
+body[data-title="rally"] .instruments .route {
+  top: 4%;
+  bottom: auto;
+  width: 18%;
+  padding: 0;
+  box-shadow: none;
+}
+body[data-title="rally"][data-split="true"] .instruments .route {
+  top: 5%;
+  width: 28%;
+}
+.instruments .pace strong,
+.instruments .place strong {
+  margin-right: 0.18em;
+}

@@ -1,3 +1,4 @@
+import { orchardHud } from "./orchardHud.js";
 import { clubs } from "./palette.js";
 
 import { squad } from "./football.js";
@@ -8,6 +9,7 @@ import { profiles } from "./street.js";
 import { court } from "./court.js";
 import "./style.css";
 import "./football.css";
+import "./orchard.css";
 
 const titles = {
   goldengoal: [
@@ -28,7 +30,7 @@ const titles = {
     "Rocket Orchard",
     "Citrus cup   /   Two laps",
     "#ffdc58",
-    "Beat the field. Charge a drift in the bends and release Drift for a burst. Collect a capsule to arm a gadget.",
+    "Follow a kart for speed. Drift through turns and release to boost. Hit ramps and collect gadgets.",
     "Gas · Drift · Gadget · Brake",
   ],
   timber: [
@@ -107,25 +109,39 @@ function fx(frequency, duration = 0.09) {
   o.start();
   o.stop(t + duration);
 }
+let instruments;
 function hud(...parts) {
+  if (game === "rally") return instruments?.();
   parts.forEach((s, i) => {
     if (bar.children[i].textContent !== String(s))
       bar.children[i].textContent = s;
   });
 }
 function show(mode, title, detail, items) {
+  const holdGas =
+    game === "rally" &&
+    ((mode === "pause" && state === "play") ||
+      (mode === "play" && state === "pause" && !fresh));
   state = mode;
   panel.dataset.mode = mode;
   panel.querySelector(".ratings")?.remove();
   // A held direction may produce no new events after restart. Preserve axes
   // through pause/results, but never replay a shot or menu button.
   const keepDirection = rooftop && mode !== "title" && mode !== "lineup";
-  if (!keepDirection) held.clear();
+  if (!keepDirection && !holdGas) held.clear();
   actions = items;
   panel.hidden = mode === "play";
   bar.hidden = !panel.hidden;
   inputs.forEach((i) =>
-    Object.assign(i, blank(), keepDirection ? { x: i.x, y: i.y } : {}),
+    Object.assign(
+      i,
+      blank(),
+      holdGas
+        ? { a: i.a, x: i.x, y: i.y }
+        : keepDirection
+          ? { x: i.x, y: i.y }
+          : {},
+    ),
   );
   $("small").textContent = mode === "title" ? tag : name;
   $("h1").textContent = title;
@@ -275,10 +291,15 @@ function setup() {
     fx,
     game,
   });
+  if (step.race) instruments = orchardHud(bar, step.race, players);
   step(0);
 }
 function start(n) {
   if (step.portrait || n !== players || !fresh) {
+    if (game === "rally") {
+      held.clear();
+      inputs.forEach((input) => Object.assign(input, blank()));
+    }
     players = n;
     setup();
   }
@@ -303,6 +324,13 @@ function onInput(i, event, d = {}) {
     p.x = d.x;
     p.y = d.y;
     return;
+  }
+  if (game === "rally" && state === "pause") {
+    if (event === "buttonUp" && d.button === "a") p.a = false;
+    if (event === "move") {
+      p.x = d.x;
+      p.y = d.y;
+    }
   }
   if (state !== "play") {
     if (event === "buttonDown") {

@@ -358,7 +358,91 @@ export function buildModel({ index, game, scene, color }) {
         0,
         -s * 0.49,
       );
-    if (road) {
+    if (kart) {
+      // Festival mascots wear aviator goggles and a knotted racing scarf.
+      const fur = [0xee7028, 0xffeed6, 0x995537, 0x43445c, 0x98c54a, 0xe7a9b2][
+        index
+      ];
+      const bunny = index === 1 || index === 5;
+      oval(head, fur, 0, 0, 0, 1.05, 0.92, 0.91);
+      oval(head, cream, 0, -0.17, -0.32, 0.63, 0.39, 0.44);
+      oval(head, ink, 0, -0.11, -0.53, 0.15, 0.12, 0.1);
+      oval(head, navy, 0, 0.065, 0, 1.095, 0.18, 0.94);
+      oval(head, color, 0, 0.065, 0, 1.106, 0.06, 0.95);
+      for (const f of sides) {
+        const tall = bunny ? 0.85 : index === 0 ? 0.55 : 0.37;
+        oval(
+          head,
+          index === 0 ? ink : fur,
+          f * 0.33,
+          0.39 + tall * 0.2,
+          0.02,
+          0.34,
+          tall,
+          0.28,
+          0,
+          0,
+          -f * 0.32,
+        );
+        oval(
+          head,
+          fur,
+          f * 0.324,
+          0.34 + tall * 0.16,
+          0.06,
+          0.34,
+          tall * 0.78,
+          0.31,
+          0,
+          0,
+          -f * 0.32,
+        );
+        oval(
+          head,
+          0xff9977,
+          f * 0.33,
+          0.39 + tall * 0.19,
+          -0.085,
+          0.21,
+          tall * 0.74,
+          0.14,
+          0,
+          0,
+          -f * 0.32,
+        );
+        oval(head, amber, f * 0.22, 0.065, -0.388, 0.47, 0.39, 0.23);
+        oval(head, 0x193151, f * 0.22, 0.065, -0.415, 0.41, 0.325, 0.23);
+        oval(
+          head,
+          ice,
+          f * 0.22 - 0.055,
+          0.12,
+          -0.52,
+          0.14,
+          0.052,
+          0.026,
+          0,
+          0,
+          0.45,
+        );
+        oval(head, cream, f * 0.397, -0.14, 0, 0.33, 0.33, 0.49);
+      }
+      oval(body, amber, 0, 0.641, 0.034, 0.84, 0.24, 0.7);
+      block(body, amber, -0.3, 0.56, 0.47, 0.24, 0.09, 0.58, 0.04, -0.26, -0.5);
+      block(
+        body,
+        cream,
+        -0.41,
+        0.614,
+        0.68,
+        0.243,
+        0.1,
+        0.07,
+        0.015,
+        -0.26,
+        -0.5,
+      );
+    } else if (road) {
       oval(head, skin, 0, -0.028, -0.023, 0.426, 0.454, 0.473);
       oval(head, ink, 0, 0.014, 0.095, 0.451, 0.353, 0.379);
       oval(head, cream, 0, 0.117, 0.011, 0.554, 0.378, 0.702);
@@ -375,31 +459,17 @@ export function buildModel({ index, game, scene, color }) {
         );
       block(head, ink, 0, -0.009, -0.168, 0.476, 0.103, 0.193, 0.05);
     } else {
-      const shell = kart ? color : cream;
+      const shell = cream;
       oval(head, ink, 0, -0.021, 0, 0.637, 0.603, 0.669);
       oval(head, 0x254d68, 0, 0, -0.144, 0.654, 0.384, 0.576);
       oval(head, shell, 0, 0.085, 0.06, 0.686, 0.58, 0.703);
       oval(head, shell, 0, -0.174, -0.057, 0.614, 0.268, 0.727);
-      oval(head, kart ? cream : color, 0, 0.112, 0.07, 0.192, 0.562, 0.723);
+      oval(head, color, 0, 0.112, 0.07, 0.192, 0.562, 0.723);
       block(head, ink, 0, 0.016, 0.397, 0.35, 0.076, 0.059, 0.028);
       if (trail)
         block(head, color, 0, 0.197, -0.28, 0.627, 0.056, 0.435, 0.028, 0.147);
       for (const s of sides) {
         bar(head, trim, v(s * 0.304, 0, 0), v(s * 0.346, 0, 0), 0.081);
-        if (kart)
-          oval(
-            head,
-            0x83d953,
-            s * 0.117,
-            0.402,
-            0.096,
-            0.325,
-            0.107,
-            0.213,
-            0,
-            0,
-            s * 0.509,
-          );
       }
     }
   }
@@ -538,6 +608,37 @@ export function buildModel({ index, game, scene, color }) {
     bar(jet, cream, v(), v(0, 0, 0.36), 0.128, 0.007);
   }
   finish();
+  if (kart) {
+    // A soft halo at the nozzle and a tapered luminous trail along its axis.
+    const plume = new T.ShaderMaterial({
+      transparent: true,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+      side: T.DoubleSide,
+      vertexShader: `
+        varying vec2 coord;
+        void main(){
+          coord=uv;
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        }`,
+      fragmentShader: `
+        varying vec2 coord;
+        void main(){
+          vec2 p=vec2(coord.x-.5,coord.y-.22);
+          float halo=exp(-20.*dot(p,p));
+          float t=clamp(p.y/.78,0.,1.);
+          float trail=exp(-abs(p.x)*(17.+37.*t))*smoothstep(-.06,.04,p.y)*(1.-t);
+          vec3 flame=vec3(.39,.36,.96)*halo+vec3(.43,1.45,1.8)*trail;
+          gl_FragColor=vec4(flame,1.);
+        }`,
+    });
+    for (const jet of jets) {
+      const glow = new T.Mesh(new T.PlaneGeometry(1.55, 2.1), plume);
+      glow.position.z = 0.52;
+      glow.rotation.x = 2.08;
+      jet.add(glow);
+    }
+  }
   let phase = 0,
     spin = 0,
     crouch = 0;
