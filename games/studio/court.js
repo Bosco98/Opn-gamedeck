@@ -7,7 +7,7 @@ import { athlete } from "./hoop.js";
 import { arena } from "./arena.js";
 import { match, clamp, sign, hoop } from "./street.js";
 import * as T from "three";
-import { colors, dark, ink } from "./palette.js";
+import { colors, dark, ink, clubColors, clubs } from "./palette.js";
 const numbers = [7, 13, 21, 4, 18, 30];
 export function court(options) {
   const soccer = options.game === "goldengoal";
@@ -26,11 +26,12 @@ export function court(options) {
     paint,
     orb,
   } = arena(scene, soccer);
-  const roster = numbers.map((num, i) => {
+  const teams = soccer ? clubs.map((n) => n.toUpperCase()) : ["VOLT", "BLAZE"];
+  const roster = (soccer ? [10, 11, 5, 9, 8, 4] : numbers).map((num, i) => {
     const team = +(i >= 3),
       slot = i % 3;
     const body = group(scene);
-    const jersey = colors[team];
+    const jersey = (soccer ? clubColors : colors)[team];
     const ring = piece(
       scene,
       neon[team],
@@ -79,9 +80,9 @@ export function court(options) {
     arrow.rotation.z = team ? Math.PI : 0;
     const label = mapped(
       paint(128, 128, (c) => {
-        c.fillStyle = jersey;
+        c.fillStyle = soccer ? (team ? "#1746bd" : "#ffc51f") : jersey;
         c.fillRect(0, 0, 128, 128);
-        c.fillStyle = "#121838";
+        c.fillStyle = soccer && team ? "#fff" : "#121838";
         c.textAlign = "center";
         c.font = "900 96px sans-serif";
         c.fillText(num, 64, 100);
@@ -91,7 +92,7 @@ export function court(options) {
       identity: i,
       edge,
       body,
-      animate: athlete(body, i, jersey, dark[team], label),
+      animate: athlete(body, i, jersey, dark[team], label, soccer),
       ring,
       shade: shadow(0.66),
       slot,
@@ -239,6 +240,7 @@ export function court(options) {
     p.shade.position.set(p.x, 0.016, p.z);
     p.ring.position.set(p.x, 0.045, p.z);
     const active = s.control[p.team] === p;
+    if (soccer) p.ring.visible = false;
     p.ring.scale.setScalar(active ? 1.12 : 0.84);
     for (const o of p.ring.children) o.visible = o === p.edge || active;
     const local = p.animate(
@@ -301,21 +303,58 @@ export function court(options) {
     landing.visible = !soccer && s.flight?.kind === "loose";
     if (landing.visible)
       landing.position.set(s.flight.target.x, 0.045, s.flight.target.z);
-    puddles.update(dt, roster);
+    puddles?.update(dt, roster);
     scuffs(dt, roster);
     film(s, dt);
     draw(s, dt);
     follow(camera);
     hud(
-      "VOLT   " + s.score[0],
-      (s.ttl > 0 ? s.message : s.owner.team ? "◀ BLAZE" : "VOLT ▶") +
+      teams[0] + "   " + s.score[0],
+      (s.ttl > 0
+        ? s.message
+        : s.owner.team
+          ? "◀ " + teams[1]
+          : teams[0] + " ▶") +
         "    /    " +
         Math.ceil(s.clock) +
         "s",
-      s.score[1] + "   BLAZE",
+      s.score[1] + "   " + teams[1],
     );
   };
-  step.portrait = (index, time) => {
+  step.portrait = (index, time, title = false) => {
+    if (soccer && title) {
+      for (const q of roster) {
+        q.ring.visible = false;
+        q.body.visible = q.shade.visible =
+          q.identity === options.starters[q.team];
+        if (!q.body.visible) continue;
+        const k = sign(q.team);
+        const wide = camera.aspect > 1.18;
+        const x = -k * (wide ? Math.min(2.13, 1.14 * camera.aspect) : 0.66);
+        q.body.position.set(x, 0, 0);
+        q.body.rotation.y = k * (0.56 + 0.06 * Math.cos(time * 1.55 + q.team));
+        q.shade.position.set(x, 0.015, 0);
+        q.animate(
+          { phase: 0, spin: 0, presentation: true },
+          0,
+          0,
+          false,
+          false,
+          0,
+          false,
+          time,
+        );
+      }
+      ball.position.set(0, 0.22, 0.64);
+      ball.rotation.y = time * 0.4;
+      ballShade.position.set(0, 0.025, 0.64);
+      camera.fov = 36;
+      camera.position.set(0, 0.93, Math.max(5.45, 4.68 / camera.aspect));
+      camera.lookAt(0, 1.13, 0);
+      camera.updateProjectionMatrix();
+      follow(camera);
+      return;
+    }
     const p = roster.find((q) => q.identity === index);
     for (const q of roster) {
       q.body.visible = q.shade.visible = q === p;
@@ -331,6 +370,7 @@ export function court(options) {
         vx: 0,
         vz: 0,
         guardBlend: 0,
+        presentation: soccer,
         cheer: 0,
         windup: 0,
         kick: 0,
@@ -350,7 +390,7 @@ export function court(options) {
       time,
     );
     if (soccer) {
-      ball.position.set(0.5, 0.22, 0.42);
+      ball.position.set(0.57, 0.22, 0.42);
       ball.rotation.y = time * 0.4;
     } else ball.position.copy(socket).applyQuaternion(p.body.quaternion);
     ballShade.position.set(ball.position.x, 0.03, ball.position.z);

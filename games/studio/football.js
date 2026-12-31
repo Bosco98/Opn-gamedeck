@@ -1,12 +1,14 @@
+import { clubs } from "./palette.js";
 import { clamp, distance, sign, profiles, peak } from "./street.js";
 
 export const line = 10.65,
   post = 2.02,
   bar = 2.05,
   touch = 6.62;
-const clubs = ["Volt", "Blaze"];
+
 export const squad = profiles.map((p, i) => ({
   ...p,
+  name: ["RIO", "INES", "RAFA", "NOA", "ZURI", "FINN"][i],
   signature: [
     "Quick feet",
     "Long shots",
@@ -91,8 +93,8 @@ export function football({ players, roster, inputs, fx, end }) {
       s.overtime
         ? "Golden goal wins"
         : team
-          ? "Blaze   ◀   Kickoff"
-          : "Kickoff   ▶   Volt",
+          ? "Tide   ◀   Kickoff"
+          : "Kickoff   ▶   Sol",
       1.2,
     );
   }
@@ -101,7 +103,7 @@ export function football({ players, roster, inputs, fx, end }) {
     s.done = true;
     end(
       clubs[+(s.score[1] > s.score[0])] + " win",
-      "Full time   /   Volt  " + s.score[0] + " – " + s.score[1] + "  Blaze",
+      "Full time   /   Sol  " + s.score[0] + " – " + s.score[1] + "  Tide",
     );
   }
   function kick(p, kind, target, power, lift, bend = 0) {

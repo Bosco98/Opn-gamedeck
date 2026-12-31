@@ -1,10 +1,11 @@
-import { goalFrame, turf } from "./pitch.js";
+import { harbour } from "./harbour.js";
+import { turf } from "./pitch.js";
 import { water } from "./water.js";
 import { wear } from "./wear.js";
 import { sunlight } from "./dusk.js";
 import * as T from "three";
 
-import { colors, dark } from "./palette.js";
+import { colors, dark, clubColors } from "./palette.js";
 const TAU = Math.PI * 2;
 const white = "#efffff";
 
@@ -181,9 +182,9 @@ function surface(random) {
 export function arena(scene, soccer = false) {
   let seed = 1024;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const illuminate = sunlight(scene, "nightshift");
+  const illuminate = sunlight(scene, soccer ? "goldengoal" : "nightshift");
   const courtFloor = { scene, game: "nightshift" };
-  const puddles = water(courtFloor),
+  const puddles = soccer ? null : water(courtFloor),
     scuffs = wear(courtFloor);
   const cube = new T.BoxGeometry();
   const orb = new T.SphereGeometry(0.5, 14, 10);
@@ -209,7 +210,7 @@ export function arena(scene, soccer = false) {
     return mesh;
   }
   const plane = new T.PlaneGeometry();
-  const neon = colors.map(lit);
+  const neon = (soccer ? clubColors : colors).map(lit);
   const steel = "#18203c";
   const chalk = lit(white);
   const batch = new Map();
@@ -224,7 +225,7 @@ export function arena(scene, soccer = false) {
     scene,
     new T.MeshStandardMaterial({
       map: soccer ? turf(paint, random) : surface(random),
-      roughness: 0.68,
+      roughness: soccer ? 1 : 0.68,
       metalness: 0.07,
     }),
     0,
@@ -238,376 +239,379 @@ export function arena(scene, soccer = false) {
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
 
-  // The skyline falls away into the river valley between the bridge towers.
-  scene.children.find(
-    (o) => o.material?.uniforms?.lift,
-  ).material.uniforms.lift.value = 0.061;
-  scene.fog.color.set("#9d498c");
-  const facades = ["#191331", "#351943", "#572658"].map((base, row) =>
-    mapped(
-      paint(256, 768, (c, w, h) => {
-        c.fillStyle = base;
-        c.fillRect(0, 0, w, h);
-        for (let y = 7; y < h; y += 32) {
-          c.fillStyle = "#100d2e6b";
-          c.fillRect(0, y - 5, w, 5);
-          for (let x = 8; x < w; x += 24) {
-            c.fillStyle = [
-              "#241d42",
-              "#693558",
-              "#ffae72",
-              "#eb6877",
-              "#ffdb9e",
-            ][Math.floor(random() ** 3.8 * 5)];
-            c.fillRect(x, y, 15, row === 1 ? 10 : 19);
-            c.fillStyle = "#100e30a5";
-            c.fillRect(x + 6, y, 2, 19);
-          }
-        }
-        c.fillStyle = "#09052562";
-        c.fillRect(190, 0, 66, h);
-      }),
-    ),
-  );
-  block(facades[0], 0, -8, 0, 23.9, 14.8, 13.9);
-  for (let row = 0; row < 3; row++) {
-    for (let i = -11; i <= 11; i++) {
-      const x = i * 5 + row * 2,
-        z = -15 - row * 14 - random() * 4;
-      const top = -5 + row * 1.4 + random() * 5 + (Math.abs(x) > 13 ? 5 : 0);
-      const width = 3.1 + random() * 2.2;
-      block(facades[row], x, top - 7, z, width, 14, 4);
-      block(steel, x, top, z, width + 0.1, 0.19, 4.2);
-      block(steel, x - 0.55, top + 0.45, z, 1.9, 0.9, 1.9);
-      if (random() < 0.35) {
-        block(steel, x - 0.5, top + 1.55, z, 0.07, 2, 0.07);
-        block(neon[1], x - 0.5, top + 2.55, z, 0.13, 0.18, 0.13);
-      }
-    }
-  }
-  const bridge = mapped(
-    paint(3072, 768, (c, w, h) => {
-      c.fillStyle = "#29183c";
-      c.fillRect(0, 523, w, 82);
-      for (const x of [952, 2120]) {
-        c.fillRect(x - 30, 105, 60, h);
-        c.fillRect(x - 43, 120, 86, 19);
-        c.fillStyle = "#ff9260";
-        c.fillRect(x + 22, 105, 6, 418);
-        c.fillStyle = "#ffefe2";
-        c.fillRect(x - 9, 85, 18, 20);
-        c.fillStyle = "#29183c";
-      }
-      for (let x = 0; x < w; x += 16) {
-        const y =
-          450 -
-          314 * ((x - 1536) / 584 - Math.round((x - 1536) / 1168) * 2) ** 2;
-        c.fillRect(x, y, 18, 11);
-        c.fillRect(x, y, 3, 526 - y);
-        c.fillStyle = "#ffd491";
-        c.fillRect(x, y, 6, 6);
-        c.fillRect(x, 532, 10, 5);
-        c.fillStyle = "#29183c";
-      }
-    }),
-  );
-  bridge.alphaTest = 0.42;
-  piece(scene, bridge, 0, 2.3, -25, 54, 13.5, 1, plane);
   const nets = [];
-  const moon = lit("#ffdfac");
-  piece(scene, moon, -8, 5.6, -47, 4.4, 4.4, 1, new T.CircleGeometry(1, 64));
-
-  for (let side of [-1, 1]) {
-    for (let j = 0; j < 5; j++)
-      block(facades[0], side * 17, -7, -8 + j * 5, 5, 14 - random() * 6, 4);
-    const edge = side < 0 ? 0 : 1;
-    for (let j = 0; j < 9; j++)
-      block(steel, side * 11.94, 1, -6.9 + j * 1.7, 0.08, 2, 0.08);
-    for (let y of [0.25, 1, 2])
-      block(steel, side * 11.94, y, 0, 0.07, 0.06, 14);
-    block(neon[edge], side * 11.94, 2.05, 0, 0.07, 0.05, 14);
-    block(neon[edge], side * 6, 0.025, 6.95, 11.94, 0.05, 0.08);
-    block(steel, side * 8, 2.1, -7, 0.16, 4.2, 0.16);
-    block(steel, side * 8, 4.2, -7, 3, 0.55, 0.28);
-    for (let j = -3; j <= 3; j++)
-      block(chalk, side * 8 + j * 0.4, 4.2, -6.85, 0.32, 0.36, 0.06);
-    if (soccer) {
-      nets.push(goalFrame(side, block, piece, scene, paint));
-      continue;
-    }
-    block(steel, side * 11.48, 1.57, 0, 0.21, 3.14, 0.21);
-    block(dark[edge], side * 11.48, 0.86, 0, 0.48, 1.72, 0.54);
-    block(steel, side * 10.85, 3.1, 0, 1.34, 0.18, 0.18);
-    block(
-      new T.MeshBasicMaterial({
-        color: "#93dfff",
-        transparent: true,
-        opacity: 0.35,
-      }),
-      side * 10.13,
-      3.31,
-      0,
-      0.06,
-      1.4,
-      2.35,
+  if (soccer)
+    harbour({ scene, block, piece, lit, paint, mapped, nets, random });
+  else rooftop();
+  function rooftop() {
+    // The skyline falls away into the river valley between the bridge towers.
+    scene.children.find(
+      (o) => o.material?.uniforms?.lift,
+    ).material.uniforms.lift.value = 0.061;
+    scene.fog.color.set("#9d498c");
+    const facades = ["#191331", "#351943", "#572658"].map((base, row) =>
+      mapped(
+        paint(256, 768, (c, w, h) => {
+          c.fillStyle = base;
+          c.fillRect(0, 0, w, h);
+          for (let y = 7; y < h; y += 32) {
+            c.fillStyle = "#100d2e6b";
+            c.fillRect(0, y - 5, w, 5);
+            for (let x = 8; x < w; x += 24) {
+              c.fillStyle = [
+                "#241d42",
+                "#693558",
+                "#ffae72",
+                "#eb6877",
+                "#ffdb9e",
+              ][Math.floor(random() ** 3.8 * 5)];
+              c.fillRect(x, y, 15, row === 1 ? 10 : 19);
+              c.fillStyle = "#100e30a5";
+              c.fillRect(x + 6, y, 2, 19);
+            }
+          }
+          c.fillStyle = "#09052562";
+          c.fillRect(190, 0, 66, h);
+        }),
+      ),
     );
-    for (const [width, height, y] of [
-      [2.35, 1.4, 3.31],
-      [0.95, 0.62, 3.25],
-    ]) {
-      for (let s of [-1, 1]) {
-        block(
-          chalk,
-          side * 10.08,
-          y + (height * s) / 2,
-          0,
-          0.055,
-          0.052,
-          width,
-        );
-        block(chalk, side * 10.08, y, (width * s) / 2, 0.055, height, 0.052);
+    block(facades[0], 0, -8, 0, 23.9, 14.8, 13.9);
+    for (let row = 0; row < 3; row++) {
+      for (let i = -11; i <= 11; i++) {
+        const x = i * 5 + row * 2,
+          z = -15 - row * 14 - random() * 4;
+        const top = -5 + row * 1.4 + random() * 5 + (Math.abs(x) > 13 ? 5 : 0);
+        const width = 3.1 + random() * 2.2;
+        block(facades[row], x, top - 7, z, width, 14, 4);
+        block(steel, x, top, z, width + 0.1, 0.19, 4.2);
+        block(steel, x - 0.55, top + 0.45, z, 1.9, 0.9, 1.9);
+        if (random() < 0.35) {
+          block(steel, x - 0.5, top + 1.55, z, 0.07, 2, 0.07);
+          block(neon[1], x - 0.5, top + 2.55, z, 0.13, 0.18, 0.13);
+        }
       }
     }
-    piece(
-      scene,
-      lit("#ff632d"),
-      side * 9.6,
-      2.95,
-      0,
-      1,
-      1,
-      1,
-      new T.TorusGeometry(0.46, 0.051, 8, 36),
-    ).rotation.x = Math.PI / 2;
-    const net = new T.MeshBasicMaterial({
-      color: white,
-      wireframe: true,
-      transparent: true,
-      opacity: 0.64,
-    });
-    nets.push(
+    const bridge = mapped(
+      paint(3072, 768, (c, w, h) => {
+        c.fillStyle = "#29183c";
+        c.fillRect(0, 523, w, 82);
+        for (const x of [952, 2120]) {
+          c.fillRect(x - 30, 105, 60, h);
+          c.fillRect(x - 43, 120, 86, 19);
+          c.fillStyle = "#ff9260";
+          c.fillRect(x + 22, 105, 6, 418);
+          c.fillStyle = "#ffefe2";
+          c.fillRect(x - 9, 85, 18, 20);
+          c.fillStyle = "#29183c";
+        }
+        for (let x = 0; x < w; x += 16) {
+          const y =
+            450 -
+            314 * ((x - 1536) / 584 - Math.round((x - 1536) / 1168) * 2) ** 2;
+          c.fillRect(x, y, 18, 11);
+          c.fillRect(x, y, 3, 526 - y);
+          c.fillStyle = "#ffd491";
+          c.fillRect(x, y, 6, 6);
+          c.fillRect(x, 532, 10, 5);
+          c.fillStyle = "#29183c";
+        }
+      }),
+    );
+    bridge.alphaTest = 0.42;
+    piece(scene, bridge, 0, 2.3, -25, 54, 13.5, 1, plane);
+
+    const moon = lit("#ffdfac");
+    piece(scene, moon, -8, 5.6, -47, 4.4, 4.4, 1, new T.CircleGeometry(1, 64));
+
+    for (let side of [-1, 1]) {
+      for (let j = 0; j < 5; j++)
+        block(facades[0], side * 17, -7, -8 + j * 5, 5, 14 - random() * 6, 4);
+      const edge = side < 0 ? 0 : 1;
+      for (let j = 0; j < 9; j++)
+        block(steel, side * 11.94, 1, -6.9 + j * 1.7, 0.08, 2, 0.08);
+      for (let y of [0.25, 1, 2])
+        block(steel, side * 11.94, y, 0, 0.07, 0.06, 14);
+      block(neon[edge], side * 11.94, 2.05, 0, 0.07, 0.05, 14);
+      block(neon[edge], side * 6, 0.025, 6.95, 11.94, 0.05, 0.08);
+      block(steel, side * 8, 2.1, -7, 0.16, 4.2, 0.16);
+      block(steel, side * 8, 4.2, -7, 3, 0.55, 0.28);
+      for (let j = -3; j <= 3; j++)
+        block(chalk, side * 8 + j * 0.4, 4.2, -6.85, 0.32, 0.36, 0.06);
+
+      block(steel, side * 11.48, 1.57, 0, 0.21, 3.14, 0.21);
+      block(dark[edge], side * 11.48, 0.86, 0, 0.48, 1.72, 0.54);
+      block(steel, side * 10.85, 3.1, 0, 1.34, 0.18, 0.18);
+      block(
+        new T.MeshBasicMaterial({
+          color: "#93dfff",
+          transparent: true,
+          opacity: 0.35,
+        }),
+        side * 10.13,
+        3.31,
+        0,
+        0.06,
+        1.4,
+        2.35,
+      );
+      for (const [width, height, y] of [
+        [2.35, 1.4, 3.31],
+        [0.95, 0.62, 3.25],
+      ]) {
+        for (let s of [-1, 1]) {
+          block(
+            chalk,
+            side * 10.08,
+            y + (height * s) / 2,
+            0,
+            0.055,
+            0.052,
+            width,
+          );
+          block(chalk, side * 10.08, y, (width * s) / 2, 0.055, height, 0.052);
+        }
+      }
       piece(
         scene,
-        net,
+        lit("#ff632d"),
         side * 9.6,
-        2.68,
+        2.95,
         0,
         1,
         1,
         1,
-        new T.CylinderGeometry(0.45, 0.27, 0.56, 12, 3, true),
-      ),
+        new T.TorusGeometry(0.46, 0.051, 8, 36),
+      ).rotation.x = Math.PI / 2;
+      const net = new T.MeshBasicMaterial({
+        color: white,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.64,
+      });
+      nets.push(
+        piece(
+          scene,
+          net,
+          side * 9.6,
+          2.68,
+          0,
+          1,
+          1,
+          1,
+          new T.CylinderGeometry(0.45, 0.27, 0.56, 12, 3, true),
+        ),
+      );
+    }
+    const halo = paint(128, 128, (ctx) => {
+      const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+      g.addColorStop(0, "#ffffffee");
+      g.addColorStop(0.2, "#ffffff6c");
+      g.addColorStop(1, "#ffffff00");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 128, 128);
+    });
+    for (const sign of [-1, 1]) {
+      const tint = colors[sign < 0 ? 0 : 1];
+      const light = new T.PointLight(tint, 34, 13, 2);
+      light.position.set(8 * sign, 4.1, -6.2);
+      scene.add(light);
+      const bloom = new T.Sprite(
+        new T.SpriteMaterial({
+          map: halo,
+          color: tint,
+          opacity: 0.42,
+          blending: T.AdditiveBlending,
+          depthWrite: false,
+        }),
+      );
+      bloom.position.set(8 * sign, 4.18, -6.64);
+      bloom.scale.set(8, 4, 1);
+      scene.add(bloom);
+      const glow = new T.PointLight(tint, 11, 7, 2);
+      glow.position.set(9.35 * sign, 2.85, 0.17);
+      scene.add(glow);
+    }
+    // Painted kickboards and wire end fences.
+    block(steel, 0, 0.48, -7, 24, 0.98, 0.2);
+    piece(
+      scene,
+      mapped(mural(random, soccer)),
+      0,
+      0.48,
+      -6.88,
+      24,
+      0.96,
+      1,
+      plane,
     );
-  }
-  const halo = paint(128, 128, (ctx) => {
-    const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-    g.addColorStop(0, "#ffffffee");
-    g.addColorStop(0.2, "#ffffff6c");
-    g.addColorStop(1, "#ffffff00");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 128, 128);
-  });
-  for (const sign of [-1, 1]) {
-    const tint = colors[sign < 0 ? 0 : 1];
-    const light = new T.PointLight(tint, 34, 13, 2);
-    light.position.set(8 * sign, 4.1, -6.2);
-    scene.add(light);
-    const bloom = new T.Sprite(
-      new T.SpriteMaterial({
-        map: halo,
-        color: tint,
-        opacity: 0.42,
-        blending: T.AdditiveBlending,
-        depthWrite: false,
+    const links = mapped(
+      paint(512, 128, (c, w, h) => {
+        c.strokeStyle = "#68648f";
+        c.lineWidth = 1.1;
+        for (let x = -h; x < w + h; x += 14) {
+          c.beginPath();
+          c.moveTo(x, 0);
+          c.lineTo(x + h, h);
+          c.moveTo(x, 0);
+          c.lineTo(x - h, h);
+          c.stroke();
+        }
       }),
     );
-    bloom.position.set(8 * sign, 4.18, -6.64);
-    bloom.scale.set(8, 4, 1);
-    scene.add(bloom);
-    const glow = new T.PointLight(tint, 11, 7, 2);
-    glow.position.set(9.35 * sign, 2.85, 0.17);
-    scene.add(glow);
-  }
-  // Painted kickboards and wire end fences.
-  block(steel, 0, 0.48, -7, 24, 0.98, 0.2);
-  piece(
-    scene,
-    mapped(mural(random, soccer)),
-    0,
-    0.48,
-    -6.88,
-    24,
-    0.96,
-    1,
-    plane,
-  );
-  const links = mapped(
-    paint(512, 128, (c, w, h) => {
-      c.strokeStyle = "#68648f";
-      c.lineWidth = 1.1;
-      for (let x = -h; x < w + h; x += 14) {
-        c.beginPath();
-        c.moveTo(x, 0);
-        c.lineTo(x + h, h);
-        c.moveTo(x, 0);
-        c.lineTo(x - h, h);
-        c.stroke();
+    links.transparent = true;
+    links.opacity = 0.58;
+    links.depthWrite = false;
+    links.map.wrapS = T.RepeatWrapping;
+    links.map.repeat.x = 2;
+    for (const s of [-1, 1]) {
+      block(neon[+(s > 0)], s * 6, 1, -6.87, 12, 0.045, 0.07);
+      piece(scene, links, s * 11.95, 1, 0, 14, 2, 1, plane).rotation.y =
+        (-s * Math.PI) / 2;
+    }
+    // Balcony speakers, string lights and team flags.
+    const amber = lit("#ffd591");
+    for (const s of [-1, 1]) {
+      const x = 11.38 * s;
+      block(steel, x, 1.38, -7.67, 1.04, 2.76, 0.85);
+      for (const y of [1.36, 2.22]) {
+        piece(
+          scene,
+          lit("#413454"),
+          x,
+          y,
+          -7.21,
+          0.4,
+          0.4,
+          1,
+          new T.CircleGeometry(1, 18),
+        );
+        piece(
+          scene,
+          lit("#100e24"),
+          x,
+          y,
+          -7.2,
+          0.32,
+          0.32,
+          1,
+          new T.CircleGeometry(1, 18),
+        );
+        piece(
+          scene,
+          amber,
+          x,
+          y,
+          -7.18,
+          0.11,
+          0.11,
+          1,
+          new T.CircleGeometry(1, 18),
+        );
       }
-    }),
-  );
-  links.transparent = true;
-  links.opacity = 0.58;
-  links.depthWrite = false;
-  links.map.wrapS = T.RepeatWrapping;
-  links.map.repeat.x = 2;
-  for (const s of [-1, 1]) {
-    block(neon[+(s > 0)], s * 6, 1, -6.87, 12, 0.045, 0.07);
-    piece(scene, links, s * 11.95, 1, 0, 14, 2, 1, plane).rotation.y =
-      (-s * Math.PI) / 2;
-  }
-  // Balcony speakers, string lights and team flags.
-  const amber = lit("#ffd591");
-  for (const s of [-1, 1]) {
-    const x = 11.38 * s;
-    block(steel, x, 1.38, -7.67, 1.04, 2.76, 0.85);
-    for (const y of [1.36, 2.22]) {
-      piece(
-        scene,
-        lit("#413454"),
-        x,
-        y,
-        -7.21,
-        0.4,
-        0.4,
-        1,
-        new T.CircleGeometry(1, 18),
-      );
-      piece(
-        scene,
-        lit("#100e24"),
-        x,
-        y,
-        -7.2,
-        0.32,
-        0.32,
-        1,
-        new T.CircleGeometry(1, 18),
-      );
-      piece(
-        scene,
-        amber,
-        x,
-        y,
-        -7.18,
-        0.11,
-        0.11,
-        1,
-        new T.CircleGeometry(1, 18),
-      );
+      for (let i = 0; i <= 20; i++) {
+        const t = i / 20,
+          y = 4.1 - 3.5 * t * (1 - t);
+        block(steel, s * t * 8, y, -9.9, 0.41, 0.043, 0.045);
+        if (i % 2) block(amber, s * t * 8, y - 0.09, -9.9, 0.09, 0.15, 0.09);
+      }
+      block(steel, s * 8, 2.1, -9.9, 0.09, 4.2, 0.09);
     }
-    for (let i = 0; i <= 20; i++) {
-      const t = i / 20,
-        y = 4.1 - 3.5 * t * (1 - t);
-      block(steel, s * t * 8, y, -9.9, 0.41, 0.043, 0.045);
-      if (i % 2) block(amber, s * t * 8, y - 0.09, -9.9, 0.09, 0.15, 0.09);
-    }
-    block(steel, s * 8, 2.1, -9.9, 0.09, 4.2, 0.09);
-  }
-  block(steel, 0, 2.1, -9.9, 0.09, 4.2, 0.09);
+    block(steel, 0, 2.1, -9.9, 0.09, 4.2, 0.09);
 
-  block(steel, 0, -0.4, -8.5, 24, 0.85, 3);
-  block(steel, 0, 0.35, -9.15, 24, 0.65, 1.65);
-  // Corner food stalls stand outside the end fences, behind the basket supports.
-  for (const s of [-1, 1]) {
-    const x = s * 15.05;
-    const trim = s < 0 ? "#159595" : "#b3274a";
-    block(steel, x, -3, -6.9, 4, 6, 5);
-    block(trim, x, 1.57, -7.12, 3.8, 3.14, 2.4);
-    block(steel, x, 3.2, -7.12, 4, 0.17, 2.67);
-    block(steel, x, 1.1, -5.63, 3.87, 0.13, 0.64);
-    block(amber, x, 2.69, -5.84, 3.73, 0.05, 0.12);
-    const stall = mapped(
-      paint(512, 416, (c, w, h) => {
-        c.fillStyle = "#22122e";
-        c.fillRect(0, 0, w, h);
-        const light = c.createLinearGradient(0, 60, 0, 270);
-        light.addColorStop(0, "#ffbb60");
-        light.addColorStop(1, "#912447");
-        c.fillStyle = light;
-        c.fillRect(12, 61, 488, 205);
-        for (let i = 0; i < 10; i++) {
-          c.fillStyle = "#3a1432";
-          c.fillRect(19 + i * 29, 110, 24, 70);
-          c.fillStyle = i % 3 ? "#ea6740" : "#ffbc40";
-          c.fillRect(24 + i * 29, 116, 14, 36);
-        }
-        c.fillStyle = "#37102f";
-        c.fillRect(10, 174, 299, 9);
-        c.fillRect(320, 84, 162, 158);
-        c.fillStyle = "#ffd791";
-        c.font = "bold 24px sans-serif";
-        c.fillText("SPECIAL", 339, 121);
-        for (let i = 0; i < 6; i++) {
-          c.fillRect(341, 133 + i * 15, 76 + (i % 3) * 10, 5);
-          c.fillRect(447, 133 + i * 15, 16, 5);
-        }
-        for (let i = 0; i < 4; i++) {
-          c.fillStyle = "#ffc677";
-          c.fillRect(32 + i * 43, 214, 33, 42);
+    block(steel, 0, -0.4, -8.5, 24, 0.85, 3);
+    block(steel, 0, 0.35, -9.15, 24, 0.65, 1.65);
+    // Corner food stalls stand outside the end fences, behind the basket supports.
+    for (const s of [-1, 1]) {
+      const x = s * 15.05;
+      const trim = s < 0 ? "#159595" : "#b3274a";
+      block(steel, x, -3, -6.9, 4, 6, 5);
+      block(trim, x, 1.57, -7.12, 3.8, 3.14, 2.4);
+      block(steel, x, 3.2, -7.12, 4, 0.17, 2.67);
+      block(steel, x, 1.1, -5.63, 3.87, 0.13, 0.64);
+      block(amber, x, 2.69, -5.84, 3.73, 0.05, 0.12);
+      const stall = mapped(
+        paint(512, 416, (c, w, h) => {
+          c.fillStyle = "#22122e";
+          c.fillRect(0, 0, w, h);
+          const light = c.createLinearGradient(0, 60, 0, 270);
+          light.addColorStop(0, "#ffbb60");
+          light.addColorStop(1, "#912447");
+          c.fillStyle = light;
+          c.fillRect(12, 61, 488, 205);
+          for (let i = 0; i < 10; i++) {
+            c.fillStyle = "#3a1432";
+            c.fillRect(19 + i * 29, 110, 24, 70);
+            c.fillStyle = i % 3 ? "#ea6740" : "#ffbc40";
+            c.fillRect(24 + i * 29, 116, 14, 36);
+          }
+          c.fillStyle = "#37102f";
+          c.fillRect(10, 174, 299, 9);
+          c.fillRect(320, 84, 162, 158);
+          c.fillStyle = "#ffd791";
+          c.font = "bold 24px sans-serif";
+          c.fillText("SPECIAL", 339, 121);
+          for (let i = 0; i < 6; i++) {
+            c.fillRect(341, 133 + i * 15, 76 + (i % 3) * 10, 5);
+            c.fillRect(447, 133 + i * 15, 16, 5);
+          }
+          for (let i = 0; i < 4; i++) {
+            c.fillStyle = "#ffc677";
+            c.fillRect(32 + i * 43, 214, 33, 42);
+            c.fillStyle = trim;
+            c.fillRect(29 + i * 43, 210, 39, 10);
+          }
           c.fillStyle = trim;
-          c.fillRect(29 + i * 43, 210, 39, 10);
-        }
-        c.fillStyle = trim;
-        c.fillRect(0, 267, w, 149);
-        for (let i = 0; i < 14; i++) {
-          c.fillStyle = "#1b0c3338";
-          c.fillRect(i * 37, 267, 6, 149);
-        }
-        c.fillStyle = "#ffca7b";
-        c.font = "italic 900 92px sans-serif";
-        c.textAlign = "center";
-        c.fillText("PIER 36", 256, 380);
-      }),
-    );
-    piece(scene, stall, x, 1.56, -5.9, 3.78, 3.09, 1, plane);
-    for (let i = 0; i < 12; i++) {
-      block(
-        i % 2 ? trim : amber,
-        x - 1.76 + i * 0.32,
-        2.97,
-        -5.58,
-        0.32,
-        0.45,
-        1.03,
+          c.fillRect(0, 267, w, 149);
+          for (let i = 0; i < 14; i++) {
+            c.fillStyle = "#1b0c3338";
+            c.fillRect(i * 37, 267, 6, 149);
+          }
+          c.fillStyle = "#ffca7b";
+          c.font = "italic 900 92px sans-serif";
+          c.textAlign = "center";
+          c.fillText("PIER 36", 256, 380);
+        }),
       );
+      piece(scene, stall, x, 1.56, -5.9, 3.78, 3.09, 1, plane);
+      for (let i = 0; i < 12; i++) {
+        block(
+          i % 2 ? trim : amber,
+          x - 1.76 + i * 0.32,
+          2.97,
+          -5.58,
+          0.32,
+          0.45,
+          1.03,
+        );
+      }
+      block(steel, x, 3.78, -6.07, 3.6, 1.06, 0.15);
+      const sign = mapped(
+        paint(512, 152, (c, w, h) => {
+          c.fillStyle = "#170c26";
+          c.fillRect(0, 0, w, h);
+          c.strokeStyle = s < 0 ? "#78ffc5" : "#ff7139";
+          c.shadowColor = c.strokeStyle;
+          c.shadowBlur = 12;
+          c.lineWidth = 6;
+          c.strokeRect(8, 8, 496, 136);
+          c.textAlign = "center";
+          c.font = "italic 900 99px sans-serif";
+          c.fillStyle = "#fff099";
+          for (let i = 0; i < 2; i++)
+            c.fillText(s < 0 ? "SODA" : "TACOS", 256, 111);
+        }),
+      );
+      piece(scene, sign, x, 3.78, -5.98, 3.59, 1.05, 1, plane);
     }
-    block(steel, x, 3.78, -6.07, 3.6, 1.06, 0.15);
-    const sign = mapped(
-      paint(512, 152, (c, w, h) => {
-        c.fillStyle = "#170c26";
-        c.fillRect(0, 0, w, h);
-        c.strokeStyle = s < 0 ? "#78ffc5" : "#ff7139";
-        c.shadowColor = c.strokeStyle;
-        c.shadowBlur = 12;
-        c.lineWidth = 6;
-        c.strokeRect(8, 8, 496, 136);
-        c.textAlign = "center";
-        c.font = "italic 900 99px sans-serif";
-        c.fillStyle = "#fff099";
-        for (let i = 0; i < 2; i++)
-          c.fillText(s < 0 ? "SODA" : "TACOS", 256, 111);
-      }),
-    );
-    piece(scene, sign, x, 3.78, -5.98, 3.59, 1.05, 1, plane);
+    // Alternating bands of salvaged seats show through the gaps in the crowd.
+    for (let i = -12; i <= 12; i++) {
+      const seat = ["#461b48", "#22143d", "#33204d", "#803141"][(i + 12) % 4];
+      block(seat, i * 0.86, 0.94, -8.16, 0.83, 0.93, 0.24);
+      block(seat, i * 0.86, 1.48, -9.45, 0.83, 0.93, 0.24);
+    }
+    block(steel, 0, 1.96, -9.68, 23, 0.12, 0.12);
   }
-  // Alternating bands of salvaged seats show through the gaps in the crowd.
-  for (let i = -12; i <= 12; i++) {
-    const seat = ["#461b48", "#22143d", "#33204d", "#803141"][(i + 12) % 4];
-    block(seat, i * 0.86, 0.94, -8.16, 0.83, 0.93, 0.24);
-    block(seat, i * 0.86, 1.48, -9.45, 0.83, 0.93, 0.24);
-  }
-  block(steel, 0, 1.96, -9.68, 23, 0.12, 0.12);
-  const cheer = stands(scene, random);
+  const cheer = stands(scene, random, soccer);
   function follow(camera) {
     illuminate(camera);
     cheer(performance.now() * 0.001);
@@ -692,7 +696,7 @@ function mural(random, soccer) {
 
 // Place illustrated supporters on staggered terraces. Separate strips let small
 // groups move independently without issuing a draw call per spectator.
-function stands(scene, random) {
+function stands(scene, random, soccer) {
   const pick = (items) => items[Math.floor(random() * items.length)];
   const ink = "#160e24",
     gold = "#ffb149",
@@ -713,8 +717,8 @@ function stands(scene, random) {
       "#ed9f34",
     ]);
     const color = pick([
-      team ? "#dd365b" : "#15bad4",
-      team ? "#b23554" : "#219697",
+      soccer ? clubColors[+team] : team ? "#dd365b" : "#15bad4",
+      soccer ? (team ? "#1646be" : "#ffc62d") : team ? "#b23554" : "#219697",
       "#583db2",
       "#26203b",
       "#301635",
@@ -841,12 +845,17 @@ function stands(scene, random) {
     }
   }
   const strips = [];
-  for (let row = 0; row < 2; row++) {
+  for (let row = 0; row < (soccer ? 4 : 2); row++) {
     for (let section = 0; section < 2; section++) {
       const map = paint(3072, 352, (c, w, h) => {
         c.scale(w / 2400, h / 275);
         for (let i = section; i < 27; i += 2) {
-          const label = row ? { 4: "VOLT", 17: "3!", 23: "FIRE" }[i] : null;
+          if (soccer && Math.abs(i - 13) < 5) continue;
+          const label = row
+            ? (soccer
+                ? { 4: "SOL", 23: "TIDE" }
+                : { 4: "VOLT", 17: "3!", 23: "FIRE" })[i]
+            : null;
           if (
             !label &&
             (row
@@ -872,7 +881,7 @@ function stands(scene, random) {
         new T.MeshBasicMaterial({
           map,
           alphaTest: 0.38,
-          color: row ? "#ce9ed4" : "#e1badc",
+          color: soccer ? "#ffffff" : row ? "#ce9ed4" : "#e1badc",
         }),
       );
       panel.position.set(

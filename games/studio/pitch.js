@@ -1,15 +1,15 @@
 import * as T from "three";
-import { colors, paper, ink } from "./palette.js";
+import { clubColors as colors, paper, ink } from "./palette.js";
 import { line, post, bar, touch } from "./football.js";
 
 export function turf(paint, random) {
   return paint(3072, 1792, (c, w, h) => {
     c.translate(w / 2, h / 2);
     c.scale(128, 128);
-    c.fillStyle = "#183638";
+    c.fillStyle = "#347337";
     c.fillRect(-12, -7, 24, 14);
     for (let i = 0; i < 12; i++) {
-      c.fillStyle = i % 2 ? "#246259" : "#285a55";
+      c.fillStyle = i % 2 ? "#459d45" : "#398b3e";
       c.fillRect(-line + (i * line) / 6, -touch, line / 6 + 0.01, 2 * touch);
     }
     c.lineWidth = 0.068;
@@ -23,15 +23,11 @@ export function turf(paint, random) {
     }
     c.fillStyle = paper;
     c.fillRect(-0.035, -touch, 0.07, touch * 2);
-    c.fillStyle = "#133e40";
-    arc(0, 0, 2.3, true);
+    arc(0, 0, 0.11, true);
     arc(0, 0, 2.3);
     for (const k of [-1, 1]) {
       c.save();
       c.scale(k, 1);
-      const tint = colors[+(k > 0)];
-      c.fillStyle = tint + "55";
-      c.fillRect(line - 3.45, -3.9, 3.45, 7.8);
       c.strokeRect(line - 3.45, -3.9, 3.45, 7.8);
       c.strokeRect(line - 1.38, -2.65, 1.38, 5.3);
       c.fillStyle = paper;
@@ -39,32 +35,26 @@ export function turf(paint, random) {
       c.beginPath();
       c.arc(line - 2.7, 0, 1.85, 1.99, 4.29);
       c.stroke();
-      c.fillStyle = tint;
-      for (let j = -7; j <= 7; j++) {
-        c.save();
-        c.translate(line + 0.5, j * 0.86);
-        c.rotate(0.49);
-        c.fillRect(-0.16, -0.31, 0.32, 0.62);
-        c.restore();
+      for (const side of [-1, 1]) {
+        c.beginPath();
+        c.arc(
+          line,
+          side * touch,
+          0.46,
+          side > 0 ? Math.PI : Math.PI / 2,
+          side > 0 ? Math.PI * 1.5 : Math.PI,
+        );
+        c.stroke();
       }
-      c.beginPath();
-      c.arc(0, 0, 1.97, -1.43, 1.43);
-      c.strokeStyle = tint;
-      c.lineWidth = 0.11;
-      c.stroke();
       c.restore();
     }
-    c.fillStyle = "#ffcb60";
-    c.textAlign = "center";
-    c.font = "italic 1000 1.38px sans-serif";
-    c.fillText("GG", 0, 0.48, 3.25);
-    for (let i = 0; i < 110000; i++) {
+    for (let i = 0; i < 225000; i++) {
       c.fillStyle = i % 2 ? "#b0efba25" : "#0f142d2f";
       c.fillRect(
         random() * 24 - 12,
         random() * 14 - 7,
-        0.008 + random() * 0.037,
-        0.018,
+        0.011 + random() * 0.014,
+        0.019 + random() * 0.054,
       );
     }
   });

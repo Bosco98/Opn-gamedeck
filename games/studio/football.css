@@ -1,0 +1,210 @@
+body[data-title="goldengoal"] {
+  --ink: #091a43;
+  --mint: #ffcf37;
+  font:
+    500 clamp(12px, 2.3vmin, 24px) / 1.3 Space,
+    sans-serif;
+  color: white;
+}
+[data-title="goldengoal"] header {
+  opacity: 0;
+}
+[data-title="goldengoal"]:has(section:not([hidden])) #broadcast {
+  display: none;
+}
+[data-title="goldengoal"] section {
+  background: linear-gradient(
+    95deg,
+    #071740 0%,
+    #081d49f5 33%,
+    #0c204890 50%,
+    transparent 72%
+  );
+  padding: 4vh 6vw;
+  overflow: auto;
+}
+[data-title="goldengoal"] small {
+  font: 2.65vmin CourtType;
+  letter-spacing: 0.16em;
+  color: #ffcf37;
+}
+[data-title="goldengoal"] h1 {
+  font: 9vmin/0.96 Anton;
+  transform: skewX(-9deg);
+  letter-spacing: -0.025em;
+  margin: 0.23em 0;
+}
+[data-title="goldengoal"] nav {
+  gap: 0.5em;
+}
+[data-title="goldengoal"] button {
+  border-radius: 4px;
+  border: 0;
+  padding: 0.65em 1.05em;
+  text-transform: uppercase;
+  font: clamp(14px, 2.9vmin, 32px) CourtType;
+  color: #fff;
+  background: #21489b;
+  box-shadow: 0 0.15em 0 #081942;
+}
+[data-title="goldengoal"] section > nav button:first-child,
+[data-title="goldengoal"] button[aria-pressed="true"] {
+  color: #071945;
+  background: #ffcf37;
+  box-shadow: 0 0.15em 0 #d7860d;
+}
+[data-title="goldengoal"] section button:is(:hover, :focus-visible) {
+  background: white;
+  color: #0a2054;
+  outline: 2px solid #1a3c85;
+}
+[data-title="goldengoal"] .ratings aside button {
+  font-size: 2.4vmin;
+  flex: 1;
+  padding: 0.56em 0.25em;
+}
+[data-title="goldengoal"] .ratings i {
+  background: linear-gradient(
+    to right,
+    #ffcf37 var(--rating),
+    #36558e var(--rating)
+  );
+}
+[data-title="goldengoal"] footer {
+  font-size: 0.92em;
+  max-width: 46vw;
+}
+[data-title="goldengoal"] footer span {
+  display: inline-block;
+  margin-right: 0.88em;
+}
+[data-title="goldengoal"] p {
+  max-width: 38vw;
+  margin: 0.6em 0 1.1em;
+}
+[data-title="goldengoal"] section[data-mode="title"] {
+  background: linear-gradient(
+    #08205ca8,
+    transparent 34%,
+    transparent 78%,
+    #06173c 93%
+  );
+  align-items: center;
+  justify-content: flex-start;
+  padding: 4vh 0 0;
+  text-align: center;
+}
+[data-title="goldengoal"] [data-mode="title"] small {
+  color: #fff;
+  text-shadow: 0 2px 4px #072659;
+}
+[data-title="goldengoal"] [data-mode="title"] h1 {
+  font-size: min(12.6vh, 9.5vw);
+  white-space: nowrap;
+  text-shadow:
+    0.045em 0.045em 0 #071940,
+    0.08em 0.08em 0 #2454aa;
+  -webkit-text-stroke: 0.055em #071940;
+  paint-order: stroke fill;
+  margin: 0.09em 0 0.21em;
+}
+[data-title="goldengoal"] h1 span {
+  color: #ffcf37;
+}
+[data-title="goldengoal"] [data-mode="title"] p {
+  font: 2vmin CourtType;
+  letter-spacing: 0.105em;
+  background: #091a43;
+  padding: 0.38em 1em;
+  margin: 0;
+  max-width: none;
+  transform: skewX(-8deg);
+}
+[data-title="goldengoal"] [data-mode="title"] nav {
+  position: absolute;
+  top: 36%;
+  width: min(24vw, 35vh);
+  display: grid;
+  gap: 1.5vh;
+  transform: skewX(-6deg);
+}
+[data-title="goldengoal"] [data-mode="title"] nav button {
+  font-size: 3.4vmin;
+  letter-spacing: 0.04em;
+  padding: 0.5em;
+}
+[data-title="goldengoal"] [data-mode="title"] footer {
+  position: absolute;
+  bottom: 1.4vh;
+  width: 100%;
+  max-width: none;
+  font-size: 2.13vmin;
+  color: #fff;
+  line-height: 1.48;
+}
+[data-title="goldengoal"] [data-mode="title"] footer div {
+  font-size: 0.9em;
+  color: #b7d4ff;
+}
+@media (max-aspect-ratio: 59/50) {
+  [data-title="goldengoal"] [data-mode="title"] nav {
+    top: 72%;
+    width: 96vw;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1vw;
+    transform: none;
+  }
+  [data-title="goldengoal"] [data-mode="title"] nav button {
+    font-size: 4vw;
+    padding: 0.6em 0.1em;
+  }
+  [data-title="goldengoal"] [data-mode="title"] footer {
+    font-size: 3.03vw;
+    padding: 0 3vw;
+    box-sizing: border-box;
+  }
+  [data-title="goldengoal"] [data-mode="title"] p {
+    font-size: 3vw;
+  }
+  [data-title="goldengoal"] section:not([data-mode="title"]) {
+    background: #061846cc;
+    justify-content: center;
+  }
+  [data-title="goldengoal"] .ratings,
+  [data-title="goldengoal"] footer,
+  [data-title="goldengoal"] p {
+    width: 88vw;
+    max-width: 88vw;
+  }
+  [data-title="goldengoal"] .ratings div,
+  [data-title="goldengoal"] .ratings aside button {
+    font-size: 4vw;
+  }
+}
+
+[data-title="goldengoal"] .ratings aside button[aria-pressed="false"] {
+  color: white;
+  background: #21489b;
+  box-shadow: 0 0.15em 0 #081942;
+}
+[data-title="goldengoal"]
+  .ratings
+  aside
+  button[aria-pressed="false"]:is(:hover, :focus-visible) {
+  background: #4569b8;
+}
+@media (max-aspect-ratio: 3/4) {
+  [data-title="goldengoal"] [data-mode="title"] h1 {
+    font-size: 16vw;
+    margin-top: 2vh;
+  }
+  [data-title="goldengoal"] [data-mode="title"] small {
+    font-size: 3.6vw;
+  }
+  [data-title="goldengoal"] [data-mode="title"] nav {
+    top: 74%;
+  }
+  [data-title="goldengoal"] [data-mode="title"] nav button {
+    font-size: 4.6vw;
+  }
+}

@@ -1,3 +1,5 @@
+import { clubs } from "./palette.js";
+
 import { squad } from "./football.js";
 import * as T from "three";
 import { connect } from "../runtime.js";
@@ -5,13 +7,14 @@ import { course } from "./course.js";
 import { profiles } from "./street.js";
 import { court } from "./court.js";
 import "./style.css";
+import "./football.css";
 
 const titles = {
   goldengoal: [
     "Golden Goal",
-    "Pier 36   /   3v3 street football",
-    "#ffb44c",
-    "First to 3 or lead after 2 minutes. Aim up or down. Release in green for a clean strike. Ties go to sudden death.",
+    "Harbor Park   •   3 v 3 football",
+    "#ffcf37",
+    "First to 3 or lead after 2 minutes. Aim up or down and release in green.",
     "Shoot or tackle · Pass or switch · Sprint · Step over",
   ],
   nightshift: [
@@ -57,7 +60,7 @@ const soccer = game === "goldengoal",
 const lineupProfiles = soccer ? squad : profiles;
 const [name, tag, color, goal, keys] = titles[game];
 document.title = name;
-document.body.dataset.title = rooftop ? "nightshift" : game;
+document.body.dataset.title = game;
 document.body.style.setProperty("--accent", color);
 const $ = (s) => document.querySelector(s);
 const panel = $("section"),
@@ -140,6 +143,8 @@ function show(mode, title, detail, items) {
       : "");
   if (rooftop && (mode === "title" || mode === "pause")) {
     courtLegend();
+    if (soccer && mode === "title")
+      $("p").textContent = "2 MIN   /   FIRST TO 3   /   SUDDEN DEATH";
     if (mode === "title") {
       const word = document.createElement("span");
       word.textContent = name.split(" ")[1];
@@ -194,13 +199,13 @@ function lineup(id) {
     ["Back", home],
   ]);
   $("small").textContent =
-    (t ? "Blaze" : "Volt") +
+    (soccer ? clubs[t] + " FC" : t ? "Blaze" : "Volt") +
     (soccer ? "   /   Kickoff" : "   /   Starting ball handler");
   const grid = document.createElement("div");
   grid.className = "ratings";
   for (const key of ["speed", "handle", "shot", "finish", "defense"]) {
     const row = document.createElement("div");
-    row.textContent = key;
+    row.textContent = soccer && key === "handle" ? "dribble" : key;
     const bar = document.createElement("i");
     bar.style.setProperty("--rating", p[key] * 10 + "%");
     row.append(bar, String(p[key]));
@@ -420,7 +425,11 @@ function render(now) {
   const dt = Math.max(0, Math.min(0.075, (now - last) / 1000));
   last = now;
   if (step.portrait && (state === "lineup" || state === "title")) {
-    step.portrait(state === "lineup" ? portrait : starters[0], now * 0.001);
+    step.portrait(
+      state === "lineup" ? portrait : starters[0],
+      now * 0.001,
+      state === "title",
+    );
   }
   if (state === "play") {
     step(dt);

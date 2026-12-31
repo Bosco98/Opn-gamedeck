@@ -30,7 +30,7 @@ test("Golden Goal: aimed pass transfers control and the other player can switch"
   other.press.b = true;
   tick();
   assert.equal(s.flight.kind, "pass");
-  assert.equal(s.control[0].profile.name, "LUX");
+  assert.equal(s.control[0].profile.name, "INES");
   assert.notEqual(s.control[1], start);
   p.y = 0;
   tick(10);
@@ -94,7 +94,7 @@ test("Golden Goal: the first goal in extra time ends a tied match once", () => {
   Object.assign(s.ball, { x: -line + 0.01, vx: -10 });
   tick(42);
   assert.equal(results.length, 1);
-  assert.equal(results[0][0], "Blaze win");
+  assert.equal(results[0][0], "Tide win");
 });
 
 test("Golden Goal: time limit and score limit both end matches", () => {
@@ -102,7 +102,7 @@ test("Golden Goal: time limit and score limit both end matches", () => {
   s.score[0] = 2;
   s.clock = 0.01;
   tick();
-  assert.equal(results[0][0], "Volt win");
+  assert.equal(results[0][0], "Sol win");
   const match = setup();
   match.tick(2400);
   assert.equal(match.s.score[1], 3);

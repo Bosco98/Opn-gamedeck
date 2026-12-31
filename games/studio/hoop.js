@@ -1,3 +1,4 @@
+import { footballer } from "./kits.js";
 import { runFoot } from "./stride.js";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -59,8 +60,10 @@ function sculpt(node, rows, paint, roundness = 1, fold = 0) {
 }
 
 // Local +Z faces forward. The returned socket is the ball center in body space.
-export function athlete(body, index, jersey, trim, label) {
-  const { oval, bar, block, finish } = workshop();
+export function athlete(body, index, jersey, trim, label, soccer = false) {
+  const tools = workshop();
+  const { oval, bar, block, finish } = tools;
+  const kit = soccer ? footballer(index, tools, sculpt) : null;
   const skin = [0xb96b48, 0x784032, 0xe69667, 0x924936, 0xf1ad79, 0x63362e][
     index
   ];
@@ -92,349 +95,361 @@ export function athlete(body, index, jersey, trim, label) {
   head.scale.set(0.646 / breadth, 0.675 / torso, 0.708 / 0.84);
   const band = (node, c, a, b, r, end = r) =>
     bar(node, c, vec(0, a, 0), vec(0, b, 0), r, end);
-  block(hips, shorts, 0, 0, 0, 0.495 * breadth, 0.211, 0.33, 0.089);
-  sculpt(
-    chest,
-    [
-      [0.013, 0, 0],
-      [0.018, 0.278, 0.195],
-      [0.064, 0.278, 0.197],
-      [0.084, 0.258, 0.184],
-      [0.123, 0.264, 0.18],
-      [0.146, 0.241, 0.176],
-      [0.16, 0.256, 0.181],
-      [0.177, 0.235, 0.168],
-      [0.213, 0.227, 0.17],
-      [0.228, 0.238, 0.18],
-      [0.244, 0.225, 0.165],
-      [0.273, 0.241, 0.19],
-      [0.34, 0.261, 0.2],
-      [0.459, 0.298, 0.201],
-      [0.546, 0.297, 0.172],
-      [0.608, 0.213, 0.137],
-      [0.629, 0.128, 0.121],
-      [0.627, 0, 0],
-    ],
-    (row, i) => {
-      const panel = i % 12;
-      const seam = abs(panel - 5.5);
-      if (row === 1 || row === 15) return bib;
-      if (row === 2 || row === 16) return piping;
-      if (seam < 1) return row < 7 ? piping : bib;
-      if (seam < 2) return row < 10 ? bib : piping;
-      if (row === 3 || (row === 14 && (brick || onyx))) return trim;
-      if (row < 6 && seam < 3) return piping;
-      return jersey;
-    },
-    0.74,
-    0.009,
-  );
-  band(chest, skin, 0.585, 0.787, 0.114, 0.099);
-  for (const s of sides) {
-    bar(chest, trim, vec(0, 0.488, 0.19), vec(s * 0.139, 0.599, 0.102), 0.023);
-    bar(
+  if (kit) kit.body({ hips, chest, head, breadth, label });
+  else {
+    block(hips, shorts, 0, 0, 0, 0.495 * breadth, 0.211, 0.33, 0.089);
+    sculpt(
       chest,
-      accent,
-      vec(0, 0.476, 0.195),
-      vec(s * 0.133, 0.58, 0.123),
+      [
+        [0.013, 0, 0],
+        [0.018, 0.278, 0.195],
+        [0.064, 0.278, 0.197],
+        [0.084, 0.258, 0.184],
+        [0.123, 0.264, 0.18],
+        [0.146, 0.241, 0.176],
+        [0.16, 0.256, 0.181],
+        [0.177, 0.235, 0.168],
+        [0.213, 0.227, 0.17],
+        [0.228, 0.238, 0.18],
+        [0.244, 0.225, 0.165],
+        [0.273, 0.241, 0.19],
+        [0.34, 0.261, 0.2],
+        [0.459, 0.298, 0.201],
+        [0.546, 0.297, 0.172],
+        [0.608, 0.213, 0.137],
+        [0.629, 0.128, 0.121],
+        [0.627, 0, 0],
+      ],
+      (row, i) => {
+        const panel = i % 12;
+        const seam = abs(panel - 5.5);
+        if (row === 1 || row === 15) return bib;
+        if (row === 2 || row === 16) return piping;
+        if (seam < 1) return row < 7 ? piping : bib;
+        if (seam < 2) return row < 10 ? bib : piping;
+        if (row === 3 || (row === 14 && (brick || onyx))) return trim;
+        if (row < 6 && seam < 3) return piping;
+        return jersey;
+      },
+      0.74,
       0.009,
     );
-    oval(chest, trim, s * 0.26, 0.509, 0, 0.121, 0.18, 0.342);
-    // Contrast binding at the armholes and tapered side seams.
-    for (const z of sides) {
-      bar(
-        chest,
-        piping,
-        vec(s * 0.198, 0.573, z * 0.127),
-        vec(s * 0.25, 0.413, z * 0.146),
-        0.012,
-        0.008,
-      );
-      bar(
-        chest,
-        bib,
-        vec(s * 0.246, 0.392, z * 0.137),
-        vec(s * 0.192, 0.145, z * 0.137),
-        0.011,
-        0.026,
-      );
-    }
-    const number = new T.Mesh(new T.PlaneGeometry(0.266, 0.261), label);
-    number.position.set(0, 0.341, s * 0.213);
-    if (s > 0) {
-      // Slanted captain chevron and a stitched stripe on the reverse.
-      bar(
-        chest,
-        white,
-        vec(-0.19, 0.472, 0.178),
-        vec(-0.134, 0.499, 0.194),
-        0.012,
-      );
-      bar(
-        chest,
-        accent,
-        vec(-0.19, 0.45, 0.18),
-        vec(-0.134, 0.477, 0.196),
-        0.008,
-      );
-      block(chest, bib, 0, 0.503, -0.189, 0.248, 0.044, 0.012, 0.005);
-      for (let j = -2; j <= 2; j++)
-        block(chest, white, 0.041 * j, 0.504, -0.199, 0.027, 0.026, 0.006);
-    }
-    if (s < 0) number.rotation.y = PI;
-    chest.add(number);
-  }
-  sculpt(
-    head,
-    [
-      [-0.238, 0, 0, 0.087],
-      [-0.223, 0.085, 0.088, 0.095],
-      [-0.16, 0.168, 0.154, 0.052],
-      [-0.067, 0.193, 0.202, 0.015],
-      [0.015, 0.195, 0.212],
-      [0.104, 0.209, 0.208],
-      [0.195, 0.16, 0.159],
-      [0.231, 0, 0],
-    ],
-    skin,
-    0.82,
-  );
-  oval(head, skin, 0, -0.054, 0.212, 0.073, 0.079, 0.068);
-  oval(head, lip, 0, -0.08, 0.231, 0.048, 0.012, 0.017);
-  oval(
-    head,
-    lip,
-    0,
-    -0.138,
-    0.211,
-    0.113,
-    0.015,
-    0.014,
-    0,
-    0,
-    index % 2 ? 0.075 : -0.073,
-  );
-  for (const s of sides) {
-    oval(head, skin, s * 0.206, -0.048, -0.002, 0.079, 0.128, 0.085);
-    oval(head, lip, s * 0.226, -0.041, 0.022, 0.03, 0.069, 0.042);
-    if (index !== 2)
-      oval(head, accent, s * 0.225, -0.094, 0.022, 0.036, 0.036, 0.037);
-    oval(
-      head,
-      ink,
-      s * 0.086,
-      -0.006,
-      0.199,
-      0.113,
-      0.056,
-      0.021,
-      0,
-      s * 0.26,
-      s * 0.144,
-    );
-    oval(
-      head,
-      white,
-      s * 0.086,
-      -0.011,
-      0.201,
-      0.105,
-      0.047,
-      0.023,
-      0,
-      s * 0.26,
-      s * 0.144,
-    );
-    oval(head, ink, s * 0.08, -0.009, 0.213, 0.043, 0.049, 0.017);
-    oval(head, white, s * 0.08 - 0.006, 0.001, 0.221, 0.011, 0.012, 0.006);
-    bar(
-      head,
-      hair,
-      vec(s * 0.032, 0.023, 0.213),
-      vec(s * 0.113, 0.051, 0.19),
-      0.016,
-      0.022,
-    );
-    bar(
-      head,
-      hair,
-      vec(s * 0.113, 0.051, 0.19),
-      vec(s * 0.163, 0.045, 0.154),
-      0.022,
-      0.005,
-    );
-  }
-  oval(head, hair, 0, 0.091, -0.04, 0.444, 0.358, 0.422);
-  if (index === 0) {
-    // Square fade with a notched lightning stripe.
-    block(head, hair, 0, 0.197, -0.005, 0.422, 0.207, 0.409, 0.071);
+    band(chest, skin, 0.585, 0.787, 0.114, 0.099);
     for (const s of sides) {
       bar(
-        head,
-        accent,
-        vec(s * 0.22, 0.143, -0.088),
-        vec(s * 0.22, 0.191, 0.024),
-        0.012,
+        chest,
+        trim,
+        vec(0, 0.488, 0.19),
+        vec(s * 0.139, 0.599, 0.102),
+        0.023,
       );
       bar(
-        head,
+        chest,
         accent,
-        vec(s * 0.22, 0.191, 0.024),
-        vec(s * 0.22, 0.179, 0.107),
-        0.012,
+        vec(0, 0.476, 0.195),
+        vec(s * 0.133, 0.58, 0.123),
+        0.009,
       );
+      oval(chest, trim, s * 0.26, 0.509, 0, 0.121, 0.18, 0.342);
+      // Contrast binding at the armholes and tapered side seams.
+      for (const z of sides) {
+        bar(
+          chest,
+          piping,
+          vec(s * 0.198, 0.573, z * 0.127),
+          vec(s * 0.25, 0.413, z * 0.146),
+          0.012,
+          0.008,
+        );
+        bar(
+          chest,
+          bib,
+          vec(s * 0.246, 0.392, z * 0.137),
+          vec(s * 0.192, 0.145, z * 0.137),
+          0.011,
+          0.026,
+        );
+      }
+      const number = new T.Mesh(new T.PlaneGeometry(0.266, 0.261), label);
+      number.position.set(0, 0.341, s * 0.213);
+      if (s > 0) {
+        // Slanted captain chevron and a stitched stripe on the reverse.
+        bar(
+          chest,
+          white,
+          vec(-0.19, 0.472, 0.178),
+          vec(-0.134, 0.499, 0.194),
+          0.012,
+        );
+        bar(
+          chest,
+          accent,
+          vec(-0.19, 0.45, 0.18),
+          vec(-0.134, 0.477, 0.196),
+          0.008,
+        );
+        block(chest, bib, 0, 0.503, -0.189, 0.248, 0.044, 0.012, 0.005);
+        for (let j = -2; j <= 2; j++)
+          block(chest, white, 0.041 * j, 0.504, -0.199, 0.027, 0.026, 0.006);
+      }
+      if (s < 0) number.rotation.y = PI;
+      chest.add(number);
     }
-  } else if (index === 1) {
-    for (let i = 0; i < 14; i++) {
-      const a = (i * PI) / 7;
+    sculpt(
+      head,
+      [
+        [-0.238, 0, 0, 0.087],
+        [-0.223, 0.085, 0.088, 0.095],
+        [-0.16, 0.168, 0.154, 0.052],
+        [-0.067, 0.193, 0.202, 0.015],
+        [0.015, 0.195, 0.212],
+        [0.104, 0.209, 0.208],
+        [0.195, 0.16, 0.159],
+        [0.231, 0, 0],
+      ],
+      skin,
+      0.82,
+    );
+    oval(head, skin, 0, -0.054, 0.212, 0.073, 0.079, 0.068);
+    oval(head, lip, 0, -0.08, 0.231, 0.048, 0.012, 0.017);
+    oval(
+      head,
+      lip,
+      0,
+      -0.138,
+      0.211,
+      0.113,
+      0.015,
+      0.014,
+      0,
+      0,
+      index % 2 ? 0.075 : -0.073,
+    );
+    for (const s of sides) {
+      oval(head, skin, s * 0.206, -0.048, -0.002, 0.079, 0.128, 0.085);
+      oval(head, lip, s * 0.226, -0.041, 0.022, 0.03, 0.069, 0.042);
+      if (index !== 2)
+        oval(head, accent, s * 0.225, -0.094, 0.022, 0.036, 0.036, 0.037);
       oval(
+        head,
+        ink,
+        s * 0.086,
+        -0.006,
+        0.199,
+        0.113,
+        0.056,
+        0.021,
+        0,
+        s * 0.26,
+        s * 0.144,
+      );
+      oval(
+        head,
+        white,
+        s * 0.086,
+        -0.011,
+        0.201,
+        0.105,
+        0.047,
+        0.023,
+        0,
+        s * 0.26,
+        s * 0.144,
+      );
+      oval(head, ink, s * 0.08, -0.009, 0.213, 0.043, 0.049, 0.017);
+      oval(head, white, s * 0.08 - 0.006, 0.001, 0.221, 0.011, 0.012, 0.006);
+      bar(
         head,
         hair,
-        0.194 * sin(a),
-        0.188 + 0.034 * sin(a * 5),
-        0.18 * cos(a) - 0.036,
-        0.224,
-        0.226,
-        0.216,
+        vec(s * 0.032, 0.023, 0.213),
+        vec(s * 0.113, 0.051, 0.19),
+        0.016,
+        0.022,
       );
-    }
-    oval(head, hair, 0, 0.244, -0.029, 0.448, 0.285, 0.459);
-    oval(head, hair, 0, -0.195, 0.128, 0.257, 0.142, 0.161);
-  } else if (index === 2) {
-    for (const s of sides) {
-      oval(head, hair, s * 0.187, 0.221, -0.136, 0.26, 0.266, 0.259);
-      oval(
-        head,
-        accent,
-        s * 0.162,
-        0.173,
-        -0.103,
-        0.24,
-        0.059,
-        0.245,
-        0,
-        0,
-        -s * 0.38,
-      );
-    }
-    oval(head, hair, 0, 0.161, 0.07, 0.422, 0.206, 0.288);
-  } else if (index === 3) {
-    for (let i = -3; i <= 3; i++) {
-      const a = vec(i * 0.047, 0.181, -0.108),
-        b = vec(i * 0.065, 0.103, -0.269 + 0.01 * i * i);
-      const c = vec(i * 0.074, -0.128 + 0.014 * i * i, -0.316 + 0.011 * i * i);
-      bar(head, hair, a, b, 0.061, 0.051);
-      bar(head, hair, b, c, 0.053, 0.034);
       bar(
         head,
-        i % 2 ? accent : jersey,
-        c,
-        c.clone().add(vec(0, -0.059, 0)),
-        0.037,
-        0.029,
+        hair,
+        vec(s * 0.113, 0.051, 0.19),
+        vec(s * 0.163, 0.045, 0.154),
+        0.022,
+        0.005,
       );
     }
-    oval(head, hair, 0, 0.192, 0, 0.428, 0.181, 0.453);
-  } else if (index === 4) {
-    for (let i = -2; i <= 2; i++)
-      oval(
-        head,
-        i === 2 ? accent : hair,
-        i * 0.063,
-        0.2 + 0.017 * i,
-        0.019,
-        0.149,
-        0.285,
-        0.397,
-        0.21,
-        0,
-        -0.6,
-      );
-    // Wraparound sport glasses
-    for (const s of sides) {
+    oval(head, hair, 0, 0.091, -0.04, 0.444, 0.358, 0.422);
+    if (index === 0) {
+      // Square fade with a notched lightning stripe.
+      block(head, hair, 0, 0.197, -0.005, 0.422, 0.207, 0.409, 0.071);
+      for (const s of sides) {
+        bar(
+          head,
+          accent,
+          vec(s * 0.22, 0.143, -0.088),
+          vec(s * 0.22, 0.191, 0.024),
+          0.012,
+        );
+        bar(
+          head,
+          accent,
+          vec(s * 0.22, 0.191, 0.024),
+          vec(s * 0.22, 0.179, 0.107),
+          0.012,
+        );
+      }
+    } else if (index === 1) {
+      for (let i = 0; i < 14; i++) {
+        const a = (i * PI) / 7;
+        oval(
+          head,
+          hair,
+          0.194 * sin(a),
+          0.188 + 0.034 * sin(a * 5),
+          0.18 * cos(a) - 0.036,
+          0.224,
+          0.226,
+          0.216,
+        );
+      }
+      oval(head, hair, 0, 0.244, -0.029, 0.448, 0.285, 0.459);
+      oval(head, hair, 0, -0.195, 0.128, 0.257, 0.142, 0.161);
+    } else if (index === 2) {
+      for (const s of sides) {
+        oval(head, hair, s * 0.187, 0.221, -0.136, 0.26, 0.266, 0.259);
+        oval(
+          head,
+          accent,
+          s * 0.162,
+          0.173,
+          -0.103,
+          0.24,
+          0.059,
+          0.245,
+          0,
+          0,
+          -s * 0.38,
+        );
+      }
+      oval(head, hair, 0, 0.161, 0.07, 0.422, 0.206, 0.288);
+    } else if (index === 3) {
+      for (let i = -3; i <= 3; i++) {
+        const a = vec(i * 0.047, 0.181, -0.108),
+          b = vec(i * 0.065, 0.103, -0.269 + 0.01 * i * i);
+        const c = vec(
+          i * 0.074,
+          -0.128 + 0.014 * i * i,
+          -0.316 + 0.011 * i * i,
+        );
+        bar(head, hair, a, b, 0.061, 0.051);
+        bar(head, hair, b, c, 0.053, 0.034);
+        bar(
+          head,
+          i % 2 ? accent : jersey,
+          c,
+          c.clone().add(vec(0, -0.059, 0)),
+          0.037,
+          0.029,
+        );
+      }
+      oval(head, hair, 0, 0.192, 0, 0.428, 0.181, 0.453);
+    } else if (index === 4) {
+      for (let i = -2; i <= 2; i++)
+        oval(
+          head,
+          i === 2 ? accent : hair,
+          i * 0.063,
+          0.2 + 0.017 * i,
+          0.019,
+          0.149,
+          0.285,
+          0.397,
+          0.21,
+          0,
+          -0.6,
+        );
+      // Wraparound sport glasses
+      for (const s of sides) {
+        block(
+          head,
+          trim,
+          s * 0.096,
+          -0.009,
+          0.204,
+          0.185,
+          0.095,
+          0.052,
+          0.026,
+          0,
+          s * 0.32,
+        );
+        block(
+          head,
+          ink,
+          s * 0.096,
+          -0.009,
+          0.216,
+          0.161,
+          0.071,
+          0.047,
+          0.02,
+          0,
+          s * 0.32,
+        );
+        bar(
+          head,
+          accent,
+          vec(s * 0.086, -0.036, 0.25),
+          vec(s * 0.11, 0.018, 0.241),
+          0.007,
+        );
+      }
+    } else {
+      oval(head, hair, 0, -0.177, 0.093, 0.334, 0.226, 0.217);
+      for (const s of sides)
+        bar(
+          head,
+          hair,
+          vec(s * 0.18, 0.04, 0.059),
+          vec(s * 0.132, -0.177, 0.122),
+          0.041,
+          0.056,
+        );
+      oval(head, jersey, 0, 0.172, -0.012, 0.481, 0.274, 0.491);
       block(
         head,
         trim,
-        s * 0.096,
-        -0.009,
-        0.204,
-        0.185,
-        0.095,
-        0.052,
-        0.026,
-        0,
-        s * 0.32,
+        0.043,
+        0.121,
+        -0.252,
+        0.384,
+        0.049,
+        0.29,
+        0.024,
+        0.092,
+        -0.18,
       );
-      block(
-        head,
-        ink,
-        s * 0.096,
-        -0.009,
-        0.216,
-        0.161,
-        0.071,
-        0.047,
-        0.02,
-        0,
-        s * 0.32,
-      );
-      bar(
-        head,
-        accent,
-        vec(s * 0.086, -0.036, 0.25),
-        vec(s * 0.11, 0.018, 0.241),
-        0.007,
-      );
+      oval(head, accent, 0, 0.309, 0, 0.052, 0.026, 0.052);
     }
-  } else {
-    oval(head, hair, 0, -0.177, 0.093, 0.334, 0.226, 0.217);
-    for (const s of sides)
-      bar(
-        head,
-        hair,
-        vec(s * 0.18, 0.04, 0.059),
-        vec(s * 0.132, -0.177, 0.122),
-        0.041,
-        0.056,
-      );
-    oval(head, jersey, 0, 0.172, -0.012, 0.481, 0.274, 0.491);
-    block(
-      head,
-      trim,
-      0.043,
-      0.121,
-      -0.252,
-      0.384,
-      0.049,
-      0.29,
-      0.024,
-      0.092,
-      -0.18,
-    );
-    oval(head, accent, 0, 0.309, 0, 0.052, 0.026, 0.052);
-  }
-  if (jet || vex) {
-    // Cloth tails trail the headband.
-    for (const side of sides) {
-      const root = vec(0.055, 0.106, -0.219),
-        crease = vec(0.058 + side * 0.061, 0.08, -0.355);
-      bar(head, trim, root, crease, 0.046, 0.037);
-      bar(
-        head,
-        jersey,
-        crease,
-        vec(0.05 + side * 0.105, 0.016 + side * 0.069, -0.495),
-        0.038,
-        0.009,
-      );
+    if (jet || vex) {
+      // Cloth tails trail the headband.
+      for (const side of sides) {
+        const root = vec(0.055, 0.106, -0.219),
+          crease = vec(0.058 + side * 0.061, 0.08, -0.355);
+        bar(head, trim, root, crease, 0.046, 0.037);
+        bar(
+          head,
+          jersey,
+          crease,
+          vec(0.05 + side * 0.105, 0.016 + side * 0.069, -0.495),
+          0.038,
+          0.009,
+        );
+      }
+    }
+    if (index !== 4 && !lux) {
+      band(head, index === 5 ? trim : jersey, 0.067, 0.135, 0.234, 0.236);
+      band(head, index === 5 ? jersey : accent, 0.074, 0.09, 0.236, 0.237);
+      block(head, white, 0, 0.106, 0.236, 0.061, 0.026, 0.009, 0, 0, 0, 0.26);
     }
   }
-  if (index !== 4 && !lux) {
-    band(head, index === 5 ? trim : jersey, 0.067, 0.135, 0.234, 0.236);
-    band(head, index === 5 ? jersey : accent, 0.074, 0.09, 0.236, 0.237);
-    block(head, white, 0, 0.106, 0.236, 0.061, 0.026, 0.009, 0, 0, 0, 0.26);
-  }
-
   const limbs = [],
     socket = vec();
   for (const s of sides)
@@ -448,7 +463,8 @@ export function athlete(body, index, jersey, trim, label) {
       const fabric = lux ? white : brick ? trim : ash ? 0x331f4a : ink;
       const guard = sleeve ? fabric : skin;
       const shoulder = arm && sleeve && (onyx || lux || vex) ? fabric : skin;
-      if (arm) {
+      if (kit) kit.limb({ upper, lower, end, arm, s });
+      else if (arm) {
         oval(upper, shoulder, 0, 0, 0, 0.215, 0.537, 0.218);
         sculpt(
           upper,
@@ -776,6 +792,25 @@ export function athlete(body, index, jersey, trim, label) {
                 pole.lerp(axis.set(s * 0.58, -0.45, -1), guard);
               }
             }
+            if (soccer) {
+              // Low hands for marking. Open the arms for balance on kicks.
+              const rest = p.presentation ? 1 : 1 - running;
+              const spread = 0.343 + 0.205 * marking + 0.3 * (p.windup || 0);
+              target.lerp(
+                axis.set(
+                  s * spread,
+                  hips.position.y - 0.133 + 0.018 * idle + 0.116 * marking,
+                  0.114 + 0.094 * marking,
+                ),
+                rest,
+              );
+              end.rotation.x += (1.19 - end.rotation.x) * rest;
+              end.rotation.z += (-s * 0.79 - end.rotation.z) * rest;
+              if (p.presentation && index % 2 === 1 && s > 0) {
+                target.set(0.302, hips.position.y + 0.08, 0.048);
+                pole.set(1, -0.4, -0.5);
+              }
+            }
             if (p.cheer) {
               target.lerp(
                 axis.set(
@@ -806,11 +841,15 @@ export function athlete(body, index, jersey, trim, label) {
               foot.y * motion + 0.126 * shuffle * max(0, -sin(phase));
             const z = foot.z * motion;
             const kneeDrive = (p.dunk || p.layup) && s < 0;
-            const width = defending
-              ? 0.391 + 0.085 * marking
-              : handler
-                ? 0.321
-                : 0.261;
+            const width = soccer
+              ? p.presentation
+                ? 0.21
+                : 0.238 + 0.097 * marking
+              : defending
+                ? 0.391 + 0.085 * marking
+                : handler
+                  ? 0.321
+                  : 0.261;
             const slide = shuffle * Math.tanh(lateral) * sin(phase) * 0.186;
             target.set(
               s *
@@ -821,7 +860,10 @@ export function athlete(body, index, jersey, trim, label) {
                 slide,
               0.111 + lift + air * (kneeDrive ? 0.508 : 0.107),
               z +
-                s * ((shooting ? 0.072 : 0.169) * (1 - drive) + cut * 0.22) +
+                s *
+                  ((p.presentation ? 0.068 : shooting ? 0.072 : 0.169) *
+                    (1 - drive) +
+                    cut * 0.22) +
                 air *
                   (kneeDrive
                     ? 0.39
@@ -874,7 +916,7 @@ export function athlete(body, index, jersey, trim, label) {
     mesh.geometry = mergeGeometries([mesh.geometry, ...node.userData.sections]);
     delete node.userData.sections;
   });
-  inkAthlete(body, index < 3);
+  inkAthlete(body, soccer ? index >= 3 : index < 3);
   let marking = 0,
     hand = 1,
     changing = false,
@@ -904,13 +946,17 @@ export function athlete(body, index, jersey, trim, label) {
       shooting && !p.follow
         ? T.MathUtils.smoothstep(p.gatherTime ?? 0.3, 0, 0.297) * (1 - air)
         : 0;
-    const crouch = shooting
-      ? 0.121 + 0.181 * load
-      : defending
-        ? 0.166 + 0.075 * marking
-        : handler
-          ? 0.141
-          : 0.091;
+    const crouch = p.presentation
+      ? 0.018
+      : soccer
+        ? 0.071 + 0.083 * marking
+        : shooting
+          ? 0.121 + 0.181 * load
+          : defending
+            ? 0.166 + 0.075 * marking
+            : handler
+              ? 0.141
+              : 0.091;
     const run = shooting ? 0 : running * (1 - marking) * (1 - air) * (1 - cut);
     hips.position.set(
       0.033 * cos(p.phase) * run +
@@ -952,6 +998,7 @@ export function athlete(body, index, jersey, trim, label) {
         (p.windup || 0) * 0.42 - 0.34 * sin((PI * p.kick) / 0.32);
       chest.rotation.z += 0.16 * (p.windup || 0);
     }
+    if (p.presentation) chest.rotation.set(0.054, 0.045 * idle, 0.035 * idle);
     head.rotation.set(
       -chest.rotation.x - (shooting ? 0.291 : 0.078),
       -0.77 * chest.rotation.y,

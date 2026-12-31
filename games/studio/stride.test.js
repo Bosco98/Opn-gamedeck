@@ -35,40 +35,49 @@ test("sprint has a flight phase, alternating support and heel recovery", () => {
   assert.equal(foot.z, 0);
 });
 
-test("all six rigs stay finite from rest through sprint and defensive shuffle", () => {
-  for (let index = 0; index < 6; index++) {
-    const body = new Group();
-    const pose = athlete(
-      body,
-      index,
-      "#68efbe",
-      "#065751",
-      new MeshBasicMaterial(),
-    );
-    for (let i = 0; i <= 60; i++) {
-      const speed = Math.min(7, i / 2);
-      const p = {
-        phase: (i * Math.PI) / 12,
-        vx: speed,
-        vz: 0,
-        yaw: 0,
-        guardBlend: Math.max(0, (i - 40) / 20),
-      };
-      const socket = pose(
-        p,
-        Math.min(1, speed / 4),
-        0,
-        i < 20,
-        false,
-        0,
-        i >= 40,
-        i / 60,
-      );
-      assert.ok(socket.toArray().every(Number.isFinite));
-      body.updateMatrixWorld();
-      body.traverse((node) =>
-        assert.ok(node.matrixWorld.elements.every(Number.isFinite)),
-      );
-    }
-  }
-});
+for (const soccer of [true, false])
+  test(
+    (soccer ? "Football" : "Basketball") +
+      ": all six rigs stay finite from rest through sprint and defensive shuffle",
+    () => {
+      for (let index = 0; index < 6; index++) {
+        const body = new Group();
+        const pose = athlete(
+          body,
+          index,
+          "#68efbe",
+          "#065751",
+          new MeshBasicMaterial(),
+          soccer,
+        );
+        for (let i = 0; i <= 60; i++) {
+          const speed = Math.min(7, i / 2);
+          const p = {
+            phase: (i * Math.PI) / 12,
+            kick: soccer && i === 20 ? 0.15 : 0,
+            windup: soccer && i === 19 ? 1 : 0,
+            presentation: soccer && i === 0,
+            vx: speed,
+            vz: 0,
+            yaw: 0,
+            guardBlend: Math.max(0, (i - 40) / 20),
+          };
+          const socket = pose(
+            p,
+            Math.min(1, speed / 4),
+            0,
+            i < 20,
+            false,
+            0,
+            i >= 40,
+            i / 60,
+          );
+          assert.ok(socket.toArray().every(Number.isFinite));
+          body.updateMatrixWorld();
+          body.traverse((node) =>
+            assert.ok(node.matrixWorld.elements.every(Number.isFinite)),
+          );
+        }
+      }
+    },
+  );
