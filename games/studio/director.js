@@ -1,11 +1,26 @@
 import { clamp, sign } from "./street.js";
 
+// Critically damped motion keeps velocity continuous through a change of
+// possession. Limit the tracking error so a long pass cannot whip the camera.
+function trackingAxis(rate, limit) {
+  let value, velocity = 0;
+  return (target, dt) => {
+    if (value === undefined) value = target;
+    const offset = clamp(value - target, -limit, limit);
+    const decay = Math.exp(-rate * dt);
+    const travel = (velocity + rate * offset) * dt;
+    value += (offset + travel) * decay - offset;
+    velocity = (velocity - rate * travel) * decay;
+    return value;
+  };
+}
+
 // A moving sideline camera leads the dribbler and widens to show the receiver.
 export function director(camera, players) {
-  let x = -0.8,
-    z = 0,
-    reach = 0,
-    up = 0;
+  const pan = trackingAxis(8.5, 2.6),
+    track = trackingAxis(7, 1.2),
+    widenView = trackingAxis(6, 1.5),
+    rise = trackingAxis(9, 0.8);
   return (s, dt) => {
     const f = s.flight,
       p = s.owner,
@@ -16,7 +31,7 @@ export function director(camera, players) {
     const target = far ? f.target : p;
     let center = far
       ? s.ball.x * 0.65 + target.x * 0.35
-      : p.x + k * 2.48 + p.vx * 0.18;
+      : p.x + k * 2.48 + p.vx * 0.08;
     let depth = far ? s.ball.z : p.z;
     if (f?.kind === "loose" || f?.kind === "net") {
       center = s.ball.x;
@@ -33,16 +48,15 @@ export function director(camera, players) {
         spread = Math.max(spread, (Math.abs(dx) - 4.7) * 0.8);
       }
     }
-    const ease = (rate) => (dt === 0 ? 1 : 1 - Math.exp(-dt * rate));
-    x += (clamp(center, -6.5, 6.5) - x) * ease(far ? 7 : 5);
-    z += (depth * 0.46 - z) * ease(4);
+    const x = pan(clamp(center, -6.5, 6.5), dt);
+    const z = track(depth * 0.46, dt);
     const lift = s.tip ? 0.23 : shot ? Math.max(0, (s.ball.y - 2.9) * 0.68) : 0;
-    up += (lift - up) * ease(10);
+    const up = rise(lift, dt);
     const widen = Math.max(
       spread,
       far ? Math.min(3, Math.abs(s.ball.x - target.x) * 0.37) : 0,
     );
-    reach += (widen - reach) * ease(6);
+    const reach = widenView(widen, dt);
     const zoom = Math.max(1, 1.58 / camera.aspect);
     camera.fov = 32;
     camera.position.set(
