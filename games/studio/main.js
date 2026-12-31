@@ -1,16 +1,17 @@
 import * as T from "three";
 import { connect } from "../runtime.js";
 import { course } from "./course.js";
+import { profiles } from "./street.js";
 import { court } from "./court.js";
 import "./style.css";
 
 const titles = {
   nightshift: [
     "Night Shift",
-    "Pier 36   /   Street basketball",
+    "Pier 36   /   Rooftop 3 × 3",
     "#ffa568",
-    "First to 11. Attack right. Release in green. Sprint near the rim for a dunk. Jump on the gold ring for rebounds.",
-    "Shoot, steal or rebound · Pass or switch · Sprint · Spin or block",
+    "First to 11. Volt attacks right. Hold Shoot and release in green. Sprint into the lane for a dunk. Use a direction with Trick to change your dribble.",
+    "Shoot, steal or rebound · Pass or switch · Sprint · Trick or block",
   ],
   rally: [
     "Rocket Orchard",
@@ -100,6 +101,8 @@ function hud(...parts) {
 }
 function show(mode, title, detail, items) {
   state = mode;
+  panel.dataset.mode = mode;
+  panel.querySelector(".ratings")?.remove();
   held.clear();
   actions = items;
   panel.hidden = mode === "play";
@@ -131,10 +134,54 @@ function end(title, detail) {
     ["Main menu", home],
   ]);
 }
+const starters = [0, 3];
+let portrait = 0;
+function lineup(id) {
+  portrait = id;
+  fresh = false;
+  const t = Number(id >= 3),
+    p = profiles[id];
+  show("lineup", p.name, p.signature + "  /  " + p.description, [
+    [
+      "Start " + p.name,
+      () => {
+        starters[t] = id;
+        home();
+      },
+    ],
+    ["Next player", () => lineup((id + 1) % 6)],
+    ["Back", home],
+  ]);
+  $("small").textContent =
+    (t ? "Blaze" : "Volt") + "   /   Starting ball handler";
+  const grid = document.createElement("div");
+  grid.className = "ratings";
+  for (const key of ["speed", "handle", "shot", "finish", "defense"]) {
+    const row = document.createElement("div");
+    row.textContent = key;
+    const bar = document.createElement("i");
+    bar.style.setProperty("--rating", p[key] * 10 + "%");
+    row.append(bar, String(p[key]));
+    grid.append(row);
+  }
+  const choices = document.createElement("aside");
+  for (const [i, player] of profiles.entries()) {
+    const choice = document.createElement("button");
+    choice.textContent = player.name;
+    choice.setAttribute("aria-pressed", String(id === i));
+    choice.onclick = () => lineup(i);
+    choices.append(choice);
+  }
+  grid.append(choices);
+  $("nav").before(grid);
+  $("footer").textContent =
+    "Trick + sideways   /   Crossover     •     Back   /   Behind the back\nForward   /   Through the legs     •     Neutral   /   Spin";
+}
 function home() {
   show("title", name, goal, [
     ["Solo", () => start(1)],
     ["Two players", () => start(2)],
+    ...(step.portrait ? [["Lineup", () => lineup(starters[0])]] : []),
   ]);
 }
 function play() {
@@ -166,6 +213,7 @@ function setup() {
   scene = new T.Scene();
   step = (game === "nightshift" ? court : course)({
     scene,
+    starters,
     camera,
     players,
     inputs,
@@ -177,7 +225,7 @@ function setup() {
   step(0);
 }
 function start(n) {
-  if (n !== players || !fresh) {
+  if (step.portrait || n !== players || !fresh) {
     players = n;
     setup();
   }
@@ -196,7 +244,11 @@ function onInput(i, event, d = {}) {
   }
   if (state !== "play") {
     if (event === "buttonDown") {
-      if (d.button === "a") actions[0]?.[1]();
+      if (d.button === "x" && state === "title" && step.portrait)
+        lineup(starters[0]);
+      else if (state === "lineup" && d.button === "x")
+        lineup((portrait + 1) % 6);
+      else if (d.button === "a") actions[0]?.[1]();
       else if (d.button === "b") state === "title" ? start(2) : home();
     }
     return;
@@ -248,7 +300,7 @@ function keyboard(e) {
     ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(k)
   ) {
     e.preventDefault();
-    const buttons = [...document.querySelectorAll("nav button")];
+    const buttons = [...document.querySelectorAll("section button")];
     const selected = Math.max(0, buttons.indexOf(document.activeElement));
     const offset = ["ArrowLeft", "ArrowUp"].includes(k) ? -1 : 1;
     buttons[(selected + buttons.length + offset) % buttons.length]?.focus();
@@ -258,7 +310,7 @@ function keyboard(e) {
     down &&
     state !== "play" &&
     ["Enter", "Space"].includes(k) &&
-    document.activeElement?.matches("nav button")
+    document.activeElement?.matches("section button")
   )
     return;
   if (down && state !== "play" && ["Enter", "Space", "Digit2"].includes(k)) {
@@ -324,6 +376,9 @@ let last = performance.now();
 function render(now) {
   const dt = Math.max(0, Math.min(0.075, (now - last) / 1000));
   last = now;
+  if (step.portrait && (state === "lineup" || state === "title")) {
+    step.portrait(state === "lineup" ? portrait : starters[0], now * 0.001);
+  }
   if (state === "play") {
     step(dt);
     inputs.forEach((p) => (p.press = {}));

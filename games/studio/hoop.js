@@ -1,5 +1,6 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { inkAthlete } from "./jersey.js";
 import { workshop } from "./models.js";
 
 const vec = (x, y, z) => new T.Vector3(x, y, z);
@@ -19,7 +20,7 @@ function pivot(parent, x = 0, y = 0, z = 0) {
 
 // Horizontal cross sections [height, half width, half depth, forward offset].
 // Paint panels per quad after smoothing so seams stay sharp over curved muscles.
-function sculpt(node, rows, paint, roundness = 1) {
+function sculpt(node, rows, paint, roundness = 1, fold = 0) {
   const vertices = [],
     faces = [],
     colors = [],
@@ -29,7 +30,16 @@ function sculpt(node, rows, paint, roundness = 1) {
   rows.forEach(([y, w, d, z = 0], row) => {
     for (let i = 0; i < n; i++) {
       const angle = (i * 2 * PI) / n;
-      vertices.push(w * curve(sin(angle)), y, z + d * curve(cos(angle)));
+      // Gather the cloth at the waist, with diagonal tension across the ribs.
+      const wrinkle = fold * sin((PI * row) / (rows.length - 1));
+      const ridge =
+        wrinkle * (sin(5 * angle + row * 0.74) + 0.45 * cos(9 * angle - row));
+      vertices.push(
+        (w + ridge) * curve(sin(angle)),
+        y +
+          wrinkle * (1.4 * sin(angle * 2 - row * 0.62) + 0.54 * cos(angle * 3)),
+        z + (d + ridge) * curve(cos(angle)),
+      );
       if (!row) continue;
       const a = (row - 1) * n + i,
         b = (row - 1) * n + ((i + 1) % n);
@@ -60,16 +70,28 @@ export function athlete(body, index, jersey, trim, label) {
     index
   ];
   const lip = new T.Color(skin).multiplyScalar(0.35);
-  const build = [0.94, 1.12, 1.02, 0.93, 1.03, 1.16][index];
-  const standing = [0.9, 0.94, 1.01, 0.91, 0.96, 1][index];
+  const build = [0.95, 1.02, 1.15, 0.89, 0.96, 1.21][index];
+  // Match the signature poses to the profile order in street.js.
+  const jet = index === 0,
+    lux = index === 1,
+    brick = index === 2,
+    vex = index === 3,
+    ash = index === 4,
+    onyx = index === 5;
+  const standing = [1.14, 1.24, 1.289, 1.115, 1.218, 1.3][index];
+  const breadth = 0.865 * build;
+  const piping = lux || ash ? white : accent;
+  const shorts = lux || vex ? jersey : onyx ? ink : trim;
+  const bib = brick || onyx ? ink : trim;
+  const torso = 1.09 + (standing - 1.14) * 0.65;
   const hips = pivot(body),
     chest = pivot(hips),
-    head = pivot(chest, 0, 0.895, 0.059);
-  chest.scale.x = build;
-  head.scale.x = 1 / build;
+    head = pivot(chest, 0, 0.828, 0.057);
+  chest.scale.set(breadth, torso, 0.84);
+  head.scale.set(0.646 / breadth, 0.675 / torso, 0.708 / 0.84);
   const band = (node, c, a, b, r, end = r) =>
     bar(node, c, vec(0, a, 0), vec(0, b, 0), r, end);
-  block(hips, trim, 0, 0, 0, 0.522, 0.223, 0.388, 0.094);
+  block(hips, shorts, 0, 0, 0, 0.495 * breadth, 0.211, 0.33, 0.089);
   sculpt(
     chest,
     [
@@ -78,7 +100,13 @@ export function athlete(body, index, jersey, trim, label) {
       [0.064, 0.278, 0.197],
       [0.084, 0.258, 0.184],
       [0.123, 0.264, 0.18],
-      [0.218, 0.233, 0.177],
+      [0.146, 0.241, 0.176],
+      [0.16, 0.256, 0.181],
+      [0.177, 0.235, 0.168],
+      [0.213, 0.227, 0.17],
+      [0.228, 0.238, 0.18],
+      [0.244, 0.225, 0.165],
+      [0.273, 0.241, 0.19],
       [0.34, 0.261, 0.2],
       [0.459, 0.298, 0.201],
       [0.546, 0.297, 0.172],
@@ -88,15 +116,19 @@ export function athlete(body, index, jersey, trim, label) {
     ],
     (row, i) => {
       const panel = i % 12;
-      if (row === 1 || row === 9) return trim;
-      if (row === 2 || row === 10) return accent;
-      if (panel === 5 || panel === 6) return trim;
-      if (panel === 4 || panel === 7) return index % 2 ? white : accent;
+      const seam = abs(panel - 5.5);
+      if (row === 1 || row === 15) return bib;
+      if (row === 2 || row === 16) return piping;
+      if (seam < 1) return row < 7 ? piping : bib;
+      if (seam < 2) return row < 10 ? bib : piping;
+      if (row === 3 || (row === 14 && (brick || onyx))) return trim;
+      if (row < 6 && seam < 3) return piping;
       return jersey;
     },
-    0.69,
+    0.74,
+    0.009,
   );
-  band(chest, skin, 0.585, 0.787, 0.124, 0.106);
+  band(chest, skin, 0.585, 0.787, 0.114, 0.099);
   for (const s of sides) {
     bar(chest, trim, vec(0, 0.488, 0.19), vec(s * 0.139, 0.599, 0.102), 0.023);
     bar(
@@ -107,8 +139,47 @@ export function athlete(body, index, jersey, trim, label) {
       0.009,
     );
     oval(chest, trim, s * 0.26, 0.509, 0, 0.121, 0.18, 0.342);
-    const number = new T.Mesh(new T.PlaneGeometry(0.287, 0.267), label);
-    number.position.set(0, 0.341, s * 0.203);
+    // Contrast binding at the armholes and tapered side seams.
+    for (const z of sides) {
+      bar(
+        chest,
+        piping,
+        vec(s * 0.198, 0.573, z * 0.127),
+        vec(s * 0.25, 0.413, z * 0.146),
+        0.012,
+        0.008,
+      );
+      bar(
+        chest,
+        bib,
+        vec(s * 0.246, 0.392, z * 0.137),
+        vec(s * 0.192, 0.145, z * 0.137),
+        0.011,
+        0.026,
+      );
+    }
+    const number = new T.Mesh(new T.PlaneGeometry(0.266, 0.261), label);
+    number.position.set(0, 0.341, s * 0.213);
+    if (s > 0) {
+      // Slanted captain chevron and a stitched stripe on the reverse.
+      bar(
+        chest,
+        white,
+        vec(-0.19, 0.472, 0.178),
+        vec(-0.134, 0.499, 0.194),
+        0.012,
+      );
+      bar(
+        chest,
+        accent,
+        vec(-0.19, 0.45, 0.18),
+        vec(-0.134, 0.477, 0.196),
+        0.008,
+      );
+      block(chest, bib, 0, 0.503, -0.189, 0.248, 0.044, 0.012, 0.005);
+      for (let j = -2; j <= 2; j++)
+        block(chest, white, 0.041 * j, 0.504, -0.199, 0.027, 0.026, 0.006);
+    }
     if (s < 0) number.rotation.y = PI;
     chest.add(number);
   }
@@ -117,9 +188,9 @@ export function athlete(body, index, jersey, trim, label) {
     [
       [-0.238, 0, 0, 0.087],
       [-0.223, 0.085, 0.088, 0.095],
-      [-0.16, 0.161, 0.154, 0.052],
-      [-0.067, 0.203, 0.202, 0.015],
-      [0.015, 0.211, 0.212],
+      [-0.16, 0.168, 0.154, 0.052],
+      [-0.067, 0.193, 0.202, 0.015],
+      [0.015, 0.195, 0.212],
       [0.104, 0.209, 0.208],
       [0.195, 0.16, 0.159],
       [0.231, 0, 0],
@@ -195,7 +266,7 @@ export function athlete(body, index, jersey, trim, label) {
   oval(head, hair, 0, 0.091, -0.04, 0.444, 0.358, 0.422);
   if (index === 0) {
     // Square fade with a notched lightning stripe.
-    block(head, hair, 0, 0.197, -0.005, 0.439, 0.25, 0.421, 0.071);
+    block(head, hair, 0, 0.197, -0.005, 0.422, 0.207, 0.409, 0.071);
     for (const s of sides) {
       bar(
         head,
@@ -341,7 +412,23 @@ export function athlete(body, index, jersey, trim, label) {
     );
     oval(head, accent, 0, 0.309, 0, 0.052, 0.026, 0.052);
   }
-  if (index !== 4) {
+  if (jet || vex) {
+    // Cloth tails trail the headband.
+    for (const side of sides) {
+      const root = vec(0.055, 0.106, -0.219),
+        crease = vec(0.058 + side * 0.061, 0.08, -0.355);
+      bar(head, trim, root, crease, 0.046, 0.037);
+      bar(
+        head,
+        jersey,
+        crease,
+        vec(0.05 + side * 0.105, 0.016 + side * 0.069, -0.495),
+        0.038,
+        0.009,
+      );
+    }
+  }
+  if (index !== 4 && !lux) {
     band(head, index === 5 ? trim : jersey, 0.067, 0.135, 0.234, 0.236);
     band(head, index === 5 ? jersey : accent, 0.074, 0.09, 0.236, 0.237);
     block(head, white, 0, 0.106, 0.236, 0.061, 0.026, 0.009, 0, 0, 0, 0.26);
@@ -354,50 +441,59 @@ export function athlete(body, index, jersey, trim, label) {
       const upper = pivot(body),
         lower = pivot(body),
         end = pivot(body);
-      const sleeve = s === (index % 2 ? -1 : 1),
-        guard = sleeve ? ink : skin;
+      const sleeve = arm
+        ? onyx || s === (vex || lux ? -1 : 1)
+        : brick || ash || (!vex && s > 0);
+      const fabric = lux ? white : brick ? trim : ash ? 0x331f4a : ink;
+      const guard = sleeve ? fabric : skin;
+      const shoulder = arm && sleeve && (onyx || lux || vex) ? fabric : skin;
       if (arm) {
-        oval(upper, skin, 0, 0, 0, 0.243, 0.609, 0.249);
+        oval(upper, shoulder, 0, 0, 0, 0.215, 0.537, 0.218);
         sculpt(
           upper,
           [
-            [0, 0.113, 0.115],
-            [0.23, 0.122, 0.121],
-            [0.36, 0.1, 0.104],
-            [0.55, 0.109, 0.113],
-            [0.76, 0.092, 0.094],
-            [1, 0.078, 0.075],
+            [0, 0.107, 0.11],
+            [0.21, 0.105, 0.105],
+            [0.33, 0.084, 0.09],
+            [0.52, 0.094, 0.101, 0.008],
+            [0.76, 0.079, 0.083],
+            [1, 0.065, 0.071],
           ],
-          (row) => (row === 4 ? guard : skin),
+          (row) => (row === 4 ? guard : shoulder),
         );
-        band(upper, sleeve ? ink : trim, 0.623, 0.763, 0.111, 0.101);
-        band(upper, accent, 0.623, 0.657, 0.113, 0.112);
-        oval(lower, guard, 0, 0, 0, 0.17, 0.46, 0.169);
+        if (sleeve) {
+          band(lower, trim, 0.235, 0.326, 0.088, 0.084);
+          band(lower, piping, 0.326, 0.38, 0.085, 0.081);
+        }
+        band(upper, sleeve ? fabric : trim, 0.61, 0.75, 0.104, 0.087);
+        band(upper, accent, 0.61, 0.65, 0.105, 0.101);
+        oval(lower, guard, 0, 0, 0, 0.146, 0.358, 0.146);
         sculpt(
           lower,
           [
-            [0, 0.084, 0.084],
-            [0.25, 0.094, 0.094],
-            [0.69, 0.071, 0.07],
-            [0.97, 0.057, 0.056],
+            [0, 0.072, 0.073],
+            [0.23, 0.082, 0.086],
+            [0.67, 0.058, 0.06],
+            [1, 0.049, 0.049],
             [1, 0, 0],
           ],
           guard,
         );
-        band(lower, sleeve ? jersey : white, 0.721, 0.946, 0.078, 0.07);
-        band(lower, trim, 0.771, 0.824, 0.079, 0.078);
-        oval(end, skin, 0, 0, 0.018, 0.167, 0.109, 0.18);
+        band(lower, sleeve ? jersey : white, 0.73, 0.936, 0.065, 0.059);
+        band(lower, trim, 0.79, 0.847, 0.065, 0.063);
+        oval(end, skin, 0, 0, 0.018, 0.139, 0.082, 0.178);
         for (let j = -1; j <= 2; j++)
           oval(
             end,
             skin,
-            (j - 0.5) * 0.038,
+            (j - 0.5) * 0.034,
             -0.016,
-            0.102 - abs(j - 0.5) * 0.012,
-            0.044,
-            0.061,
-            0.121,
+            0.134 - abs(j - 0.5) * 0.018,
+            0.035,
+            0.043,
+            0.16,
             0.33,
+            (j - 0.5) * 0.127,
           );
         oval(
           end,
@@ -412,40 +508,54 @@ export function athlete(body, index, jersey, trim, label) {
           -s * 0.47,
         );
       } else {
-        band(upper, guard, 0.5, 1, 0.12, 0.095);
+        oval(upper, shorts, 0, 0, 0, 0.282, 0.45, 0.3);
+        band(upper, guard, 0.455, 1, 0.134, 0.083);
         sculpt(
           upper,
           [
-            [0, 0.141, 0.171],
-            [0.25, 0.162, 0.182],
-            [0.62, 0.173, 0.195],
-            [0.66, 0.175, 0.196],
-            [0.74, 0.177, 0.198],
-            [0.75, 0, 0],
+            [0, 0.132, 0.153],
+            [0.19, 0.145, 0.165],
+            [0.29, 0.15, 0.159],
+            [0.345, 0.144, 0.156],
+            [0.56, 0.153, 0.17],
+            [0.596, 0.155, 0.172],
+            [0.66, 0.157, 0.175],
+            [0.663, 0, 0],
           ],
-          (row, i) =>
-            row === 3
-              ? jersey
-              : row === 2
-                ? white
-                : abs(i - 5.5) < 1 || abs(i - 17.5) < 1
-                  ? accent
-                  : trim,
-          0.78,
+          (row, i) => {
+            const panel = abs((i % 12) - 5.5);
+            if (row === 5) return lux || vex ? trim : jersey;
+            if (row === 4) return piping;
+            if (panel < 1) return row === 3 ? bib : piping;
+            if (panel < 2) return bib;
+            return shorts;
+          },
+          0.79,
+          0.008,
         );
-        oval(lower, guard, 0, 0, 0, 0.2, 0.449, 0.202);
+        if (sleeve) {
+          band(upper, piping, 0.763, 0.803, 0.111, 0.106);
+          band(upper, bib, 0.804, 0.908, 0.109, 0.104);
+        }
+        if (brick || onyx || vex) {
+          band(lower, trim, 0.063, 0.271, 0.1, 0.108);
+          band(lower, piping, 0.225, 0.272, 0.109, 0.11);
+          oval(lower, ink, 0, 0.12, -0.071, 0.153, 0.32, 0.103);
+        }
+        oval(lower, guard, 0, 0, 0, 0.182, 0.332, 0.189);
         sculpt(
           lower,
           [
             [0, 0.095, 0.096],
-            [0.26, 0.107, 0.111],
-            [0.441, 0.097, 0.1],
-            [0.514, 0.091, 0.096],
-            [0.57, 0.09, 0.093],
-            [0.625, 0.087, 0.089],
-            [1, 0.067, 0.068],
+            [0.28, 0.095, 0.107, 0.015],
+            [0.441, 0.085, 0.091, 0.011],
+            [0.514, 0.079, 0.085],
+            [0.57, 0.077, 0.081],
+            [0.625, 0.071, 0.076],
+            [1, 0.056, 0.063],
           ],
-          (row) => (row < 2 ? guard : row === 3 ? trim : white),
+          (row) =>
+            row < (ash || brick ? 5 : 2) ? guard : row === 3 ? trim : white,
         );
         block(end, ink, 0, -0.103, 0.064, 0.232, 0.034, 0.424, 0.016);
         block(end, white, 0, -0.075, 0.064, 0.234, 0.055, 0.43, 0.026);
@@ -471,6 +581,24 @@ export function athlete(body, index, jersey, trim, label) {
           0.213,
           0.048,
         );
+        block(end, accent, 0, 0.079, -0.138, 0.093, 0.128, 0.028, 0.01);
+        for (const edge of sides) {
+          bar(
+            end,
+            white,
+            vec(edge * 0.111, -0.046, 0.157),
+            vec(edge * 0.11, 0.047, 0.015),
+            0.014,
+            0.023,
+          );
+          bar(
+            end,
+            trim,
+            vec(edge * 0.111, -0.046, 0.183),
+            vec(edge * 0.11, 0.021, 0.086),
+            0.014,
+          );
+        }
         for (let j = 0; j < 3; j++)
           block(
             end,
@@ -499,6 +627,13 @@ export function athlete(body, index, jersey, trim, label) {
           -0.09,
         );
       }
+      if (!arm) end.scale.set(0.835, 0.92, 0.906);
+      else end.scale.setScalar(0.946);
+      upper.scale.x =
+        lower.scale.x =
+        upper.scale.z =
+        lower.scale.z =
+          0.95 * build;
       const origin = vec(),
         axis = vec(),
         pole = vec(),
@@ -511,69 +646,185 @@ export function athlete(body, index, jersey, trim, label) {
         if (arm) node.quaternion.setFromUnitVectors(up, axis);
         else node.quaternion.setFromUnitVectors(down, axis).multiply(flip);
       }
-      limbs.push((p, running, air, handler, shooting, release, defending) => {
-        const stride = s * sin(p.phase) * running;
-        const target = end.position;
-        if (arm) {
-          origin
-            .set(s * 0.316 * build, 0.504, 0)
-            .applyQuaternion(chest.quaternion)
-            .add(hips.position);
-          end.rotation.set(0.91, s * 0.21, 0);
-          if (p.block > 0) {
-            target.set(s * 0.53, origin.y + 0.635, 0.282);
-            end.rotation.x = -1.28;
-          } else if (p.dunk && s > 0) {
-            target.set(0.296, origin.y + 0.717, 0.183);
-            end.rotation.x = -1.01;
-          } else if (shooting && !p.dunk) {
-            target.copy(socket);
-            target.x += s * 0.247;
-            target.y -= 0.133;
-            target.z -= 0.098;
-            end.rotation.set(-0.68 + release * 1.45, -s * 0.65, s * 0.8);
-          } else if (p.reach > 0 && s > 0) {
-            target.set(0.344, 1.25, 0.804);
-            end.rotation.x = 0.14;
-          } else if (handler && s > 0) {
-            target.copy(socket);
-            target.y = max(0.815, socket.y + 0.285);
-            target.z -= 0.054;
-            end.rotation.x = 0.33;
-          } else if (defending && running < 0.55) {
-            target.set(s * 0.96, origin.y - 0.065 + stride * 0.23, 0.24);
-            end.rotation.set(0.28, s * 1.37, 0);
+      limbs.push(
+        (
+          p,
+          running,
+          air,
+          handler,
+          shooting,
+          release,
+          defending,
+          time,
+          cut,
+          hand,
+        ) => {
+          const stride = s * sin(p.phase) * running;
+          const target = end.position;
+          const idle = sin(3 * time + index * 1.7);
+          const len = arm ? (0.423 * torso) / 1.11 : (standing - 0.05) * 0.5;
+          if (arm) {
+            origin
+              .set(s * 0.308 * breadth, 0.506 * torso, 0)
+              .applyQuaternion(chest.quaternion)
+              .add(hips.position);
+            end.rotation.set(0.77, s * 0.25, 0);
+            pole.set(s * 0.58, -0.45, -1);
+            if (p.block > 0 || p.hop > 0) {
+              target.set(
+                s * (0.47 + 0.18 * (1 - air)),
+                origin.y + 0.39 + 0.39 * air - (s < 0 && !onyx ? 0.095 : 0),
+                0.233,
+              );
+              end.rotation.x = -1.32;
+            } else if (
+              shooting &&
+              (s > 0 || (brick && p.dunk) || !(p.dunk || p.layup))
+            ) {
+              const guide = s < 0;
+              target.copy(socket);
+              target.x += p.dunk && brick ? s * 0.162 : guide ? -0.183 : 0.041;
+              target.y -= guide ? 0.081 : 0.141;
+              target.z -= guide ? 0.092 : 0.158;
+              if (guide && !p.dunk) {
+                target.x -= release * 0.301;
+                target.y -= release * 0.319;
+              } else {
+                // Drive the shooting elbow up, then fold the wrist over the rim.
+                target.z += release * 0.19;
+                target.y += release * (0.131 + 0.239 * (1 - air));
+              }
+              end.rotation.set(
+                -0.82 + release * (lux ? 2.24 : 1.77),
+                guide ? 0.97 : -0.23,
+                s * 0.47,
+              );
+              pole.set(s * 0.37, -1, 0.251);
+            } else if (p.reach > 0 && s > 0) {
+              target.set(
+                vex ? -0.02 : 0.293,
+                hips.position.y + (vex ? -0.041 : 0.099),
+                vex ? 1.12 : 0.96,
+              );
+              end.rotation.x = 0.07;
+            } else if (handler && !shooting) {
+              target.copy(socket);
+              target.y = max(
+                hips.position.y - 0.143 - cut * 0.176,
+                socket.y + 0.222,
+              );
+              target.z -= 0.088;
+              // Keep both palms in motion through the hand-off at mid-cross.
+              const support = T.MathUtils.smoothstep(-s * hand, -0.43, 0.43);
+              target.x += (s * (0.416 + cut * 0.25) - target.x) * support;
+              target.y += (hips.position.y + 0.16 - target.y) * support;
+              target.z +=
+                (0.314 - 0.23 * cut - 0.146 * stride - target.z) * support;
+              pole.set(s * 0.361, -0.56, -1);
+              end.rotation.set(
+                0.061 + (1.303 - target.y) * 0.946 + 0.42 * support,
+                -s * 0.415,
+                0,
+              );
+            } else if (defending && (p.marking || running < 0.52)) {
+              target.set(
+                s * (0.97 + 0.061 * idle - 0.123 * stride),
+                origin.y -
+                  0.119 +
+                  s * (0.152 * idle + 0.098) +
+                  (onyx ? 0.231 : vex ? -0.132 : 0),
+                0.369 + 0.151 * s,
+              );
+              end.rotation.set(0.28, s * 1.37, 0);
+            } else {
+              // Ready hands, shield arm, then a compact elbow drive in the sprint.
+              const call =
+                !handler && !defending
+                  ? max(0, sin(time * 2 + index)) ** 8 * (s > 0 ? 1 : 0)
+                  : 0;
+              const forward = handler ? 0.277 : 0.398;
+              target.set(
+                s * (0.416 + cut * 0.25 + air * 0.168 + call * 0.16),
+                hips.position.y +
+                  0.16 +
+                  0.06 * idle +
+                  0.23 * max(0, -stride) +
+                  0.68 * call,
+                forward -
+                  0.16 * running -
+                  stride * 0.423 -
+                  (shooting ? 0.51 : 0),
+              );
+              end.rotation.x = 0.57 + stride * 0.86 - call * 1.5;
+              pole.set(s * 0.26, -0.78, -1);
+            }
+            axis.subVectors(target, origin).clampLength(0, len * 2);
+            target.copy(origin).add(axis);
           } else {
+            origin.set(s * 0.134 * breadth, 0, 0).add(hips.position);
+            // The planted foot travels backwards at court speed. Swing the trailing
+            // heel up early, then extend the shin to land on the next downbeat.
+            const phase = (p.phase + (s < 0 ? PI : 0) + PI * 1.5) % (PI * 2);
+            const plant = phase < PI;
+            const t = phase / PI - (plant ? 0 : 1);
+            const pace =
+              running * (1 - air) * (1 - settle) * (shooting ? 0.09 : 1);
+            const drive = pace * (p.marking ? 0.128 : 1) * (1 - cut * 0.931);
+            const shuffle = p.marking ? pace : 0;
+            const lateral =
+              cos(p.yaw ?? 0) * (p.vx || 0) - sin(p.yaw ?? 0) * (p.vz || 0);
+            const swing = plant ? 0 : sin(t * PI);
+            const lift =
+              swing * (drive * (0.32 + 0.145 * cos(t * PI)) + 0.126 * shuffle);
+            const z =
+              drive *
+              (plant
+                ? 0.58 - 1.16 * t
+                : -0.58 * cos(PI * t) - 0.13 * sin(PI * 2 * t));
+            const kneeDrive = (p.dunk || p.layup) && s < 0;
+            const width = p.marking
+              ? 0.476
+              : defending
+                ? 0.391
+                : handler
+                  ? 0.321
+                  : 0.261;
+            const slide = shuffle * Math.sign(lateral) * sin(p.phase) * 0.186;
             target.set(
-              s * (0.47 + 0.07 * air),
-              hips.position.y + 0.028 + abs(stride) * 0.211,
-              0.194 - stride * 0.426,
+              s *
+                (width * (1 - drive) +
+                  0.157 * drive +
+                  cut * 0.185 +
+                  settle * 0.053) +
+                slide,
+              0.111 + lift + air * (kneeDrive ? 0.508 : 0.107),
+              z +
+                s * ((shooting ? 0.072 : 0.169) * (1 - drive) + cut * 0.22) +
+                air *
+                  (kneeDrive
+                    ? 0.39
+                    : shooting && !p.dunk && !p.layup
+                      ? 0.069
+                      : -0.398),
             );
-            end.rotation.x = 0.86 + stride * 0.712;
+            end.rotation.set(
+              lift * 1.89 + air * (kneeDrive ? 0.21 : 0.77),
+              s * (0.245 - 0.14 * drive + cut * 0.27),
+              0,
+            );
+            pole.set(s * (0.421 - 0.26 * drive + cut * 0.249), 0, 1);
           }
-          pole.set(s * 0.44, -0.34, -1);
-        } else {
-          origin.set(s * 0.139, 0, 0).add(hips.position);
-          const lift = max(0, s * cos(p.phase)) * running * (1 - air);
-          target.set(
-            s * (defending ? 0.305 : 0.21),
-            0.12 + 0.282 * lift + air * (p.dunk && s < 0 ? 0.413 : 0.144),
-            stride * 0.354 * (1 - air) +
-              s * 0.056 -
-              air * (p.dunk && s < 0 ? -0.261 : 0.262),
+          axis.subVectors(target, origin);
+          const height = Math.sqrt(
+            max(0.0002, len * len - axis.lengthSq() / 4),
           );
-          end.rotation.set(lift * 0.68 + air * 0.46, s * 0.144, 0);
-          pole.set(s * 0.24, 0, 1);
-        }
-        const len = arm ? 0.375 : standing * 0.47;
-        axis.subVectors(target, origin);
-        const height = Math.sqrt(max(0.0002, len * len - axis.lengthSq() / 4));
-        axis.normalize();
-        pole.addScaledVector(axis, -pole.dot(axis)).normalize();
-        joint.lerpVectors(origin, target, 0.5).addScaledVector(pole, height);
-        link(upper, origin, joint);
-        link(lower, joint, target);
-      });
+          axis.normalize();
+          pole.addScaledVector(axis, -pole.dot(axis)).normalize();
+          joint.lerpVectors(origin, target, 0.5).addScaledVector(pole, height);
+          link(upper, origin, joint);
+          link(lower, joint, target);
+        },
+      );
     }
   finish();
   // Fold the custom surfaces into each moving part's existing draw call.
@@ -583,52 +834,117 @@ export function athlete(body, index, jersey, trim, label) {
     mesh.geometry = mergeGeometries([mesh.geometry, ...node.userData.sections]);
     delete node.userData.sections;
   });
+  inkAthlete(body, index < 3);
+  let hand = 1,
+    changing = false,
+    wasAirborne = false,
+    landedAt = -Infinity,
+    settle = 0,
+    load = 0;
   return (p, running, jump, handler, shooting, release, defending, time) => {
+    // Compress after contact and keep the soles still through the recovery.
+    if (time < landedAt) landedAt = -Infinity;
+    if (wasAirborne && jump <= 0) landedAt = time;
+    wasAirborne = jump > 0;
+    const recovery = T.MathUtils.clamp((time - landedAt) / 0.217, 0, 1);
+    settle = 1 - recovery;
     const air = min(1, jump * 2),
-      spin = p.spin > 0 ? sin((PI * p.spin) / 0.4) : 0;
-    const bounce = abs(sin(time * 10)),
       stride = sin(p.phase) * running;
+    const u = p.spin > 0 ? 1 - p.spin / 0.36 : 1;
+    const cut = sin(PI * u);
+    const swap = p.spin > 0 && p.move !== "spin";
+    if (swap && !changing) hand = -hand;
+    changing = swap;
+    const side = swap ? -hand * cos(PI * u) : hand;
+    const idle = sin(3 * time + index * 1.7);
+    const bounce = abs(sin(time * 10));
+    load =
+      shooting && !p.follow
+        ? T.MathUtils.smoothstep(p.gatherTime ?? 0.3, 0, 0.297) * (1 - air)
+        : 0;
+    const crouch = shooting
+      ? 0.121 + 0.181 * load
+      : p.marking
+        ? 0.241
+        : defending
+          ? 0.166
+          : handler
+            ? 0.141
+            : 0.091;
     hips.position.set(
-      -0.038 * stride,
+      -0.072 * stride +
+        0.038 * idle +
+        cut * (side * (jet ? 0.246 : 0.172) + 0.065 * hand),
       standing +
-        0.014 * sin(3 * time + index) -
-        0.047 * stride * stride -
-        0.072 * spin -
-        (defending
-          ? 0.071
-          : shooting
-            ? 0.112 * (1 - release)
-            : handler
-              ? 0.045
-              : 0) +
-        air * 0.034,
-      0,
+        0.018 * idle -
+        0.078 * stride * stride -
+        (jet ? 0.181 : 0.128) * cut -
+        crouch * (1 - air) -
+        0.134 * sin(PI * recovery),
+      (-0.081 - 0.122 * load - 0.059 * cut - 0.082 * sin(PI * recovery)) *
+        (1 - air),
     );
     chest.rotation.set(
-      shooting ? -0.056 : 0.119 + 0.157 * running + 0.13 * spin,
-      shooting ? 0.164 : -stride * 0.26 + 0.46 * spin,
-      handler ? -0.068 : 0,
+      shooting
+        ? -0.08 + 0.29 * load + 0.159 * (1 - air) - (ash ? 0.19 : 0.04) * air
+        : (p.marking ? 0.391 : 0.236) +
+            0.221 * running +
+            0.303 * cut +
+            0.061 * (1 - bounce),
+      shooting
+        ? 0.235
+        : -stride * 0.321 +
+            0.137 * idle +
+            (handler ? -0.31 * side : p.marking ? 0.212 : 0) +
+            (p.move === "behind" ? -0.57 : 0.404) * cut,
+      handler
+        ? -0.154 * side + 0.19 * cut * hand
+        : 0.089 * stride - 0.043 * idle,
     );
     head.rotation.set(
-      -chest.rotation.x - (shooting ? 0.27 : 0.067),
-      -0.71 * chest.rotation.y,
+      -chest.rotation.x - (shooting ? 0.291 : 0.078),
+      -0.77 * chest.rotation.y,
       -chest.rotation.z,
     );
-    if (p.dunk) socket.set(0.293, hips.position.y + 1.39, 0.388);
+    if (p.dunk || p.layup)
+      socket.set(
+        p.dunk && brick ? 0 : 0.272,
+        hips.position.y + 0.87 + 0.584 * air,
+        0.5 - 0.146 * air,
+      );
     else if (shooting)
       socket.set(
-        0.118,
-        hips.position.y + 0.96 + 0.269 * release,
-        0.496 - 0.113 * release,
+        0.121,
+        hips.position.y + 0.729 - 0.269 * load + 0.512 * air + 0.141 * release,
+        0.552 - 0.176 * air,
       );
-    else
+    else {
+      const behind = p.move === "behind",
+        tunnel = p.move === "tunnel";
+
       socket.set(
-        0.532 + 0.086 * spin,
-        0.274 + 0.862 * bounce,
-        0.414 + 0.07 * running,
+        (0.501 + 0.128 * cut) * side,
+        0.202 +
+          (0.9 + 0.067 * running) *
+            ((1 - cut) * bounce + cut * abs(cos(PI * u))),
+        0.426 +
+          0.112 * running +
+          cut * (behind ? -1.05 : tunnel ? -0.47 : 0.272),
       );
+    }
     for (const move of limbs)
-      move(p, running, air, handler, shooting, release, defending);
+      move(
+        p,
+        running,
+        air,
+        handler,
+        shooting,
+        release,
+        defending,
+        time,
+        cut,
+        side,
+      );
     return socket;
   };
 }

@@ -5,10 +5,11 @@ function seed() {
   let v = 777;
   return () => (v = (Math.imul(v, 1664525) + 1013904223) >>> 0) / 4294967296;
 }
-function create(players = 2) {
+function create(players = 2, tipOff = false) {
   const inputs = [0, 1].map(() => ({ x: 0, y: 0, press: {} }));
   const s = match({
     players,
+    tipOff,
     inputs,
     roster: Array.from({ length: 6 }, () => ({})),
     fx() {},
@@ -132,4 +133,204 @@ test("sprint in the lane gathers toward the basket and finishes above the rim", 
   inputs[0].a = false;
   run(15);
   assert.equal(s.message, "SLAM +2");
+});
+test("each Y move commits to distinct footwork and has a recovery period", () => {
+  for (const [move, x, y] of [
+    ["spin", 0, 0],
+    ["cross", 0, 1],
+    ["cross", 0, -1],
+    ["behind", -1, 0],
+    ["tunnel", 1, 0],
+  ]) {
+    const { s, inputs, run } = create();
+    const p = s.owner;
+    Object.assign(inputs[0], { x, y, press: { y: true } });
+    run(1);
+    assert.equal(p.move, move);
+    assert.ok(p.spin > 0.33 && p.spin < 0.36);
+    inputs[0].x = inputs[0].y = 0;
+    run(21);
+    assert.equal(p.spin, 0);
+    if (move === "cross") assert.ok(p.z * y > 1);
+    if (move === "behind") assert.ok(p.x < -4);
+    if (move === "spin") assert.ok(p.x > -1.5 && p.x < -0.6);
+    if (move === "tunnel") assert.ok(p.x > -0.6);
+    inputs[0].press.y = true;
+    run(1);
+    assert.equal(p.spin, 0);
+  }
+});
+test("a planted defender seals a tunnel, while a mistimed swipe opens it", () => {
+  for (const lunging of [false, true]) {
+    const { s, inputs, run } = create();
+    run(30);
+    const defender = s.control[1];
+    defender.x = s.owner.x + 1;
+    inputs[1].press.a = lunging;
+    inputs[0].x = 1;
+    inputs[0].press.y = true;
+    run(1);
+    if (lunging) {
+      run(20);
+      assert.equal(s.owner.team, 0);
+      assert.ok(s.owner.x > defender.x);
+    } else {
+      assert.equal(s.message, "CUT OFF");
+      inputs[1].press.a = true;
+      run(1);
+      assert.equal(s.owner, defender);
+    }
+  }
+});
+test("a late reach at the crossover exit can win possession", () => {
+  const { s, inputs, run } = create();
+  run(30);
+  inputs[0].y = 1;
+  inputs[0].press.y = true;
+  run(13);
+  assert.ok(s.owner.spin > 0);
+  const q = s.control[1];
+  q.x = s.owner.x;
+  q.z = s.owner.z + 1;
+  inputs[1].press.a = true;
+  run(1);
+  assert.equal(s.owner, q);
+  assert.equal(s.clock, 16);
+});
+test("close finishes without sprint gather for a layup", () => {
+  const { s, inputs, run } = create();
+  s.owner.x = 7.15;
+  inputs[0].press.a = inputs[0].a = true;
+  run(35);
+  assert.equal(s.owner.layup, true);
+  assert.equal(s.owner.dunk, false);
+  assert.ok(s.owner.x > 8);
+  inputs[0].a = false;
+  run(22);
+  assert.equal(s.message, "LAYUP +2");
+});
+test("lineups have unique signatures and the power finisher takes off farther out", () => {
+  for (const i of [0, 2]) {
+    const { s, inputs, run } = create();
+    assert.equal(new Set(s.roster.map((p) => p.profile.signature)).size, 6);
+    s.owner = s.control[0] = s.roster[i];
+    s.owner.x = 7;
+    s.owner.z = 0;
+    inputs[0].press.a = inputs[0].a = inputs[0].xBtn = true;
+    run(1);
+    assert.equal(s.owner.dunk, i === 2);
+  }
+});
+test("starter selection moves abilities and shooting windows with the player", () => {
+  const { s, run } = create();
+  s.roster[0].identity = 1;
+  s.roster[1].identity = 0;
+  s.clock = 0;
+  run(1);
+  assert.equal(s.roster[0].profile.name, "LUX");
+  assert.equal(s.roster[1].profile.name, "JET");
+  const aim = (slot) =>
+    trajectory({
+      p: { x: 3, z: 0, team: 0, slot, profile: s.roster[0].profile },
+      pressure: 0,
+      motion: 0,
+      hold: peak + 0.07,
+      random: seed(),
+    });
+  assert.deepEqual(aim(0), aim(1));
+});
+test("a closing CPU defender bites on a timed fake and recovers", () => {
+  const { s, run, inputs } = create(1);
+  const q = s.control[1];
+  q.x = s.owner.x + 2;
+  q.vx = -3;
+  inputs[0].y = 1;
+  inputs[0].press.y = true;
+  run(1);
+  inputs[0].y = 0;
+  run(12);
+  assert.ok(q.bite > 0);
+  assert.ok(q.z < -0.55);
+  assert.ok(distance(s.owner, q) > 2);
+  run(30);
+  assert.equal(q.bite, 0);
+  assert.ok(q.vz > 0);
+});
+test("a square defender with space or a human opponent never auto-bites", () => {
+  for (const players of [1, 2]) {
+    const { s, run, inputs } = create(players);
+    const q = s.control[1];
+    q.x = s.owner.x + (players === 1 ? 2 : 1.3);
+    inputs[0].press.y = true;
+    inputs[0].y = -1;
+    run(1);
+    assert.equal(q.bite, 0);
+    if (players === 2) assert.equal(q.vz, 0);
+  }
+});
+test("defenders leave a cushion on the perimeter and close on a gather", () => {
+  const { s, run, inputs } = create(1);
+  run(100);
+  const q = s.control[1];
+  assert.ok(distance(q, s.owner) > 1.6);
+  inputs[0].press.a = inputs[0].a = true;
+  run(18);
+  assert.ok(distance(q, s.owner) < 1.4);
+});
+test("after a wing catch the passer cuts, then the other runner rotates in", () => {
+  const { s, run, inputs } = create();
+  const passer = s.owner;
+  inputs[0].y = -1;
+  inputs[0].press.b = true;
+  run(26);
+  assert.notEqual(s.owner, passer);
+  assert.equal(s.cutter, passer);
+  s.owner.x = 3;
+  inputs[0].y = 0;
+  run(45);
+  assert.ok(passer.x > 0);
+  assert.ok(Math.abs(passer.z) < 2);
+  run(72);
+  assert.notEqual(s.cutter, passer);
+  assert.notEqual(s.cutter, s.owner);
+});
+test("good release feedback distinguishes range and pressure", () => {
+  for (const [d, pressure, label] of [
+    [5, 0, "OPEN 2PT"],
+    [6.7, 0.8, "CONTESTED 3PT"],
+    [9, 0.25, "GUARDED DEEP 3"],
+  ]) {
+    const aim = trajectory({
+      p: { team: 0, x: 9.6 - d, z: 0 },
+      hold: peak,
+      motion: 0,
+      pressure,
+      random: seed(),
+    });
+    assert.equal(aim.label, "ON TIME · " + label);
+  }
+});
+
+for (const t of [0, 1]) {
+  test("tip-off rewards the closer jump from team " + t, () => {
+    const { s, run, inputs } = create(2, true);
+    run(30);
+    inputs[1 - t].press.a = true;
+    run(35);
+    inputs[t].press.a = true;
+    run(40);
+    assert.equal(s.owner.team, t);
+    assert.equal(s.flight, null);
+    assert.equal(s.hold, 0);
+    assert.equal(s.tip, null);
+    assert.ok(s.clock > 15.8);
+  });
+}
+test("tip-off leaves an outlet and an advanced runner on each team", () => {
+  const { s } = create(2, true);
+  for (const t of [0, 1]) {
+    const wings = s.roster.filter((p) => p.team === t && p.slot !== 0);
+    assert.ok(wings[0].x * wings[1].x < 0);
+    assert.ok(wings[0].z * wings[1].z < 0);
+  }
 });

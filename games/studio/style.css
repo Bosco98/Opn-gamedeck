@@ -193,3 +193,104 @@ body[data-split="true"] header {
     font-size: 2.45vmin;
   }
 }
+#broadcast {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+body[data-title="nightshift"] header {
+  opacity: 0;
+}
+body[data-title="nightshift"]:has(section:not([hidden])) #broadcast {
+  display: none;
+}
+body[data-title="nightshift"] section {
+  background:
+    linear-gradient(
+      95deg,
+      #10091ff7 0%,
+      #160d24ed 28%,
+      #1c0c2766 51%,
+      transparent 69%
+    ),
+    linear-gradient(transparent 75%, #0e092694);
+}
+body[data-title="nightshift"] section h1 {
+  font-size: clamp(36px, min(14vh, 9vw), 160px);
+  color: #ffefd6;
+  text-shadow: -0.05em 0.05em #e04552;
+}
+body[data-title="nightshift"] section p {
+  max-width: min(43vw, 44ch);
+}
+body[data-title="nightshift"] button {
+  transform: skew(-6deg);
+  border-radius: 2px;
+  font: 2.5vmin Anton;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 0.65em 1.1em;
+}
+body[data-title="nightshift"] button:focus-visible {
+  outline: 3px solid cyan;
+}
+.ratings {
+  width: 42vw;
+  max-width: 580px;
+  margin-bottom: 3vmin;
+}
+.ratings div {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 5em 1fr 1.5em;
+  gap: 1em;
+  font: 2.1vmin Anton;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  margin: 0.28em 0;
+}
+.ratings i {
+  background: linear-gradient(
+    to right,
+    #ffad51 var(--rating),
+    #514058 var(--rating)
+  );
+  height: 0.55em;
+  transform: skew(-16deg);
+}
+@media (max-aspect-ratio: 1/1) {
+  body[data-title="nightshift"] section p,
+  .ratings {
+    max-width: 80vw;
+    width: 80vw;
+  }
+  body[data-title="nightshift"] section {
+    background: #100a23b8;
+  }
+}
+.ratings aside {
+  display: flex;
+  gap: 4px;
+  margin: 2.4vmin 0 0.4vmin;
+}
+body[data-title="nightshift"] .ratings aside button {
+  color: #fff;
+  background: #211736;
+  border: 0;
+  border-top: 3px solid #32d4ed;
+  font-size: 2.4vmin;
+  flex: 1;
+  padding: 0.5em 0.65em;
+}
+body[data-title="nightshift"] .ratings aside button:nth-child(n + 4) {
+  border-color: #ff5477;
+}
+body[data-title="nightshift"]
+  .ratings
+  aside
+  button:is(:hover, [aria-pressed="true"]) {
+  background: #ffedcd;
+  color: #170c25;
+}
