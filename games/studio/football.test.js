@@ -179,3 +179,47 @@ test("winger stays clear of the stationary carrier on a central kickoff", () => 
   assert.equal(s.owner.z, z);
   assert.ok(Math.abs(s.roster[1].z) > 2);
 });
+
+test("the supporting player tackles on the free side while the human marks", () => {
+  const { s, tick } = setup(2);
+  const [marker, helper, cover] = s.roster.slice(3);
+  Object.assign(marker, { x: 0.32, z: 0.81 });
+  Object.assign(helper, { x: 1, z: -1.4 });
+  tick(22);
+  assert.ok(helper.challenge);
+  assert.ok(helper.z < s.owner.z && marker.z > s.owner.z);
+  assert.ok(cover.x > 8);
+  assert.equal(marker.challenge, null);
+  tick(2);
+  assert.equal(s.flight?.kind, "loose");
+  assert.equal(s.owner.team, 0);
+  tick(5);
+  assert.equal(s.owner.team, 1);
+});
+
+test("solo teammate pursues the loose ball without a manual tackle", () => {
+  const { s, p } = setup();
+  let poke = false,
+    recovered = false,
+    cut = false;
+  for (let i = 0; i < 60 * 12; i++) {
+    const player = s.control[0];
+    p.x = s.owner.team ? s.owner.x - player.x : 1;
+    p.y = s.owner.team ? s.owner.z - player.z : 0;
+    s.tick(1 / 60);
+    if (s.owner.team && s.owner.cut) cut = true;
+    if (
+      s.owner.team &&
+      s.flight?.kind === "loose" &&
+      s.roster.slice(0, 3).some((q) => q !== player && q.challenge?.hit)
+    )
+      poke = true;
+    if (poke && !s.flight && !s.owner.team) {
+      recovered = true;
+      break;
+    }
+  }
+  assert.ok(cut);
+  assert.ok(poke);
+  assert.ok(recovered);
+});

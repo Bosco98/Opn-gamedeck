@@ -134,7 +134,32 @@ export function football({ players, roster, inputs, fx, end }) {
     s.hold = 0;
     fx(kind === "pass" ? 215 : 138, 0.16);
   }
-  function pass(p, input) {
+  // Check the path as well as the receiver. Project defenders a short
+  // distance so a runner crossing the pass can close a lane.
+  function laneClearance(q, opponents) {
+    const dx = q.x - ball.x,
+      dz = q.z - ball.z,
+      len = Math.hypot(dx, dz);
+    if (len < 1.5) return 0;
+    let gap = Infinity;
+    for (const r of opponents) {
+      const t = clamp(
+        ((r.x - ball.x) * dx + (r.z - ball.z) * dz) / (len * len),
+        0,
+        1,
+      );
+      const lead = Math.min(0.22, (t * len) / 15);
+      gap = Math.min(
+        gap,
+        Math.hypot(
+          r.x + r.vx * lead - ball.x - t * dx,
+          r.z + r.vz * lead - ball.z - t * dz,
+        ),
+      );
+    }
+    return gap;
+  }
+  function pass(p, input, cpu = false) {
     const candidates = sides[p.team].filter((q) => q !== p);
     function rank(q) {
       const k = sign(p.team),
@@ -142,9 +167,20 @@ export function football({ players, roster, inputs, fx, end }) {
       const pointing =
         ((q.x - p.x) * input.x + (q.z - p.z) * input.y) / Math.max(d, 0.1);
       const space = distance(q, nearest(sides[1 - p.team], q));
-      return pointing * 10 + Math.min(space, 4) + k * q.x * 0.28;
+      const gap = cpu ? laneClearance(q, sides[1 - p.team]) : 0;
+      if (cpu && gap < 1.06) return -Infinity;
+      return (
+        Math.min(2, gap) * 3 +
+        pointing * 10 +
+        Math.min(space, 4) +
+        k * q.x * 0.28
+      );
     }
-    const q = candidates.sort((a, b) => rank(b) - rank(a))[0];
+    const [a, b] = candidates;
+    const first = rank(a),
+      second = rank(b);
+    if (Math.max(first, second) === -Infinity) return;
+    const q = first >= second ? a : b;
     const lead = distance(q, ball) / 15;
     kick(
       p,
@@ -348,8 +384,13 @@ export function football({ players, roster, inputs, fx, end }) {
         cs = Math.cos(c.yaw);
       const offset = (ball.x - s.owner.x) * cs - (ball.z - s.owner.z) * sn;
       const side = c.sweep || (Math.abs(offset) > 0.09 ? Math.sign(offset) : 1);
-      ball.vx = ball.vx * 0.18 + sn * 3.1 + side * cs * 3.8;
-      ball.vz = ball.vz * 0.18 + cs * 3.1 - side * sn * 3.8;
+      // A supporting defender hooks the ball into space beside the foot
+      // instead of driving it straight through the attacker.
+      const hook = p.team < players && p !== s.control[p.team];
+      const push = hook ? 1.45 : 3.1,
+        across = 3.8;
+      ball.vx = ball.vx * 0.18 + sn * push + side * cs * across;
+      ball.vz = ball.vz * 0.18 + cs * push - side * sn * across;
       ball.vy = 1.85;
       s.owner.stun = 0.14;
       s.owner.lostAt = s.time;
@@ -424,7 +465,20 @@ export function football({ players, roster, inputs, fx, end }) {
       const bots = sides[team].filter(
         (p) => team >= players || s.control[team] !== p,
       );
-      const hunter = nearest(bots, ball);
+      const partner = team < players ? s.control[team] : null;
+      // Prefer an interception over chasing from behind. Keep the same
+      // defender on a promising run through small changes of direction.
+      const pressCost = (q) =>
+        Math.hypot(
+          ball.x + s.owner.vx * 0.21 - q.x,
+          ball.z + s.owner.vz * 0.21 - q.z,
+        ) +
+        Math.max(q.stun, q.cool) * 1.35 -
+        Math.min(0.45, q.pressure * 2);
+      const hunter =
+        !own && !s.flight && partner
+          ? bots.reduce((a, b) => (pressCost(a) < pressCost(b) ? a : b))
+          : nearest(bots, ball);
       const cover = nearest(
         bots.filter((p) => p !== hunter),
         { x: -line * k, z: 0 },
@@ -435,7 +489,14 @@ export function football({ players, roster, inputs, fx, end }) {
         const carrier = p === s.owner && !s.flight;
         if (user || p !== hunter || own) p.pressure = 0;
         p.marking = !own && distance(p, ball) < 2.5;
-        if (p.challenge) {
+        if (
+          p.challenge &&
+          !(
+            p.challenge.hit &&
+            p.challenge.age > 0.2 &&
+            s.flight?.kind === "loose"
+          )
+        ) {
           const c = p.challenge;
           drive(
             p,
@@ -464,15 +525,42 @@ export function football({ players, roster, inputs, fx, end }) {
           z,
           v = 4.25;
         if (carrier) {
-          const danger = distance(nearest(sides[1 - team], p), p);
+          const opponents = sides[1 - team];
+          const marker = nearest(opponents, p);
+          const danger = distance(marker, p);
+          const inFront = (marker.x - p.x) * k > -0.25;
+          const blocked = inFront && danger < 2.35;
+          const escape =
+            Math.abs(p.z) > 3.6 ? -Math.sign(p.z) : p.z > marker.z ? 1 : -1;
           const d = line - k * p.x;
           x = k * 9.8;
-          z = 1.75 * Math.sin(age * 2 + p.slot);
+          z = blocked ? p.z + escape * 2.65 : 1.75 * Math.sin(age * 2 + p.slot);
+          if (blocked) {
+            x = p.x + k * 2;
+            v = 5.35;
+          }
           if (s.hold || (age > 0.52 && d < 5.9 && Math.abs(p.z) < 4)) {
             s.hold += dt * 1.55;
             v = 1.2;
             if (s.hold >= peak) shoot(p, idle, true);
-          } else if (age > 1.2 && (danger < 1.65 || age > 3.4)) pass(p, idle);
+          } else if (
+            blocked &&
+            age > 0.36 &&
+            danger < 1.95 &&
+            !p.cool &&
+            p.profile.handle >= 8 &&
+            d > 5.9
+          ) {
+            p.cut = 0.29;
+            p.cool = 1.45;
+            p.side = escape;
+            say("Step over", 0.48);
+            fx(260);
+          } else if (
+            age > 0.56 &&
+            ((blocked && danger < 1.7 && d > 5.9) || age > 3.4)
+          )
+            pass(p, idle, true);
         } else if (
           s.flight?.kind === "shot" &&
           !own &&
@@ -504,40 +592,47 @@ export function football({ players, roster, inputs, fx, end }) {
             z += (wing ? -Math.sign(z) : 1) * 0.86 * Math.abs(run);
           }
         } else if (p === hunter) {
-          // Contain the carrier before committing a foot. Leave the lane
-          // free when the human defender is already marking.
-          const help =
-            team < players && distance(s.control[team], s.owner) < 1.85;
-          const gap = help ? 2.2 : 1.24;
           const dx = p.x - s.owner.x,
             dz = p.z - s.owner.z;
-          // Cut off the lane to goal. Circle a shield rather than poking
-          // repeatedly through the carrier's back.
+          const trailing = dx * k > 0;
           const flank =
             Math.abs(dz) > 0.18 ? Math.sign(dz) : p.slot === 1 ? -1 : 1;
-          const trailing = dx * k > 0;
-          x = s.owner.x - k * gap + (help ? 0 : s.owner.vx * 0.07);
+          const supporting = partner && distance(partner, s.owner) < 2.15;
+          // Approach from the unguarded shoulder. Only yield a tackle
+          // while the human's foot is actually coming forward.
+          const side =
+            supporting && Math.abs(partner.z - s.owner.z) > 0.35
+              ? -Math.sign(partner.z - s.owner.z)
+              : flank;
+          const closing = partner && !p.cool;
+          x =
+            s.owner.x -
+            k * (supporting ? 0.94 : 1.24) +
+            s.owner.vx * (closing ? 0.19 : 0.07);
           z =
             s.owner.z +
-            (help
-              ? s.owner.z > 0
-                ? -1
-                : 1
-              : trailing
-                ? flank * 1.25
-                : s.owner.vz * 0.09 + flank * 0.58);
-          v = team < players ? 4.35 : 3.92;
+            (trailing
+              ? flank * 1.25
+              : s.owner.vz * 0.09 + side * (supporting ? 0.93 : 0.58));
+          v = closing ? (supporting ? 5.85 : 4.55) : 3.92;
+          const inReach =
+            distance(p, ball) < 1.48 && distance(p, s.owner) < 1.86;
           if (
             !s.flight &&
             !p.cool &&
-            !help &&
-            !trailing &&
-            distance(p, ball) < 1.48 &&
-            distance(p, s.owner) < 1.86 &&
-            age > 0.38
+            !p.stun &&
+            !s.owner.cut &&
+            inReach &&
+            (!trailing || (partner && distance(p, ball) < 1.04)) &&
+            age > (partner ? 0.28 : 0.38)
           ) {
             p.pressure += dt;
-            if (p.pressure > 0.39 && protectedTime <= 0) {
+            const delay = partner ? (s.hold ? 0.12 : 0.24) : 0.32;
+            if (
+              p.pressure > delay &&
+              protectedTime <= 0 &&
+              !(partner?.challenge && partner.challenge.age < 0.21)
+            ) {
               tackle(p);
               p.pressure = 0;
             }
