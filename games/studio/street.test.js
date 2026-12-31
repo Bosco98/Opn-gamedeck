@@ -388,3 +388,23 @@ test("recovering your own loose dribble preserves the shot clock", () => {
   assert.equal(s.owner, p);
   assert.ok(s.clock <= 5);
 });
+test("a directional swipe chooses the loose ball lane and chasing stays grounded", () => {
+  for (const dir of [-1, 1]) {
+    const { s, inputs, run } = create();
+    run(30);
+    const q = s.control[1];
+    q.x = s.owner.x + 1.35;
+    q.z = s.owner.z - 0.49;
+    s.owner.beat = 0.12;
+    inputs[1].y = dir;
+    inputs[1].press.a = true;
+    run(1);
+    inputs[1].y = 0;
+    run(7);
+    assert.equal(s.flight?.kind, "loose");
+    assert.ok((s.flight.target.z - s.flight.start.z) * dir > 0);
+    inputs[0].press.a = true;
+    run(1);
+    assert.equal(s.owner.hop, 0);
+  }
+});

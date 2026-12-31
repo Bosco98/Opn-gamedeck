@@ -121,6 +121,21 @@ export function broadcast(camera, players) {
       }
       ctx.globalAlpha = 1;
     }
+    if (flight?.kind === "loose") {
+      // Keep the ball visible in a scrum without covering the feet.
+      const [bx, by] = project(s.ball);
+      const radius = Math.abs(by - project(s.ball, s.ball.y + 0.23)[1]) + 4;
+      for (const angle of [0, Math.PI]) {
+        ctx.beginPath();
+        ctx.arc(bx, by, radius, angle - 0.79, angle + 0.79);
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        ctx.strokeStyle = gold;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    }
     if (flight?.kind === "shot") {
       const [bx, by] = project(s.ball);
       const radius = Math.abs(by - project(s.ball, s.ball.y + 0.224)[1]);
@@ -299,10 +314,10 @@ export function broadcast(camera, players) {
       const hint = s.football
         ? s.owner.team === 0
           ? "HOLD SHOOT   /   RELEASE IN GREEN"
-          : "TACKLE   /   CHASE THE BALL"
+          : "SIDE + TACKLE   /   AIM POKE"
         : s.owner.team === 0
           ? "TRICK  +  SIDE   /   CROSSOVER"
-          : "TRICK   /   BLOCK";
+          : "SIDE + STEAL   /   AIM POKE";
       plate(mid, h - 29, 228, 28, ink);
       text(hint, mid, h - 29, 14, ivory);
     }

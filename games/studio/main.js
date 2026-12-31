@@ -157,8 +157,8 @@ function courtLegend() {
   footer.replaceChildren();
   for (const [key, label] of [
     ["WASD", "Move"],
-    ["J", soccer ? "Shoot / Tackle" : "Shoot"],
-    ["K", soccer ? "Pass / Switch" : "Pass"],
+    ["J", soccer ? "Shoot / Tackle" : "Shoot / Steal"],
+    ["K", "Pass / Switch"],
     ["L", "Sprint"],
     ["I", soccer ? "Step over" : "Trick"],
     ["P", "Pause"],

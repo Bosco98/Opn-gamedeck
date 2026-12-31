@@ -175,7 +175,13 @@ export function match({
     p.challenge = null;
     p.catchTime = s.flight?.kind === "net" ? 0 : 0.155;
     p.dribbleYaw = (sign(p.team) * Math.PI) / 2;
-    p.hand = 1;
+    // Meet a loose ball with the near hand.
+    p.hand =
+      s.flight?.kind === "loose" && (s.ball.z - p.z) * sign(p.team) > 0.1
+        ? -1
+        : 1;
+    p.lowCatch =
+      s.flight?.kind === "loose" ? clamp((1.05 - s.ball.y) / 0.78, 0, 1) : 0;
     p.beat = 0.5;
     // Keep each runner in their existing lane after a pass. Give the
     // passer the first cut, so a return pass can reward a give-and-go.
@@ -218,6 +224,7 @@ export function match({
         spin: 0,
         block: 0,
         challenge: null,
+        lostAt: -1,
         catchTime: 0,
         hand: 1,
         beat: 0.5,
@@ -543,10 +550,10 @@ export function match({
       0.52,
     );
   }
-  function swipe(p) {
+  function swipe(p, input) {
     p.reach = 0.31;
     p.cool = p.profile.name === "VEX" ? 0.74 : 0.94;
-    commit(p, s.ball, p.reach);
+    commit(p, s.ball, p.reach, input);
   }
   // Keep the dribble in simulation space. The hand follows the ball, even
   // while catching it, instead of overwriting the result of a collision.
@@ -595,13 +602,16 @@ export function match({
       dz = b.z - q.z,
       d = Math.hypot(dx, dz) || 1;
     const side = Math.sign(b.z - p.z) || 1;
-    const vx = p.vx * 0.23 + (1.9 * dx) / d,
-      vz = p.vz * 0.23 + 2.8 * side + dz / d;
+    const sweep = q.challenge?.sweep;
+    const vx =
+        p.vx * 0.23 + (1.9 * dx) / d + (sweep ? (2.8 * sweep * dz) / d : 0),
+      vz = p.vz * 0.23 + 2.8 * (sweep ? (-sweep * dx) / d : side) + dz / d;
     const target = {
       x: clamp(b.x + vx * 0.48, -10.5, 10.5),
       z: clamp(b.z + vz * 0.48, -5.7, 5.7),
       y: 0.21,
     };
+    if (!s.flight) p.lostAt = s.time;
     p.spin = 0;
     fly("loose", target, 0.48, 0.37, { poke: true });
     say(label, 152, 0.56);
@@ -646,7 +656,7 @@ export function match({
           attack(p.team).filter((q) => q !== p),
           s.flight.target,
         );
-      if (input.press.a && p.cool <= 0) {
+      if (input.press.a && p.cool <= 0 && !s.flight.poke) {
         p.hop = 0.45;
         p.cool = 0.68;
       }
@@ -656,7 +666,7 @@ export function match({
           attack(p.team).filter((q) => q !== p),
           s.flight.target,
         );
-      else if (input.press.a && !p.cool) swipe(p);
+      else if (input.press.a && !p.cool) swipe(p, input);
     } else if (p.team !== s.owner.team && !s.flight) {
       if (input.press.b)
         s.control[p.team] = nearest(
@@ -667,7 +677,7 @@ export function match({
         p.block = 0.56;
         p.cool = 0.94;
       } else if (input.press.a && p.cool <= 0) {
-        swipe(p);
+        swipe(p, input);
       }
     }
   }
@@ -744,7 +754,12 @@ export function match({
     } else {
       let target;
       if (s.flight?.kind === "loose") {
-        const landing = s.flight.target;
+        const landing = s.flight.roll
+          ? {
+              x: s.ball.x + s.flight.roll.vx * 0.16,
+              z: s.ball.z + s.flight.roll.vz * 0.16,
+            }
+          : s.flight.target;
         // Send one chaser and a second player to box out. The last
         // teammate stays available for an outlet after the recovery.
         const chase = nearest(
@@ -753,8 +768,10 @@ export function match({
           ),
           landing,
         );
-        if (p === chase) target = landing;
-        else if (p.slot === (chase.slot + 1) % 3)
+        if (p === chase) {
+          target = landing;
+          speed = 5.4;
+        } else if (p.slot === (chase.slot + 1) % 3)
           target = { x: landing.x - dir * 1.2, z: landing.z * 0.58 };
         else
           target = { x: landing.x - dir * 3.8, z: landing.z > 0 ? -3.2 : 3.2 };

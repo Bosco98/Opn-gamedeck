@@ -1,7 +1,11 @@
 // Aim once at the start of the lunge. A cut during the wind-up can beat it.
-export function commit(p, ball, duration) {
+export function commit(p, ball, duration, input) {
+  const yaw = Math.atan2(ball.x - p.x, ball.z - p.z);
+  // Only lateral intent changes the sweep. Running straight in keeps a neutral poke.
+  const lateral = input ? input.x * Math.cos(yaw) - input.y * Math.sin(yaw) : 0;
   p.challenge = {
-    yaw: Math.atan2(ball.x - p.x, ball.z - p.z),
+    yaw,
+    sweep: Math.abs(lateral) > 0.45 ? Math.sign(lateral) : 0,
     age: 0,
     duration,
     hit: false,

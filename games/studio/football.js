@@ -65,7 +65,12 @@ export function football({ players, roster, inputs, fx, end }) {
     ball.vx *= 0.18;
     ball.vz *= 0.18;
     ball.vy = Math.min(0, ball.vy);
-    p.trap = 0.16;
+    p.trap = s.time ? 0.16 : 0;
+    p.trapSide =
+      (ball.x - p.x) * Math.cos(p.yaw) - (ball.z - p.z) * Math.sin(p.yaw) < 0
+        ? -1
+        : 1;
+    p.touchYaw = Math.atan2(ball.x - p.x, ball.z - p.z);
     p.challenge = null;
   }
   function kickoff(team) {
@@ -86,6 +91,8 @@ export function football({ players, roster, inputs, fx, end }) {
         challenge: null,
         trap: 0,
         touchPhase: 0,
+        touchYaw: (k * Math.PI) / 2,
+        lostAt: -1,
         kick: 0,
         spin: 0,
         cool: 0,
@@ -197,12 +204,20 @@ export function football({ players, roster, inputs, fx, end }) {
       const p = s.owner,
         k = sign(p.team),
         speed = Math.hypot(p.vx, p.vz);
-      const dir = s.hold
+      const desired = s.hold
         ? (k * Math.PI) / 2
         : speed > 0.6
           ? Math.atan2(p.vx, p.vz)
           : (Math.PI / 2) * k;
       // Drive a rolling ball with short touches. Its velocity survives a turn.
+      // Roll around the plant foot during a reversal.
+      const delta = desired - p.touchYaw;
+      p.touchYaw += clamp(
+        Math.atan2(Math.sin(delta), Math.cos(delta)),
+        -dt * 14,
+        dt * 14,
+      );
+      const dir = p.touchYaw;
       p.touchPhase += dt * (4 + speed * 2.7);
       const run = Math.min(1, speed / 6);
       const reach = s.hold
@@ -308,9 +323,9 @@ export function football({ players, roster, inputs, fx, end }) {
     say(message, 0.58);
     fx(115, 0.16);
   }
-  function tackle(p) {
+  function tackle(p, input) {
     p.cool = 0.96;
-    commit(p, ball, 0.36);
+    commit(p, ball, 0.36, input);
   }
   function challenges(dt) {
     for (const p of roster) {
@@ -331,11 +346,15 @@ export function football({ players, roster, inputs, fx, end }) {
         s.owner.cut > 0
       )
         continue;
-      const side = ball.z >= s.owner.z ? 1 : -1;
-      ball.vx = ball.vx * 0.18 + Math.sin(c.yaw) * 3.1;
-      ball.vz = ball.vz * 0.18 + Math.cos(c.yaw) * 3.1 + side * 3.8;
+      const sn = Math.sin(c.yaw),
+        cs = Math.cos(c.yaw);
+      const offset = (ball.x - s.owner.x) * cs - (ball.z - s.owner.z) * sn;
+      const side = c.sweep || (Math.abs(offset) > 0.09 ? Math.sign(offset) : 1);
+      ball.vx = ball.vx * 0.18 + sn * 3.1 + side * cs * 3.8;
+      ball.vz = ball.vz * 0.18 + cs * 3.1 - side * sn * 3.8;
       ball.vy = 1.85;
-      s.owner.stun = 0.19;
+      s.owner.stun = 0.14;
+      s.owner.lostAt = s.time;
       loose("Poked loose");
     }
   }
@@ -399,7 +418,7 @@ export function football({ players, roster, inputs, fx, end }) {
           sides[team].filter((q) => q !== p),
           ball,
         );
-      } else if (press.a && !p.cool && !s.flight) tackle(p);
+      } else if (press.a && !p.cool && !s.flight) tackle(p, input);
     }
     for (const team of [0, 1]) {
       const k = sign(team),
@@ -476,12 +495,21 @@ export function football({ players, roster, inputs, fx, end }) {
           x = k * clamp(ball.x * k + (wing ? 4 : -4), -8.7, 8.4);
           z = wing ? (ball.z > 1 ? -4.4 : 4.4) : -ball.z * 0.46;
         } else if (p === hunter) {
-          x = ball.x;
-          z = ball.z;
+          // Contain the carrier before committing a foot. Leave the lane
+          // free when the human defender is already marking.
+          const help =
+            team < players && distance(s.control[team], s.owner) < 1.85;
+          const gap = help ? 2.2 : 1.24;
+          const dx = p.x - s.owner.x,
+            dz = p.z - s.owner.z,
+            d = Math.hypot(dx, dz) || 1;
+          x = s.owner.x + (help ? -k : dx / d) * gap;
+          z = s.owner.z + (help ? (s.owner.z > 0 ? -1 : 1) : dz / d) * gap;
           v = team < players ? 4.35 : 3.92;
           if (
             !s.flight &&
             !p.cool &&
+            !help &&
             distance(p, s.owner) < 1.86 &&
             age > 0.38
           ) {
@@ -505,10 +533,11 @@ export function football({ players, roster, inputs, fx, end }) {
       const p = roster[i];
       for (const q of roster.slice(i + 1)) {
         const d = distance(p, q);
-        if (d >= 0.82 || p.cut || q.cut) continue;
-        const force = ((0.82 - d) * 0.5) / (d || 1),
+        const width = p.cut || q.cut ? 0.56 : p.team === q.team ? 1.12 : 0.87;
+        if (d >= width) continue;
+        const force = ((width - d) * 0.5) / (d || 1),
           dx = (p.x - q.x) * force,
-          dz = (p.z - q.z) * force;
+          dz = d ? (p.z - q.z) * force : force;
         p.x += dx;
         p.z += dz;
         q.x -= dx;

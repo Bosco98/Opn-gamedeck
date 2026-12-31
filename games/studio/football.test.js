@@ -142,3 +142,31 @@ test("Golden Goal: a hard shot rebounds off a defender", () => {
   assert.equal(s.flight?.kind, "loose");
   assert.ok(s.ball.vx < 0);
 });
+test("a sideways tackle steers the loose ball in either direction", () => {
+  for (const dir of [-1, 1]) {
+    const { s, tick, other } = setup(2);
+    tick(22);
+    const q = s.control[1];
+    q.x = s.owner.x + 1.38;
+    q.z = s.owner.z;
+    other.y = dir;
+    other.press.a = true;
+    tick();
+    other.y = -dir;
+    tick(2);
+    assert.equal(s.flight?.kind, "loose");
+    assert.ok(s.ball.vz * dir > 2);
+  }
+});
+test("a reversal rolls the ball around the carrier", () => {
+  const { s, p, tick } = setup(2);
+  tick(6);
+  p.x = -1;
+  let lateral = 0;
+  for (let i = 0; i < 9; i++) {
+    tick();
+    lateral = Math.max(lateral, Math.abs(s.ball.z - s.owner.z));
+  }
+  assert.ok(lateral > 0.25);
+  assert.ok(s.ball.x < s.owner.x);
+});

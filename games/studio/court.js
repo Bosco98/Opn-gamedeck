@@ -186,7 +186,12 @@ export function court(options) {
       speed = Math.hypot(p.vx, p.vz),
       running = Math.min(1, speed / 4);
     const shooting = !soccer && !!((owner && s.hold) || p.follow);
-    const target = owner && !s.tip ? hoop(p.team) : s.ball;
+    const target = owner && !s.tip && !s.flight ? hoop(p.team) : s.ball;
+    p.recoil = Math.sin(Math.PI * clamp((s.time - p.lostAt) / 0.31, 0, 1));
+    p.scoop =
+      !soccer && owner && !s.flight && !shooting
+        ? (p.lowCatch || 0) * clamp(p.catchTime / 0.155, 0, 1)
+        : 0;
     if (soccer) {
       const scored = s.flight?.kind === "net" && s.flight.team === p.team;
       p.cheer = scored
@@ -212,7 +217,7 @@ export function court(options) {
         ? 0
         : soccer && p.kick
           ? p.aim
-          : soccer && owner && (running < 0.2 || s.hold)
+          : soccer && owner && !s.flight && (running < 0.2 || s.hold)
             ? (sign(p.team) * Math.PI) / 2
             : running > 0.2 && !shooting && !p.block && !p.marking
               ? Math.atan2(p.vx, p.vz)
@@ -247,6 +252,12 @@ export function court(options) {
     if (soccer) p.ring.visible = false;
     p.ring.scale.setScalar(active ? 1.12 : 0.84);
     for (const o of p.ring.children) o.visible = o === p.edge || active;
+    if (soccer && p.trap > 0) {
+      const dx = s.ball.x - p.x,
+        dz = s.ball.z - p.z;
+      p.trapX = dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw);
+      p.trapZ = dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw);
+    }
     const handling = !soccer && owner && !s.flight && !s.tip;
     if (handling) {
       const dx = s.ball.x - p.x,
@@ -313,7 +324,7 @@ export function court(options) {
       net.position.y = 2.68 - 0.27 * (net.scale.y - 1);
       net.rotation.z = tension * sign(i) * 0.29;
     }
-    landing.visible = !soccer && s.flight?.kind === "loose";
+    landing.visible = !soccer && s.flight?.kind === "loose" && !s.flight.poke;
     if (landing.visible)
       landing.position.set(s.flight.target.x, 0.045, s.flight.target.z);
     puddles?.update(dt, roster);
