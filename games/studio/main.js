@@ -125,12 +125,13 @@ const contactBuffers = new Map();
 function roadSound(kind, strength) {
   if (audio?.state !== "running") return;
   const land = kind === "land",
-    grit = kind === "grit";
+    grit = kind === "grit",
+    splash = kind === "splash";
   if (!contactBuffers.has(kind)) {
     const rate = audio.sampleRate;
     const buffer = audio.createBuffer(
       1,
-      Math.ceil(rate * (land ? 0.19 : 0.09)),
+      Math.ceil(rate * (splash ? 0.32 : land ? 0.19 : 0.09)),
       rate,
     );
     const data = buffer.getChannelData(0);
@@ -138,6 +139,14 @@ function roadSound(kind, strength) {
     for (let i = 0; i < data.length; i++) {
       const t = i / rate;
       noise += (Math.random() * 2 - 1 - noise) * (grit ? 0.52 : 0.28);
+      if (splash) {
+        data[i] =
+          noise *
+          Math.min(1, t * 140) *
+          Math.exp(-10 * t) *
+          (1.35 + 0.42 * Math.sin(136 * t));
+        continue;
+      }
       const thud = Math.sin(2 * Math.PI * (land ? 82 : 235) * t);
       data[i] =
         Math.min(1, t * 800) *
@@ -149,7 +158,7 @@ function roadSound(kind, strength) {
   const source = audio.createBufferSource(),
     gain = audio.createGain();
   source.buffer = contactBuffers.get(kind);
-  gain.gain.value = strength * (land ? 0.46 : 0.14);
+  gain.gain.value = strength * (splash ? 0.48 : land ? 0.46 : 0.14);
   source.connect(gain).connect(audio.destination);
   source.start();
 }

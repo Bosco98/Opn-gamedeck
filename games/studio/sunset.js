@@ -1,3 +1,4 @@
+import { wheelSpray } from "./sunsetSurface.js";
 import * as T from "three";
 import { rider } from "./sunsetRider.js";
 import { sunsetWorld } from "./sunsetWorld.js";
@@ -46,8 +47,14 @@ export function sunset({
   });
   const key = scene.children.find((o) => o.isDirectionalLight);
   const ambient = scene.children.find((o) => o.isHemisphereLight);
-  ambient.intensity = race ? 1.48 : 1.8;
-  key.intensity = race ? 2.88 : 2.6;
+  const spray = wheelSpray(scene, cx, cy, race, roadSound);
+  ambient.intensity = sky ? 1.8 : 1.28;
+  if (!sky) {
+    const fill = new T.DirectionalLight(0x9485ff, 0.82);
+    fill.position.set(-5, 4, 6);
+    scene.add(fill);
+  }
+  key.intensity = sky ? 2.6 : 3.55;
   key.castShadow = true;
   Object.assign(key.shadow.camera, {
     near: 1,
@@ -65,7 +72,9 @@ export function sunset({
   scene.add(key.target);
   function sunlight(s) {
     key.target.position.set(cx(s + 6), cy(s + 6), -s - 6);
-    key.position.copy(key.target.position).add(new T.Vector3(19, 23, 10));
+    key.position
+      .copy(key.target.position)
+      .add(sky ? new T.Vector3(19, 23, 10) : new T.Vector3(14, 9, -17));
   }
   sunlight(0);
   const pixels = new Uint8Array(64 * 64 * 4);
@@ -79,6 +88,22 @@ export function sunset({
   contact.needsUpdate = true;
   const riders = (solo ? [0] : [0, 1]).map((i) => {
     const model = rider(i);
+    // Grazing light catches the shoulders and the silhouette of the deck.
+    if (!sky)
+      model.root.traverse((part) => {
+        if (!part.isMesh || !part.material.isMeshStandardMaterial) return;
+        part.material.onBeforeCompile = (shader) => {
+          shader.fragmentShader = shader.fragmentShader.replace(
+            "#include <opaque_fragment>",
+            `
+          vec3 eye=normalize(vViewPosition);
+          float rim=pow(1.-clamp(dot(normal,eye),0.,1.),3.);
+          outgoingLight+=vec3(1.,.43,.12)*rim*(.16+.76*max(0.,normal.y-.36*normal.x));
+          #include <opaque_fragment>
+        `,
+          );
+        };
+      });
     const shade = new T.Mesh(
       new T.CircleGeometry(1, 28),
       new T.MeshBasicMaterial({
@@ -91,24 +116,10 @@ export function sunset({
     );
     shade.scale.set(0.38, 0.84, 1);
     scene.add(model.root, shade);
-    const trail = new T.InstancedMesh(
-      new T.BoxGeometry(0.024, 0.021, mode === "rain" ? 0.046 : 0.27),
-      new T.MeshBasicMaterial({
-        color: mode === "rain" ? 0xbffaff : 0xffd997,
-        transparent: true,
-        opacity: 0.68,
-      }),
-      36,
-    );
-    trail.frustumCulled = false;
-    trail.count = 0;
-    scene.add(trail);
     return {
       ...skater(i, mode),
       ...model,
       shade,
-      trail,
-      marks: [],
       bank: 0,
       camX: i ? -1.35 : 1.35,
       camV: 7,
@@ -256,18 +267,6 @@ export function sunset({
       "YXZ",
     );
     p.pose(p, t);
-    const tmp = new T.Matrix4();
-    p.trail.count = p.marks.length;
-    p.marks.forEach(([x, y, z, at], j) => {
-      const age = t - at;
-      p.trail.setMatrixAt(
-        j,
-        tmp
-          .makeScale(1 - age * 3, 1 - age * 3, 1 - age * 3)
-          .setPosition(x, y + age * age * 3, z),
-      );
-    });
-    p.trail.instanceMatrix.needsUpdate = true;
     p.shade.position.set(cx(p.s) + p.x, cy(p.s) + 0.025, -p.s);
     p.shade.rotation.x =
       -Math.PI / 2 + Math.atan((cy(p.s + 1) - cy(p.s - 1)) * 0.5);
@@ -312,17 +311,9 @@ export function sunset({
         p.follow += (p.heading * 1.5 - p.follow) * 0.09;
         p.camV += (p.v - p.camV) * 0.07;
         p.bank += (-p.turn * (0.045 + 0.08 * p.slide) - p.bank) * 0.105;
-        p.marks = p.marks.filter((m) => t - m[3] < 0.29);
-        if ((p.slide > 0.36 || p.scrape) && !p.h && !p.fall)
-          for (const side of [-1, 1])
-            p.marks.push([
-              cx(p.s) + p.x + side * (0.1 + 0.24 * Math.sin(t * 37) ** 2),
-              cy(p.s) + 0.065,
-              -p.s + 0.22,
-              t,
-            ]);
       }
       if (players === 1 && race) rival(riders[1], t);
+      spray(riders, t);
     }
     for (const star of stars) star.rotation.y = 0.58 * Math.sin(t * 3);
     riders.forEach(position);

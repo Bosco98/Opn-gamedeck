@@ -1,3 +1,4 @@
+import { period, poolMask } from "./sunsetSurface.js";
 import { horizon, evening, piece } from "./sunsetAssets.js";
 import * as T from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
@@ -99,13 +100,11 @@ export function sunsetWorld(
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 4294967296;
   }
-  const fogColor = sky || wet ? 0xc6e6ff : 0xffc3a1;
+  const fogColor = sky ? 0xc6e6ff : 0xf9a394;
   scene.background = new T.Color(fogColor);
   scene.fog = new T.Fog(fogColor, 42, 244);
-  scene.add(
-    new T.HemisphereLight(sky || wet ? 0xecfaff : 0xffeeef, 0xab97c4, 1.95),
-  );
-  const sun = new T.DirectionalLight(sky || wet ? 0xfffcdf : 0xffd399, 2.35);
+  scene.add(new T.HemisphereLight(sky ? 0xecfaff : 0xffddcf, 0x8878aa, 1.95));
+  const sun = new T.DirectionalLight(sky ? 0xfffcdf : 0xffbd78, 2.35);
   sun.position.set(8, 6, -4);
   scene.add(sun);
   const globe = new T.SphereGeometry(450, 96, 48, Math.PI / 2);
@@ -117,7 +116,7 @@ export function sunsetWorld(
   const dome = new T.Mesh(
     globe,
     new T.MeshBasicMaterial({
-      map: sky ? cloudSea() : (wet ? horizon : evening).clone(),
+      map: sky ? cloudSea() : evening.clone(),
       side: T.BackSide,
       fog: false,
       depthWrite: false,
@@ -147,11 +146,23 @@ export function sunsetWorld(
     mesh.receiveShadow = true;
     scene.add(mesh);
   }
-  ribbon(
-    [-width, 0],
-    [width, 0],
-    new T.MeshLambertMaterial({ map: pavement(rand, sky, wet) }),
-  );
+  const road = new T.MeshLambertMaterial({ map: pavement(rand, sky, wet) });
+  if (!sky)
+    road.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <opaque_fragment>",
+        `
+      vec2 lampDelta = vec2((vMapUv.x-.79)*11.,mod(vMapUv.y*22.+12.,24.)-12.);
+      float pool = exp(-dot(lampDelta,lampDelta)*.088);
+      float grain=texture2D(map,vMapUv).g;
+      float glint=pow(max(0.,dot(normalize(vViewPosition),normal)),.5);
+      outgoingLight += vec3(1.,.48,.135)*pool*(.036+grain*1.5);
+      outgoingLight += vec3(1.,.33,.17)*(.009+grain*.34)*(1.-glint);
+      #include <opaque_fragment>
+    `,
+      );
+    };
+  ribbon([-width, 0], [width, 0], road);
   const updateWater = wet ? reflections(scene, cx, cy, width, rand) : null;
   const stone = new T.MeshLambertMaterial({
     color: 0x695673,
@@ -161,9 +172,9 @@ export function sunsetWorld(
     ribbon([side * width, 0], [side * width, -1], stone);
   const card = new T.PlaneGeometry();
   const canopy = !sky ? foliage(rand, false) : null;
-  if (canopy && !wet) canopy.color.setHex(0xffb78f);
+  if (canopy) canopy.color.setHex(0xffb78f);
   const grass = !sky ? foliage(rand, true) : null;
-  if (grass && !wet) grass.color.setHex(0xffbe8e);
+  if (grass) grass.color.setHex(0xffbe8e);
   const flowers = !sky ? hydrangeas(rand) : null;
   const cliff = !sky ? stoneMap(rand) : null;
   if (!sky) {
@@ -183,6 +194,22 @@ export function sunsetWorld(
   const cube = new T.BoxGeometry();
   const matte = new T.MeshLambertMaterial({ flatShading: true });
   const obj = new T.Object3D();
+  const glow = sky
+    ? null
+    : new T.SpriteMaterial({
+        map: paint(128, 128, (c) => {
+          const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+          g.addColorStop(0, "#ffffda");
+          g.addColorStop(0.09, "#ffdb96dc");
+          g.addColorStop(0.32, "#ff984550");
+          g.addColorStop(1, "#ff672000");
+          c.fillStyle = g;
+          c.fillRect(0, 0, 128, 128);
+        }),
+        blending: T.AdditiveBlending,
+        transparent: true,
+        depthWrite: false,
+      });
   const sections = [],
     balloons = [];
   const envelope = sky ? balloonEnvelope() : null;
@@ -301,6 +328,12 @@ export function sunsetWorld(
         const pole = piece("pole");
         pole.position.set(x, y, -s - 0.12);
         group.add(pole);
+        add(x - 1.32, y + 5.04, -s, 2.78, 0.085, 0.095, iron);
+        add(x - 2.65, y + 4.98, -s, 0.79, 0.15, 0.38, iron);
+        const bulb = new T.Sprite(glow);
+        bulb.position.set(x - 2.65, y + 4.82, -s);
+        bulb.scale.set(3.8, 3.3, 1);
+        group.add(bulb);
         for (const offset of [-1, 0, 1]) {
           const point = (u) => [
             T.MathUtils.lerp(cx(s), cx(s + 24), u) + width + 1.48 + offset,
@@ -527,34 +560,7 @@ export function sunsetWorld(
 // The mirror's local XY plane tracks the tangent at the rider. Warp its
 // outline back onto the road so reflections fade out before the next crest.
 function reflections(scene, cx, cy, width, rand) {
-  const mask = paint(256, 512, (c) => {
-    c.fillStyle = "#343434";
-    c.fillRect(0, 0, 256, 512);
-    for (let i = 0; i < 29; i++) {
-      const x = rand() * 256,
-        y = rand() * 512,
-        r = 8 + rand() * 26;
-      for (let j = 0; j < 16; j++) {
-        c.fillStyle = "#e2e2e2";
-        c.beginPath();
-        c.ellipse(
-          x + (rand() - 0.5) * r * 2,
-          y + (rand() - 0.5) * r,
-          r * 0.66,
-          r * 0.35,
-          0,
-          0,
-          Math.PI * 2,
-        );
-        c.fill();
-      }
-    }
-    for (let i = 0; i < 27000; i++) {
-      c.fillStyle = "#14142131";
-      c.fillRect(rand() * 256, rand() * 512, rand() * 6, 1);
-    }
-  });
-  mask.wrapT = T.RepeatWrapping;
+  const mask = poolMask();
   const strip = new T.PlaneGeometry(1, 1, 1, 54);
   const mirror = new Reflector(strip, {
     textureWidth: 512,
@@ -584,9 +590,10 @@ function reflections(scene, cx, cy, width, rand) {
       varying vec4 vMirror;
       varying vec2 vMask;
       void main(){
-        float wet=texture2D(mask,vMask).r;
+        float wet=texture2D(mask,vec2(vMask.x,vMask.y*22./${period}.0)).r;
         vec2 p=vMirror.xy/vMirror.w;
-        float grain=texture2D(mask, vMask*vec2(3.25,3.75)).r;
+        if(wet<.03)discard;
+        float grain=sin(vMask.y*460.)*.2+.4;
         float ripple=0.;
         vec2 road=vec2((vMask.x-.5)*10.1,vMask.y*22.);
         for(int i=0;i<2;i++){
@@ -600,7 +607,7 @@ function reflections(scene, cx, cy, width, rand) {
         }
         float roughness=1.-wet;
         p.y+=.006*(wet-.4)+.009*roughness*(grain-.4)+.012*ripple;
-        float amount=(.34+.55*wet)*(1.-smoothstep(14.,45.,vMirror.w));
+        float amount=(.7*wet)*(1.-smoothstep(14.,45.,vMirror.w));
         vec2 blur=vec2(.001,.007)*roughness;
         vec3 reflection=.5*texture2D(tDiffuse,p).rgb+
            .25*(texture2D(tDiffuse,p+blur).rgb+texture2D(tDiffuse,p-blur).rgb);
@@ -622,7 +629,7 @@ function reflections(scene, cx, cy, width, rand) {
     u.elapsed.value = t;
     u.trails.value.forEach((track, i) => {
       const q = riders[i];
-      if (q && q.h < 0.03 && !q.fall)
+      if (q && q.inWater && q.h < 0.03 && !q.fall)
         track.set(
           q.x,
           q.s - 0.32,
