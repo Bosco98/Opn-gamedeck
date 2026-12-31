@@ -1,17 +1,18 @@
 // Draw new atlas panels using the car mesh's UV contract.
-export function paintCar(livery, full) {
+export function paintCar(livery: CarLivery, full: boolean) {
   const { primary, secondary, accent, number } = livery;
   const key = JSON.stringify([livery, full]);
-  if (maps.has(key)) return maps.get(key);
+  const cached = maps.get(key);
+  if (cached) return cached;
   const canvas = document.createElement("canvas"),
     s = full ? 1 : 0.375;
   canvas.width = 1024 * s;
   canvas.height = 2048 * s;
-  const c = canvas.getContext("2d");
+  const c = canvas.getContext("2d")!;
   c.scale(s, s);
   c.fillStyle = primary;
   c.fillRect(0, 0, 1024, 2048);
-  const paint = { body: primary, secondary, accent, ink, alloy, black: "#111218", white };
+  const paint: Record<string, string> = { body: primary, secondary, accent, ink, alloy, black: "#111218", white };
   for (const [panel, [x, y, w, h]] of Object.entries(panels)) {
     if (paint[panel]) {
       c.fillStyle = paint[panel];
@@ -23,53 +24,93 @@ export function paintCar(livery, full) {
     c.beginPath();
     c.rect(0, 0, w, h);
     c.clip();
-    c.fillStyle = panel === "wing" ? livery.spoiler : primary;
-    c.fillRect(0, 0, w, h);
-    c.save();
-    c.transform(1, 0, -0.48, 1, 0, 0);
-    c.fillStyle = secondary;
-    c.fillRect(w * 0.23, 0, w * 0.28, h);
-    c.fillStyle = accent;
-    c.fillRect(w * 0.54, 0, w * 0.05, h);
-    c.restore();
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    c.lineWidth = h * 0.049;
-    c.strokeStyle = ink;
-    c.fillStyle = white;
-    const label = ["roof", "side", "right", "quarter"].includes(panel) ? number : "OPENDECK";
-    c.font = "italic 1000 " + (label === number ? h * 0.84 : h * 0.44) + "px system-ui";
-    c.strokeText(label, w * 0.52, h * 0.54, w * 0.83);
-    c.fillText(label, w * 0.52, h * 0.54, w * 0.83);
-    if (panel === "tail" || panel === "nose") {
-      for (const i of [0, 1]) {
-        c.fillStyle = ink;
-        c.fillRect(i * w * 0.79, h * 0.18, w * 0.22, h * 0.37);
-        c.fillStyle = panel === "tail" ? "#ff492c" : "#effcff";
-        for (let n = 0; n < 3; n++)
-          c.fillRect(i * w * 0.79 + n * w * 0.067 + w * 0.01, h * 0.22, w * 0.058, h * 0.27);
+    // Specify panel artwork in normalised coordinates. The side charts use
+    // opposite viewing directions and have different pixel densities.
+    c.scale(w, h);
+    if (panel === "right") c.transform(-1, 0, 0, 1, 1, 0);
+    const rect = (color: string | CanvasGradient, x: number, y: number, width: number, height: number) => {
+      c.fillStyle = color;
+      c.fillRect(x, y, width, height);
+    };
+    const slash = (color: string, x: number, width: number, lean: number) => {
+      c.save();
+      c.transform(1, 0, lean, 1, 0, 0);
+      rect(color, x, 0, width, 1);
+      c.restore();
+    };
+    const label = (text: string, x: number, y: number, width: number, height: number) => {
+      c.save();
+      c.translate(x, y);
+      if (panel === "right") c.scale(-1, 1);
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.font = "italic 1000 100px system-ui";
+      c.scale(width / c.measureText(text).width, height / 74);
+      c.lineJoin = "round";
+      c.lineWidth = 9;
+      c.strokeStyle = ink;
+      c.strokeText(text, 0, 4);
+      c.fillStyle = white;
+      c.fillText(text, 0, 4);
+      c.restore();
+    };
+    if (["back", "front", "quarter"].includes(panel)) {
+      const glass = c.createLinearGradient(0, 0, 0, 1);
+      glass.addColorStop(0, "#243955");
+      glass.addColorStop(.54, "#091021");
+      glass.addColorStop(1, "#050813");
+      rect("#050813", 0, 0, 1, 1);
+      rect(glass, .012, .055, .976, .89);
+      if (panel === "quarter") {
+        slash(ink, .54, .05, .08);
+        label(number, .79, .5, .19, .5);
+      } else if (panel === "front") {
+        rect(ink, 0, 0, 1, .22);
+        label("OPENDECK", .5, .1, .49, .14);
+      } else {
+        for (let i = 1; i < 9; i++) rect("#b8cde326", .02, i * .1, .96, .007);
       }
-      c.fillStyle = ink;
-      c.fillRect(0, h * 0.78, w, h * 0.23);
+    } else if (panel === "wing") {
+      rect(ink, 0, 0, 1, 1);
+      for (const x of [.018, .81]) {
+        slash(livery.spoiler, x, .112, -.04);
+        slash(primary, x + .129, .044, -.04);
+      }
+      label("OPENDECK", .48, .48, .54, .67);
+    } else if (panel === "tail") {
+      rect(ink, 0, .1, 1, .29);
+      label("OPENDECK", .5, .235, .331, .151);
+      rect(accent, 0, .427, 1, .022);
+      rect(ink, .457, .465, .086, .18);
+      label(number, .5, .551, .059, .115);
+    } else if (panel === "nose") {
+      rect(ink, .22, .28, .56, .56);
+      for (const x of [0,.795]) {
+        rect(ink, x, .1, .205, .34);
+        rect("#effcff", x, .16, .205, .112);
+        rect("#a2ddff", x, .32, .205, .04);
+      }
+      label("OPENDECK", .5, .52, .368, .2);
+    } else if (panel === "side" || panel === "right") {
+      slash(secondary, .57, .32, -.248);
+      slash(accent, .509, .044, -.248);
+      rect(ink, 0, .869, 1, .132);
+      rect(accent, 0, .833, 1, .033);
+      label(number, .51, .415, .219, .613);
+      label("OPENDECK", .51, .774, .191, .078);
+    } else {
+      slash(secondary, .233, .168, 0);
+      slash(accent, .417, .035, 0);
+      if (panel === "roof") label(number, .52, .511, .645, .704);
+      if (panel === "hood") {
+        c.translate(1, 1);
+        c.rotate(Math.PI);
+        label("OPENDECK", .5, .5, .774, .196);
+      }
     }
     c.restore();
   }
   const map = texture(canvas);
   maps.set(key, map);
   return map;
-}
-export function tyreMap() {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 512;
-  const c = canvas.getContext("2d");
-  c.fillStyle = "#32343e";
-  c.fillRect(0, 0, 512, 512);
-  for (const r of [78, 98, 190, 231]) {
-    c.beginPath();
-    c.arc(256, 256, r, 0, 2 * Math.PI);
-    c.lineWidth = 7;
-    c.strokeStyle = r === 190 ? "#f2e599" : "#17191f";
-    c.stroke();
-  }
-  return texture(canvas);
 }

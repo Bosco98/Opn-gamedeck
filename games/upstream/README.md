@@ -10,7 +10,7 @@ Each new title has an independent game page with a separate Classic input bridge
 | Fjordrush | Lommehopp course and race simulation for a local time trial or two riders. Uses one course, a new renderer, original effects and simplified crash response. No accounts, network play or leaderboard submissions. |
 | Aurelia | Original island and progression. Replaced soundtrack and audio layer with local effects. Select opens the map. X and Y turn the camera. |
 | G-Force X | Original ships, courses and race simulation. Uses procedural lettering, system fonts and CC0 field recordings. Removed online racing from the menu and disabled pack loading. Phone controls cover steering, pitch, acceleration, boost, braking and spin. Double-tap a slide button for a side attack. |
-| Circuit Series | Rolling Start code with replacement title, course signs, car graphics, sponsors and synthesized engine. No upstream recordings. Use the local split screen option for a second driver. |
+| Circuit Series | Rolling Start code with OpenDeck cars, dusk lighting, road repairs, tire marks, dust, course signs and synthesized engines. No upstream recordings. Use the local split screen option for a second driver. |
 
 Keep each credits page and source.zip with its game. The G-Force X modifications are distributed under AGPL-3.0-only. The source archive includes the game source, license, package lock, build configuration and OpenDeck adapter files. For the full console and SDK see the OpenDeck repository. Run the game build again before testing changes to upstream sources or adapters.
 
@@ -33,3 +33,9 @@ Run `python -B games/tests/new_cartridges.py` for Splotch, Fjordrush and the fiv
 | [Turbo Tails](https://github.com/LLM-4-People/turbo-tails) and [Ridge Rivals](https://github.com/bhaisley/ridge-rivals) | No game reuse grant confirmed. |
 | [Sora Drift](https://github.com/somnath-07/sora-drift/blob/HEAD/LICENSE) | Link sharing allowed. Obtain written permission for modification and hosting. |
 | [Down the Wall](https://anstap-ride.pages.dev/) | No verified upstream repository or license found. |
+
+## Circuit Series driving tips
+
+In a race, hold the throttle in the slipstream of a car ahead for just over half a second. When the draft bar fills, steer into a clear lane at 16–24 m for a slingshot or at 7–15 m for a stronger launch. Clear the car within 3.8 seconds to extend the pull. Braking, contact or leaving the road cancels the move.
+
+To carry speed out of a drift, straighten the steering and apply throttle when the rear tires regain grip. The HUD confirms a clean exit. Both moves work with automatic and manual gears. They require no new buttons. Time Attack and Section Practice keep their original physics for comparable times.

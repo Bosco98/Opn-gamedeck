@@ -18,9 +18,11 @@ def prepare(root):
     )
     front = src / "front.ts"
     front.write_text(
-        front.read_text().replace(
-            "['Split Screen','LAN Multiplayer']", "['Split Screen']"
-        )
+        front.read_text()
+        .replace("['Split Screen','LAN Multiplayer']", "['Split Screen']")
+        # No spoken transmission announcement in this version. Launch on
+        # the next tick instead of counting down 1.2 s of simulation time.
+        .replace("this.launchDelay=1.2;", "this.launchDelay=Number.EPSILON;")
     )
     shutil.copy(here / "motor.ts", src / "audio.ts")
     shutil.copy(here / "marks.ts", src / "courseMarks.ts")
@@ -75,3 +77,17 @@ def prepare(root):
             1,
         )
     )
+
+    # Install the extensions after the original OpenDeck replacements. The
+    # shading pass depends on the new mesh and both effects share the track.
+    import circuit_mesh, circuit_shade, circuit_dusk, circuit_dust, circuit_wear, circuit_pass
+
+    for module in (
+        circuit_mesh,
+        circuit_shade,
+        circuit_dusk,
+        circuit_dust,
+        circuit_wear,
+        circuit_pass,
+    ):
+        module.prepare(src)
