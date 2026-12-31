@@ -120,6 +120,39 @@ function fx(frequency, duration = 0.09) {
   o.start();
   o.stop(t + duration);
 }
+// Short, damped wheel impacts. Cache the noise and resonance per surface.
+const contactBuffers = new Map();
+function roadSound(kind, strength) {
+  if (audio?.state !== "running") return;
+  const land = kind === "land",
+    grit = kind === "grit";
+  if (!contactBuffers.has(kind)) {
+    const rate = audio.sampleRate;
+    const buffer = audio.createBuffer(
+      1,
+      Math.ceil(rate * (land ? 0.19 : 0.09)),
+      rate,
+    );
+    const data = buffer.getChannelData(0);
+    let noise = 0;
+    for (let i = 0; i < data.length; i++) {
+      const t = i / rate;
+      noise += (Math.random() * 2 - 1 - noise) * (grit ? 0.52 : 0.28);
+      const thud = Math.sin(2 * Math.PI * (land ? 82 : 235) * t);
+      data[i] =
+        Math.min(1, t * 800) *
+        (noise + (grit ? 0 : 0.55 * thud)) *
+        Math.exp(-t * (land ? 37 : grit ? 55 : 98));
+    }
+    contactBuffers.set(kind, buffer);
+  }
+  const source = audio.createBufferSource(),
+    gain = audio.createGain();
+  source.buffer = contactBuffers.get(kind);
+  gain.gain.value = strength * (land ? 0.46 : 0.14);
+  source.connect(gain).connect(audio.destination);
+  source.start();
+}
 let instruments;
 function hud(...parts) {
   if (game === "rally") return instruments?.();
@@ -480,6 +513,7 @@ function setup(racing = false) {
     hud,
     end,
     fx,
+    roadSound,
     game,
   });
   if (skating && run === "park") bar.innerHTML = "<b></b><b></b><b></b>";

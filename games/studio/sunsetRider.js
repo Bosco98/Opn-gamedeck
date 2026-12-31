@@ -312,29 +312,38 @@ export function rider(index = 0) {
     const reach = -cos(stroke) * push,
       lift = max(0, -sin(stroke)) * push;
     const apex = air * Math.max(0, sin((p.air || 0) * 4));
-    const lean = turn * (0.23 + speed * 0.26 + slide * 0.33),
+    const weight = p.load || turn;
+    const impact = (p.landing || 0) / 0.2;
+    const compression = Math.sin(pi * impact ** 2);
+    const lean = weight * (0.23 + speed * 0.26 + slide * 0.33),
       tuck = 0.147 * speed + 0.211 * slide + 0.073 * air;
     const crash = min(1, fall * 3, max(0, (0.83 - fall) * 5));
     rig.rotation.set(0, 0, -crash * 1.47 * (turn < 0 ? -1 : 1));
-    rig.position.y = 0.19 * crash;
+    rig.position.y = 0.19 * crash + p.chatter * 0.012;
     board.rotation.set(
       0.42 * air * cos((p.air || 0) * 5) * (1 - wing),
       0,
-      flip * 2 * pi - 0.123 * turn,
+      flip * 2 * pi - 0.16 * turn,
     );
     body.position.set(
       0.36 * lean - 0.06 * push,
       1.02 -
         tuck -
-        0.095 * sin((pi * (p.landing || 0)) / 0.2) +
-        0.017 * sin(4 * t) -
+        0.155 * compression -
+        p.compression -
+        0.018 * p.chatter +
+        0.005 * sin(4 * t) -
         0.116 * push +
         0.037 * reach +
         0.062 * lift,
-      0.034 + 0.11 * slide + 0.068 * reach,
+      0.034 - 0.095 * Math.abs(weight) + 0.11 * slide + 0.068 * reach,
     );
     body.rotation.set(
-      -0.18 - 0.48 * speed - 0.34 * slide - 0.09 * wing,
+      -0.18 -
+        (0.41 + 0.13 * speed) * speed -
+        0.13 * compression -
+        0.34 * slide -
+        0.09 * wing,
       -0.63 + 0.22 * turn + 0.24 * wing + 0.36 * push + 0.21 * reach,
       -lean,
       "ZXY",
@@ -369,7 +378,7 @@ export function rider(index = 0) {
       shoe.rotation.set(
         board.rotation.x + back * 0.86 * lift + back * 0.24 * apex,
         -1.08 - 0.32 * s + back * 1.22 * push,
-        -turn * 0.1,
+        -turn * 0.16,
         "ZXY",
       );
       a.set(0.075 * s, 0, 0.069 * s).add(body.position);

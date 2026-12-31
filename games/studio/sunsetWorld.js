@@ -44,6 +44,17 @@ function pavement(rand, sky, wet) {
       c.fillStyle = rand() < 0.5 ? "#19173713" : "#ffd1c610";
       c.fillRect(rand() * 512, rand() * 1024, rand() * 4, rand() * 210);
     }
+    // Match the joint and repair strip in the wheel contact model.
+    c.fillStyle = "#161726a0";
+    c.fillRect(0, 766, 512, 4);
+    c.fillStyle = "#eee3d548";
+    c.fillRect(0, 770, 512, 1);
+    c.fillStyle = "#1d223b4d";
+    c.fillRect(0, 372, 233, 140);
+    for (let i = 0; i < 900; i++) {
+      c.fillStyle = i % 2 ? "#e6dcce50" : "#19192955";
+      c.fillRect((i * 37.31) % 233, 372 + ((i * 13.7) % 140), 2, 3);
+    }
     for (const x of [0, 492]) {
       c.fillStyle = wet ? "#554f4c" : "#312d4f";
       c.fillRect(x, 0, 20, 1024);

@@ -51,6 +51,10 @@ export function skater(i, mode = "rain") {
     x: i ? -1.35 : 1.35,
     v: 7,
     turn: 0,
+    load: 0,
+    compression: 0,
+    chatter: 0,
+    slip: 0,
     vx: 0,
     slide: 0,
     air: 0,
@@ -73,7 +77,7 @@ export function skater(i, mode = "rain") {
     safe: 0,
   };
 }
-export function ride(p, input, dt, t, notify) {
+export function ride(p, input, dt, t, notify, contact) {
   if (p.finish) return;
   const tell = (msg, hz) => {
     p.message = msg;
@@ -81,13 +85,14 @@ export function ride(p, input, dt, t, notify) {
     notify(hz);
   };
   p.ttl -= dt;
+  p.chatter *= Math.exp(-32 * dt);
   p.landing = Math.max(0, (p.landing || 0) - dt);
   if (p.fall > 0) {
     p.fall = Math.max(0, p.fall - dt);
     if (!p.fall) {
       p.x = 0;
       p.v = 11;
-      p.turn = p.vx = 0;
+      p.load = p.turn = p.vx = 0;
       p.safe = 1;
     }
     return;
@@ -100,7 +105,9 @@ export function ride(p, input, dt, t, notify) {
   p.gas = input.a || input.y < -0.25;
   const sliding = down && !!input.xBtn && p.v > 8;
   const approach = (x, to, rate) => x + (to - x) * (1 - Math.exp(-rate * dt));
-  p.turn = approach(p.turn, steer, down ? 11 : 6);
+  // Weight moves first. The trucks centre faster than they load.
+  p.load = approach(p.load, steer, down ? 23 : 8);
+  p.turn = approach(p.turn, p.load, down ? (steer ? 14 : 26) : 5);
   const sky = p.mode === "sky";
   p.slide = approach(p.slide, +sliding, 12);
   const carve = sliding && k * p.turn > 0.0012;
@@ -124,46 +131,53 @@ export function ride(p, input, dt, t, notify) {
   }
   const brake = input.y > 0.5;
   const fast = p.mode === "rain" || p.mode === "coast";
-  const cruise = p.gas ? (fast ? 30 : 26) : fast ? 19 : 15;
-  // On a fast bend, sliding trades some speed for grip. A clean release restores it.
-  const scrub = clamp((Math.abs(k) * p.v - 0.13) * 14, 0, 4);
-  const target = brake
-    ? 7
-    : p.boost
-      ? fast
-        ? 38
-        : 34
-      : sliding
-        ? Math.min(cruise, fast ? (carve ? cruise : 27) : carve ? 24 : 18)
-        : cruise - scrub;
-  // Carve and flip boosts help carry speed. Limit the impulse at launch.
-  p.v = approach(
-    p.v,
-    p.boost && !brake ? Math.min(target, p.v + 3.8) : target,
-    brake
-      ? 2.3
-      : p.boost
-        ? 1.55
-        : target < p.v
-          ? 0.52
-          : p.v < 11
-            ? fast
-              ? 0.154
-              : 0.126
-            : fast
-              ? 0.26
-              : 0.225,
+  // Resolve gravity along the local road tangent. Pushing fades into
+  // a tuck at speed. Releasing push raises drag without applying brakes.
+  const grade = (cy(p.s - 1) - cy(p.s + 1)) / 2;
+  const tangent = Math.hypot(1, slope(p.s));
+  // Amplify gravity for the compressed length of the course.
+  const gravity = (3.8 * 9.81 * grade) / Math.hypot(tangent, grade);
+  const drive = clamp(1 - (p.v - 10) / 7, 0, 1);
+  const stroke = 1 + 0.38 * drive * Math.sin(t * 1.13 * Math.PI * 2);
+  const drag = ((fast ? 0.00255 : 0.0035) + (p.gas ? 0 : 0.00065)) * p.v ** 2;
+  const scrub = sliding ? (carve ? 0.9 : 1.9) : 0.42 * p.turn ** 2;
+  const push = p.gas && !sliding ? 2.3 * drive * stroke : 0;
+  const force = down ? gravity + push - 0.13 - scrub : 0;
+  const accel = brake && down ? -9 : force - drag + (p.boost ? 5 : 0);
+  p.v = clamp(p.v + Math.min(5.85, accel) * dt, 7, fast ? 38 : 34);
+
+  // Steering changes the rolling angle. Sideways travel grows with speed.
+  // In flight keep takeoff momentum and allow only a small correction.
+  const load = ((cy(p.s + 2) + cy(p.s - 2) - 2 * cy(p.s)) * p.v ** 2) / 4;
+  p.compression = approach(
+    p.compression,
+    down ? clamp(load * 0.024 + Math.abs(p.turn) * 0.055, -0.05, 0.1) : 0,
+    16,
+  );
+  // At the grip limit the nose runs wide, especially on wet bends.
+  const demand = Math.abs(k) * p.v ** 2 + Math.abs(p.turn) * p.v * 0.3;
+  const limit = p.mode === "rain" ? 14 : 17;
+  p.slip = approach(
+    p.slip,
+    down && !sliding ? clamp((demand - limit) / 7, 0, 1) : 0,
+    12,
   );
   const outward =
     -k *
     Math.min(p.v, 26) ** 2 *
-    (p.mode === "rain" ? 0.245 : 0.21) *
+    (p.mode === "rain" ? 0.22 : 0.19) *
     (1 - p.slide * 0.74);
-  p.vx = approach(
-    p.vx,
-    p.turn * (down ? 7.5 : 5.9) + outward,
-    sliding ? 5.2 : down ? 8 : 4,
-  );
+  const rolling =
+    (1 - 0.25 * p.slip) * p.v * Math.sin(p.turn * (0.43 - 0.005 * p.v));
+  if (down || sky) {
+    p.vx = approach(
+      p.vx,
+      rolling + outward,
+      sliding ? 5 : down ? 30 - 14 * p.slip : 5,
+    );
+  } else {
+    p.vx = clamp(p.vx + steer * 3 * dt, -9, 9);
+  }
   p.x += p.vx * dt;
   if (input.press.b) p.buffer = 0.14;
   if (p.buffer > 0 && down) {
@@ -187,6 +201,7 @@ export function ride(p, input, dt, t, notify) {
     if (p.flip) p.flip = Math.min(1, p.flip + dt * 2.25);
     if (!p.h) {
       p.landing = 0.2;
+      contact?.("land", 1);
       if (p.flip) {
         p.score += 120;
         p.boost = 0.55;
@@ -196,7 +211,26 @@ export function ride(p, input, dt, t, notify) {
     }
   }
   const prev = p.s;
-  p.s += (p.v * dt) / Math.hypot(1, slope(p.s));
+  p.s += (Math.sqrt(Math.max(0, p.v ** 2 - p.vx ** 2)) * dt) / tangent;
+  // Road UV repeats every 22 metres. Front and rear trucks hit each
+  // joint separately, regardless of the render rate.
+  if (!p.h && down) {
+    const phase = p.s % 22;
+    const rough = phase > 11 && phase < 14 && p.x < -0.5;
+    const seam = [0.35, -0.35].some(
+      (offset) =>
+        Math.floor((prev + offset - 5.5) / 22) !==
+        Math.floor((p.s + offset - 5.5) / 22),
+    );
+    if (
+      seam ||
+      ((rough || p.slip > 0.28 || sliding || p.scrape) &&
+        Math.floor(prev / 1.7) !== Math.floor(p.s / 1.7))
+    ) {
+      p.chatter = (seam ? 1 : 0.6) * Math.min(1, p.v / 24);
+      contact?.(seam ? "joint" : "grit", p.chatter);
+    }
+  }
   const crash = (msg) => {
     p.fall = 0.82;
     p.falls++;

@@ -140,3 +140,64 @@ test("Sustained rail contact slows the rider without a forced stop", () => {
   for (let i = 0; i < 90; i++) tick(p, { a: true, x: 1 });
   assert.ok(!p.falls && p.v > 10 && p.v < 20 && p.s > 20);
 });
+
+test("The rider loads first, turns faster at speed and settles on release", () => {
+  const travel = [10, 25].map((v) => {
+    const p = skater(0);
+    p.v = v;
+    p.x = 0;
+    p.path = { bend: () => 0, slope: () => 0 };
+    tick(p, { x: 1 });
+    assert.ok(p.load > p.turn && p.turn > 0);
+    for (let i = 1; i < 15; i++) tick(p, { x: 1 }, i);
+    const distance = p.x;
+    for (let i = 15; i < 30; i++) tick(p, {}, i);
+    assert.ok(Math.abs(p.vx) < 0.3);
+    return distance;
+  });
+  assert.ok(travel[1] > travel[0] * 1.5);
+});
+
+test("Coasting gains speed on a steep descent and sheds it on a flat stretch", () => {
+  const coast = (s) => {
+    const p = skater(0);
+    p.v = 22;
+    p.s = s;
+    for (let i = 0; i < 12; i++) tick(p, {}, i);
+    return p.v;
+  };
+  assert.ok(coast(0) > 22);
+  assert.ok(coast(100) < 22);
+});
+
+test("Both trucks cross a joint, while a jump clears it with one landing", () => {
+  for (const jumping of [false, true]) {
+    const p = skater(0),
+      events = [];
+    p.s = 4;
+    p.v = 12;
+    for (let i = 0; i < 60; i++)
+      ride(
+        p,
+        { press: { b: jumping && i === 0 } },
+        1 / 60,
+        i / 60,
+        () => {},
+        (kind) => events.push(kind),
+      );
+    assert.deepEqual(events, jumping ? ["land"] : ["joint", "joint"]);
+  }
+});
+
+test("Wet bends lose grip earlier and recover on a straight", () => {
+  for (const mode of ["rain", "coast"]) {
+    const p = skater(0, mode);
+    p.v = 28;
+    p.path = { bend: () => 0.02, slope: () => 0 };
+    for (let i = 0; i < 6; i++) tick(p);
+    assert.equal(p.slip > 0, mode === "rain");
+    p.path.bend = () => 0;
+    for (let i = 0; i < 30; i++) tick(p);
+    assert.ok(p.slip < 0.01);
+  }
+});

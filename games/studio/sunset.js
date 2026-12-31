@@ -20,6 +20,7 @@ export function sunset({
   players,
   end,
   fx,
+  roadSound,
   bar,
   entry,
 }) {
@@ -243,9 +244,16 @@ export function sunset({
     carry = 0;
   function position(p) {
     p.root.position.set(cx(p.s) + p.x, cy(p.s) + p.h + 0.014, -p.s);
+    // Face the actual travel vector except when the tail breaks loose.
+    const forward =
+      Math.sqrt(Math.max(0, p.v ** 2 - p.vx ** 2)) / Math.hypot(1, slope(p.s));
+    const yaw =
+      p === riders[1] && players === 1
+        ? Math.atan(slope(p.s)) + 0.15 * p.turn
+        : Math.atan2(slope(p.s) * forward + p.vx, Math.max(1, forward));
     p.root.rotation.set(
-      Math.atan((cy(p.s + 1) - cy(p.s - 1)) * 0.5),
-      -Math.atan(slope(p.s)) - (0.15 + 0.52 * p.slide) * p.turn,
+      Math.atan((cy(p.s + 1) - cy(p.s - 1)) * 0.5 * Math.cos(yaw)),
+      -yaw - (0.52 * p.slide + 0.08 * p.slip) * p.turn,
       0,
       "YXZ",
     );
@@ -299,7 +307,7 @@ export function sunset({
       t += 1 / 60;
       for (let i = 0; i < players; i++) {
         const p = riders[i];
-        ride(p, { ...inputs[i], press: p.queue }, 1 / 60, t, fx);
+        ride(p, { ...inputs[i], press: p.queue }, 1 / 60, t, fx, roadSound);
         p.queue = {};
         p.camH = (p.camH || 0) * 0.8 + 0.2 * p.h * (sky ? 0.83 : 0.32);
         p.camX += (p.x - p.camX) * 0.24;
