@@ -1,0 +1,110 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  ride,
+  skater,
+  obstacles,
+  outcome,
+  rival,
+  clamp,
+  width,
+} from "./sunsetRide.js";
+
+function tick(p, input = {}, frame = 1) {
+  ride(p, { press: {}, ...input }, 1 / 60, frame / 60, () => {});
+}
+function simulate(mode, steer) {
+  const p = skater(0, mode),
+    bot = skater(1, mode);
+  bot.s = 5;
+  for (let frame = 1; frame <= 7300; frame++) {
+    const gate = obstacles.find((g) => g.s > p.s);
+    const seconds = gate ? (gate.s - p.s) / p.v : Infinity;
+    const aim = gate && ["sky", "bounty"].includes(mode) ? gate.x : 0;
+    const jump = steer && seconds < (mode === "sky" ? 1.1 : 0.36);
+    const x = steer
+      ? Math.round(clamp((aim - p.x) * 0.85 - p.vx * 0.075, -1, 1))
+      : 0;
+    tick(p, { x, a: true, b: jump, press: { b: jump && !p.h } }, frame);
+    assert.ok([p.x, p.s, p.v, p.h, p.wing].every(Number.isFinite));
+    if (mode === "rain") rival(bot, frame / 60);
+    const result = outcome(mode, [p, bot], 1, frame / 60);
+    if (result) return { p, result };
+  }
+  assert.fail("Run did not end");
+}
+for (const mode of ["rain", "sky", "bounty", "coast"])
+  test("A controlled run beats holding push in " + mode, () => {
+    const { p, result } = simulate(mode, true);
+    assert.equal(result[0], mode === "rain" ? "First place" : "Run complete");
+    assert.notEqual(simulate(mode, false).result[0], result[0]);
+    if (mode === "sky") assert.equal(p.rings, 8);
+    if (mode === "bounty") assert.equal(p.stars, 24);
+  });
+test("A slide cannot accelerate the launch or pay for jumping out of a carve", () => {
+  const a = skater(0),
+    b = skater(0);
+  for (let i = 0; i < 120; i++) {
+    tick(a, { a: true, xBtn: true });
+    tick(b, { a: true });
+    assert.ok(a.v <= b.v + 0.001);
+  }
+  a.charge = 0.6;
+  tick(a, { press: { b: true } });
+  assert.equal(a.boost, 0);
+  b.charge = 0.6;
+  tick(b);
+  assert.ok(b.boost > 0);
+});
+test("A spill recovers in less than a second at the same spot", () => {
+  const p = skater(0);
+  p.x = width;
+  tick(p);
+  const s = p.s;
+  assert.equal(p.falls, 1);
+  for (let j = 0; j < 50; j++) tick(p);
+  assert.equal(p.fall, 0);
+  assert.equal(p.s, s);
+  assert.equal(p.x, 0);
+});
+test("High Stakes awards the risky lane triple and checks clearance", () => {
+  for (const [x, h, stars, falls] of [
+    [-2.1, 0, 1, 0],
+    [2.1, 0, 0, 1],
+    [2.1, 1, 3, 0],
+  ]) {
+    const p = Object.assign(skater(0, "bounty"), { x, h, s: 153.97 });
+    tick(p);
+    assert.equal(p.stars, stars);
+    assert.equal(p.falls, falls);
+  }
+});
+test("Sky rings use the circular opening and surge spends glide energy", () => {
+  for (const [x, h, rings] of [
+    [2.1, 2.85, 1],
+    [3.8, 1.8, 0],
+    [2.1, 0, 0],
+  ]) {
+    const p = Object.assign(skater(0, "sky"), { x, h, s: 153.97 });
+    tick(p);
+    assert.equal(p.rings, rings);
+  }
+  const p = skater(0, "sky");
+  tick(p, { press: { y: true } });
+  assert.equal(p.meter, 55);
+  tick(p, { press: { b: true }, b: true });
+  for (let j = 0; j < 30; j++) tick(p, { b: true });
+  assert.ok(p.meter < 55 && p.wing > 0.8);
+});
+test("Two riders have a bounded finish window and rewards break equal finish times", () => {
+  const a = skater(0, "bounty"),
+    b = skater(1, "bounty");
+  a.finish = 60;
+  a.stars = 3;
+  b.stars = 6;
+  assert.equal(outcome("bounty", [a, b], 2, 61), undefined);
+  assert.equal(outcome("bounty", [a, b], 2, 72)[0], "Player 1 wins");
+  b.finish = 60;
+  assert.equal(outcome("bounty", [a, b], 2, 60)[0], "Player 2 wins");
+  assert.equal(outcome("rain", [a, b], 2, 60)[0], "Draw");
+});

@@ -1,0 +1,255 @@
+body[data-title="terrace"] {
+  --accent: #83ffec !important;
+  & section {
+    padding: 6vw;
+    background: linear-gradient(
+      95deg,
+      #15143bdb,
+      #24204988 37%,
+      transparent 72%
+    );
+    font-size: 2.35vmin;
+  }
+  & small {
+    color: #9ffbed;
+    letter-spacing: 0.16em;
+  }
+  & h1 {
+    font: italic 11vmin/1 Anton;
+    letter-spacing: -0.015em;
+    text-shadow: 0.04em 0.055em #251948;
+  }
+  & h1 span {
+    display: block;
+    color: #ff865d;
+  }
+  & [data-mode="title"] h1 {
+    font-size: 15vmin;
+    transform: rotate(-5deg);
+    margin: 0.16em 0 0.22em;
+  }
+  & p {
+    max-width: 38ch;
+    margin: 0.6em 0 1.4em;
+    text-shadow: 0 1px 4px #11142c;
+  }
+  & nav {
+    max-width: 46vw;
+  }
+  & button {
+    border: 0;
+    border-radius: 2em;
+    font-weight: bold;
+    background: #252344e8;
+    padding: 0.85em 1.45em;
+  }
+  & button:first-child,
+  & button:hover,
+  & button:focus-visible {
+    background: #ff8054;
+    color: #1c173c;
+  }
+  & button:focus-visible {
+    outline: solid white 2px;
+  }
+  & footer {
+    margin-top: 1.6em;
+    font-size: 0.8em;
+    white-space: pre-line;
+    max-width: 50ch;
+    color: white;
+  }
+  &:not([data-run="park"]) header {
+    padding: 0;
+  }
+  & .run {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    font: bold 2.4vmin DM;
+    text-shadow: 0 0.08em 0.18em #17103399;
+  }
+  & .run > div {
+    position: absolute;
+  }
+  & .clock,
+  & .gap,
+  & .speed {
+    padding: 0.35em 0.72em;
+    background: #161a39cc;
+    border-radius: 1.6em;
+    top: 5%;
+    left: 4%;
+  }
+  & .clock {
+    font: italic 3.5vmin Anton;
+  }
+  & .gap {
+    left: auto;
+    right: 4%;
+    color: #aaffef;
+  }
+  & .speed {
+    top: auto;
+    bottom: 6%;
+    font: italic 4.5vmin Anton;
+    background: transparent;
+    text-shadow: 0 0.075em #202042;
+    padding: 0;
+  }
+  & .progress {
+    top: 8%;
+    left: 28%;
+    width: 42%;
+    height: 0.42em;
+    background: #30294966;
+    border-radius: 1em;
+  }
+  & .progress i {
+    display: block;
+    height: 100%;
+    background: #ff704e;
+    border-radius: inherit;
+  }
+  & .call {
+    bottom: 10%;
+    left: 50%;
+    transform: translateX(-50%) rotate(-4deg);
+    font: italic 4.5vmin Anton;
+    text-transform: uppercase;
+    text-shadow: 0.045em 0.08em #232142;
+  }
+  &[data-split="true"] .progress {
+    top: 17%;
+    width: 90%;
+    left: 5%;
+  }
+}
+body[data-title="terrace"] {
+  & .rideMap {
+    position: absolute;
+    top: 16%;
+    right: 3%;
+    height: 40%;
+    filter: drop-shadow(0 0.2em 0.25em #15204377);
+  }
+  & .speed {
+    font: italic 2.7vmin Anton;
+  }
+  & .speed strong {
+    font: italic 8.1vmin Anton;
+  }
+  & .gap {
+    top: 14%;
+    left: 4%;
+    right: auto;
+    padding: 0.27em 0.55em;
+  }
+  & .progress {
+    top: 6%;
+    left: 56%;
+    width: 40%;
+    height: 0.32em;
+  }
+  & .call {
+    bottom: 6%;
+    font-size: 3.3vmin;
+  }
+  &[data-split="true"] .progress {
+    top: 3%;
+  }
+  &[data-split="true"] .call {
+    bottom: 19%;
+  }
+}
+body[data-title="terrace"] {
+  & .run .progress {
+    background: transparent;
+    top: auto;
+    bottom: 6%;
+    left: auto;
+    right: 4%;
+    width: auto;
+    height: auto;
+    font: italic 3.8vmin Anton;
+  }
+  & .energy {
+    left: 4%;
+    top: 20%;
+    width: 22%;
+    background: #241c43bb;
+    border-radius: 1em;
+    padding: 0.16em;
+  }
+  & .energy i {
+    display: block;
+    height: 0.45em;
+    background: #6dffed;
+    border-radius: inherit;
+  }
+  & [data-mode="runs"] nav {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 0.8em;
+    margin: 1em 0;
+  }
+  & [data-mode="runs"] button {
+    border-radius: 0.5em;
+    text-align: left;
+    font-size: 1.15em;
+    border-left: 0.3em solid #71efd9;
+  }
+  & [data-mode="runs"] button:nth-child(2) {
+    border-color: #ffad41;
+  }
+  & [data-mode="runs"] button:nth-child(3) {
+    border-color: #ffde3c;
+  }
+  & [data-mode="runs"] button:nth-child(4) {
+    border-color: #90cbff;
+  }
+  & [data-mode="runs"] button:nth-child(5) {
+    border-color: #ff7bbb;
+  }
+  & [data-mode="runs"] button:last-child {
+    border: 0;
+    background: transparent;
+  }
+  & [data-mode="runs"] footer {
+    min-height: 4em;
+    font-size: 1em;
+    max-width: 40ch;
+  }
+  @media (max-aspect-ratio: 1/1) {
+    & section {
+      font-size: 3vmin;
+    }
+    & nav {
+      max-width: 87vw;
+    }
+  }
+}
+body[data-title="terrace"] {
+  & .speed,
+  & .call,
+  & .run .progress {
+    text-shadow:
+      0 0.07em #171831,
+      0 0 0.22em #171831;
+    -webkit-text-stroke: 0.07em #171831;
+    paint-order: stroke fill;
+  }
+  &
+    [data-mode="runs"]
+    button[aria-pressed="false"]:not(:hover, :focus-visible) {
+    background: #252344e8;
+    color: white;
+  }
+  & [data-mode="runs"] button[aria-pressed="true"] {
+    background: #ff8054;
+    color: #1c173c;
+  }
+  & footer {
+    line-height: 1.42;
+  }
+}

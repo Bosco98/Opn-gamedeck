@@ -1,3 +1,7 @@
+import { sunset } from "./sunset.js";
+import { runs } from "./sunsetRide.js";
+import "./sunset.css";
+let run = "rain";
 import { events } from "./orchardModes.js";
 let selectedMode = "classic";
 import { calendar, drivers, chassis, routes } from "./festival.js";
@@ -62,6 +66,7 @@ const titles = {
 };
 const request = new URLSearchParams(location.search).get("game");
 const game = Object.hasOwn(titles, request) ? request : "nightshift";
+const skating = game === "terrace";
 const soccer = game === "goldengoal",
   rooftop = soccer || game === "nightshift";
 const lineupProfiles = soccer ? squad : profiles;
@@ -124,7 +129,7 @@ function hud(...parts) {
 }
 function show(mode, title, detail, items) {
   const holdGas =
-    game === "rally" &&
+    (game === "rally" || skating) &&
     ((mode === "pause" && state === "play") ||
       (mode === "play" && state === "pause" && !fresh));
   navigating = false;
@@ -187,6 +192,20 @@ function show(mode, title, detail, items) {
     (mode === "title"
       ? "\nEnter or A for solo   ·   2 or B for two players"
       : "");
+  if (skating) {
+    document.body.dataset.run = run;
+    if (mode === "title" || mode === "pause") {
+      $("small").textContent = "Sunset Lines   /   " + runs[run].name;
+      $("p").textContent = runs[run].rule;
+      if (mode === "title") $("h1").innerHTML = "Sunset <span>Lines</span>";
+    }
+    if (run !== "park")
+      $("footer").textContent =
+        "J / A Push    K / B Jump    L / X Slide    I / Y " +
+        (run === "sky" ? "Surge" : "Flip") +
+        "\nSteer with WASD or arrows · Space Slide · P Pause" +
+        (players === 2 || mode === "title" ? "\nP2   Arrows + 1 2 3 4" : "");
+  }
   if (rooftop && (mode === "title" || mode === "pause")) {
     courtLegend();
     if (soccer && mode === "title")
@@ -375,9 +394,31 @@ function modeMenu() {
     if (id === selectedMode) b.focus();
   });
 }
+function chooseRun() {
+  show("runs", "Choose a ride", "", [
+    ...Object.entries(runs).map(([id, r]) => [
+      r.name,
+      () => {
+        run = id;
+        fresh = false;
+        home();
+      },
+    ]),
+    ["Back", home],
+  ]);
+  $("footer").textContent = runs[run].rule;
+  for (const [i, [id, r]] of Object.entries(runs).entries()) {
+    const b = $("nav").children[i];
+    b.onfocus = b.onpointerenter = () => {
+      $("footer").textContent = r.rule;
+    };
+    b.setAttribute("aria-pressed", id === run);
+    if (id === run) b.focus();
+  }
+}
 function home() {
   previewSlot = 0;
-  if (game === "rally" && !fresh) {
+  if ((game === "rally" || skating) && !fresh) {
     players = 1;
     fresh = true;
     setup();
@@ -386,6 +427,7 @@ function home() {
   show("title", name, goal, [
     ["Solo", () => start(1)],
     ["Two players", () => start(2)],
+    ...(skating ? [["Modes", chooseRun]] : []),
     ...(game === "rally"
       ? [
           ["Modes", modeMenu],
@@ -418,14 +460,19 @@ function setup(racing = false) {
         for (const map of [m.map, m.normalMap, m.roughnessMap])
           if (map) resources.add(map);
       }
-    if (o.isInstancedMesh) o.dispose();
+    if (o.isInstancedMesh || o.isReflector) o.dispose();
+    o.material?.uniforms?.mask?.value?.dispose();
   });
   resources.forEach((r) => r.dispose());
   scene = new T.Scene();
-  step = (rooftop ? court : course)({
+  step = (rooftop ? court : skating && run !== "park" ? sunset : course)({
+    bar,
     scene,
     starters,
-    entry: { ...entry, mode: racing ? selectedMode : "classic" },
+    entry: {
+      ...entry,
+      mode: skating ? run : racing ? selectedMode : "classic",
+    },
     camera,
     players,
     inputs,
@@ -434,6 +481,7 @@ function setup(racing = false) {
     fx,
     game,
   });
+  if (skating && run === "park") bar.innerHTML = "<b></b><b></b><b></b>";
   if (step.race) instruments = orchardHud(bar, step.race, players);
   step(0);
 }
@@ -444,7 +492,7 @@ function start(n) {
     !fresh ||
     (game === "rally" && step.race.mode !== selectedMode)
   ) {
-    if (game === "rally") {
+    if (game === "rally" || skating) {
       held.clear();
       inputs.forEach((input) => Object.assign(input, blank()));
     }
@@ -474,7 +522,7 @@ function onInput(i, event, d = {}) {
     p.y = d.y;
     return;
   }
-  if (game === "rally" && state === "pause") {
+  if ((game === "rally" || skating) && state === "pause") {
     if (event === "buttonUp" && d.button === "a") p.a = false;
     if (event === "move") {
       p.x = d.x;
@@ -482,7 +530,7 @@ function onInput(i, event, d = {}) {
     }
   }
   if (state !== "play") {
-    if (game === "rally" && event === "move") {
+    if ((game === "rally" || skating) && event === "move") {
       const axis = Math.abs(d.y) > Math.abs(d.x) ? d.y : d.x;
       if (!navigating && Math.abs(axis) > 0.55) {
         const buttons = Array.from(panel.querySelectorAll("button"));
@@ -495,11 +543,13 @@ function onInput(i, event, d = {}) {
       return;
     }
     if (event === "buttonDown") {
-      if (game === "rally" && state === "title" && d.button === "y") modeMenu();
+      if (skating && state === "title" && d.button === "y") chooseRun();
+      else if (game === "rally" && state === "title" && d.button === "y")
+        modeMenu();
       else if (game === "rally" && state === "title" && d.button === "x")
         garage();
       else if (
-        game === "rally" &&
+        (game === "rally" || skating) &&
         d.button === "a" &&
         panel.contains(document.activeElement)
       )
@@ -592,7 +642,8 @@ function keyboard(e) {
   if (idx >= 0) {
     e.preventDefault();
     onInput(idx >= 4 && idx < 8 ? 1 : 0, down ? "buttonDown" : "buttonUp", {
-      button: "abxy"[idx % 4],
+      button:
+        skating && run !== "park" && k === "Space" ? "x" : "abxy"[idx % 4],
     });
     return;
   }
@@ -649,7 +700,10 @@ function render(now) {
   }
   const showcase =
     step.preview &&
-    (state === "title" || state === "garage" || state === "events");
+    (state === "title" ||
+      state === "garage" ||
+      state === "events" ||
+      state === "runs");
   if (showcase) step.preview(previewSlot, now * 0.001);
   if (step.view && players === 2 && !showcase) {
     renderer.setScissorTest(true);

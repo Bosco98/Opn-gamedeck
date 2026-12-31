@@ -120,8 +120,24 @@ Use `/studio/?game=nightshift`, or substitute an ID from this table. OpenDeck su
 | nightshift | Night Shift | Get 11 points. Release in the green zone. Cyan attacks right. | Shoot or steal / pass or switch / sprint / spin |
 | rally | Rocket Orchard | Choose from three circuits, eight drivers and three chassis in Garage. Race one to three laps. Draft, drift and collect up to three gadgets. The fast lane reduces grip. | Gas / drift / gadget or bank / brake |
 | timber | Copper Rush | Win the descent. Land a full rotation for extra speed. | Pedal / jump / spin / brake |
-| terrace | Sunset Lines | Bank 3,000 points. Grind the pink rails. Land and wait for the chain to bank. | Push / ollie / kickflip / grind |
+| terrace | Sunset Lines | Race on the coast, glide through rings or skate the boardwalk. | Push / jump / slide / trick or surge |
 | pass | Cloud Passage | Reach the last arch in time. Both riders can extend the clock. | Pedal / jump / tuck / brake |
+
+### Sunset Lines
+
+Choose Modes (Y), then Solo or Two players. For downhill rides steer with the stick or A and D. Hold J (controller A) to push or use Up. Press K (B) to jump. Hold Space or L (X) to slide into a bend. Release after the prompt to gain speed. Press I (Y) early in a jump to flip. Player two uses the arrows and 1, 2, 3, 4. Stay inside the white lines. A fall costs speed and a short recovery.
+
+| Mode | Objective |
+| --- | --- |
+| Rain Chase | Finish ahead of Mika on the wet road. In split screen, race the other player. |
+| Last Light | Finish within 65 seconds. The browser stores the fastest finish. |
+| High Stakes | Collect 12 stars. Take the open lane for one star or jump over the barrier for three. |
+| Cloud Courier | Fly through five rings. Hold Jump to glide or spend 45 energy on a surge with I (Y). Slide into bends or collect rings to recharge. |
+| Boardwalk | On the original trick course, use L (X) to flip and I (Y) to grind. Land and stay on the ground for 2.5 seconds to bank the chain. Aim for 3,000 points. |
+
+In two-player High Stakes and Cloud Courier, both players must finish for the higher collection total to decide the winner. Time breaks a tie. The second player has up to 12 seconds after the first finish, subject to the course time limit.
+
+### Rocket Orchard
 
 In Rocket Orchard, select Modes or press Y on the title screen. Choose a mode, then choose Solo or Two players. Classic keeps the eight-kart race. In Orchard Heist, take red fruit for 10 points or gold trios for 30. Each pickup increases the multiplier up to 5×. Press X (keyboard L or P2 3) to bank and reset the streak. A wall hit or the finish costs all unbanked points. Bank 160 per lap in solo or beat the other player’s total. In Knockout, the last kart drops out whenever the leader reaches a red gate. Two karts race the final sprint. Ghost Run saves the fastest finish on this device for each circuit, lap count, chassis and player slot. Heist and Ghost Run give the second driver 12 seconds after the first finish.
 
