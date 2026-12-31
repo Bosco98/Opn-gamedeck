@@ -118,6 +118,7 @@ export function localControls(game, { onInput, onJoin, onLeave }, playing) {
             "breakwater",
             "fjordrush",
             "nightshift",
+            "goldengoal",
             "splotch",
           ].includes(game)
             ? axis((e.clientY / innerHeight) * 2 - 1)

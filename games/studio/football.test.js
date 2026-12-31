@@ -1,0 +1,110 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { football, line, touch } from "./football.js";
+function setup(players = 1) {
+  const inputs = [0, 1].map(() => ({ x: 0, y: 0, press: {} }));
+  const results = [];
+  const s = football({
+    players,
+    inputs,
+    roster: Array.from({ length: 6 }, () => ({})),
+    fx() {},
+    end(...args) {
+      results.push(args);
+    },
+  });
+  function tick(frames = 1) {
+    for (let i = 0; i < frames; i++) {
+      s.tick(0.05);
+      for (const p of inputs) p.press = {};
+    }
+  }
+  return { s, tick, p: inputs[0], other: inputs[1], results };
+}
+
+test("Golden Goal: aimed pass transfers control and the other player can switch", () => {
+  const { s, p, other, tick } = setup(2);
+  const start = s.control[1];
+  p.y = -1;
+  p.press.b = true;
+  other.press.b = true;
+  tick();
+  assert.equal(s.flight.kind, "pass");
+  assert.equal(s.control[0].profile.name, "LUX");
+  assert.notEqual(s.control[1], start);
+  p.y = 0;
+  tick(10);
+  assert.equal(s.owner, s.control[0]);
+  assert.equal(s.flight, null);
+});
+
+test("Golden Goal: a step over opens a shooting lane, goal resets for opponents", () => {
+  const { s, p, tick } = setup();
+  p.x = 1;
+  p.xBtn = true;
+  tick(8);
+  p.press.y = true;
+  tick(3);
+  p.press.a = p.a = true;
+  tick(11);
+  p.a = false;
+  tick();
+  assert.equal(s.flight.kind, "shot");
+  tick(11);
+  assert.deepEqual(s.score, [1, 0]);
+  assert.equal(s.flight.kind, "net");
+  tick(25);
+  assert.equal(s.owner.team, 1);
+  assert.equal(s.flight, null);
+});
+
+test("Golden Goal: pause cancels a charged strike", () => {
+  const { s, p, tick } = setup();
+  p.press.a = p.a = true;
+  tick(5);
+  assert.ok(s.hold > 0);
+  s.cancelGather();
+  p.a = false;
+  tick();
+  assert.equal(s.flight, null);
+  assert.equal(s.hold, 0);
+});
+
+test("Golden Goal: side boards and high shots rebound, ball inside the posts scores", () => {
+  const { s, tick } = setup(2);
+  s.flight = { kind: "shot", age: 0, bend: 0 };
+  Object.assign(s.ball, { x: 1, z: touch - 0.01, vz: 12, y: 2.5 });
+  tick();
+  assert.ok(s.ball.vz < 0);
+  Object.assign(s.ball, { x: line - 0.01, z: 0, vx: 10, vz: 0, y: 2.6 });
+  tick();
+  assert.ok(s.ball.vx < 0);
+  assert.deepEqual(s.score, [0, 0]);
+  Object.assign(s.ball, { x: line - 0.01, z: 0, vx: 10, y: 0.6 });
+  tick();
+  assert.deepEqual(s.score, [1, 0]);
+});
+
+test("Golden Goal: the first goal in extra time ends a tied match once", () => {
+  const { s, tick, results } = setup();
+  s.clock = 0.01;
+  tick();
+  assert.ok(s.overtime);
+  s.flight = { kind: "shot", age: 0, bend: 0 };
+  Object.assign(s.ball, { x: -line + 0.01, vx: -10 });
+  tick(42);
+  assert.equal(results.length, 1);
+  assert.equal(results[0][0], "Blaze win");
+});
+
+test("Golden Goal: time limit and score limit both end matches", () => {
+  const { s, tick, results } = setup(2);
+  s.score[0] = 2;
+  s.clock = 0.01;
+  tick();
+  assert.equal(results[0][0], "Volt win");
+  const match = setup();
+  match.tick(2400);
+  assert.equal(match.s.score[1], 3);
+  assert.equal(match.results.length, 1);
+});

@@ -110,6 +110,7 @@ if __name__ == "__main__":
             "fjordrush",
             "splotch",
             "nightshift",
+            "goldengoal",
             "terrace",
             "rally",
             "pass",

@@ -1,3 +1,5 @@
+import { football } from "./football.js";
+import { footballMesh, pitchCamera } from "./pitch.js";
 import { cadence } from "./stride.js";
 import { broadcast } from "./broadcast.js";
 import { director } from "./director.js";
@@ -8,6 +10,7 @@ import * as T from "three";
 import { colors, dark, ink } from "./palette.js";
 const numbers = [7, 13, 21, 4, 18, 30];
 export function court(options) {
+  const soccer = options.game === "goldengoal";
   const { scene, camera, players, hud } = options;
   const {
     follow,
@@ -22,7 +25,7 @@ export function court(options) {
     mapped,
     paint,
     orb,
-  } = arena(scene);
+  } = arena(scene, soccer);
   const roster = numbers.map((num, i) => {
     const team = +(i >= 3),
       slot = i % 3;
@@ -104,56 +107,59 @@ export function court(options) {
     };
   });
   const ball = group(scene);
-  piece(ball, "#ff790a", 0, 0, 0, 0.402, 0.402, 0.402, orb);
-  piece(
-    ball,
-    new T.MeshBasicMaterial({ color: 0x241328, side: T.BackSide }),
-    0,
-    0,
-    0,
-    0.444,
-    0.444,
-    0.444,
-    orb,
-  );
-  const seam = new T.TorusGeometry(0.2, 0.009, 5, 28);
-  for (let i = 0; i < 3; i++) {
-    const line = piece(ball, "#2b1211", 0, 0, 0, 1, 1, 1, seam);
-    if (i === 1) line.rotation.y = Math.PI / 2;
-    if (i === 2) line.rotation.x = Math.PI / 2;
-  }
-  // Curved leather panel seams sit just above the sphere.
-  for (const side of [-1, 1]) {
-    const path = [];
-    for (let i = 0; i < 48; i++) {
-      const a = (i * Math.PI) / 24,
-        x = side * (0.44 + 0.28 * Math.cos(2 * a)),
-        r = Math.sqrt(1 - x * x);
-      path.push(
-        new T.Vector3(x, r * Math.cos(a), r * Math.sin(a)).multiplyScalar(
-          0.201,
-        ),
-      );
-    }
-    const seamCurve = new T.CatmullRomCurve3(path, true);
+  if (soccer) footballMesh(ball, piece);
+  else {
+    piece(ball, "#ff790a", 0, 0, 0, 0.402, 0.402, 0.402, orb);
     piece(
       ball,
-      "#401922",
+      new T.MeshBasicMaterial({ color: 0x241328, side: T.BackSide }),
       0,
       0,
       0,
-      1,
-      1,
-      1,
-      new T.TubeGeometry(seamCurve, 48, 0.006, 4, true),
+      0.444,
+      0.444,
+      0.444,
+      orb,
     );
+    const seam = new T.TorusGeometry(0.2, 0.009, 5, 28);
+    for (let i = 0; i < 3; i++) {
+      const line = piece(ball, "#2b1211", 0, 0, 0, 1, 1, 1, seam);
+      if (i === 1) line.rotation.y = Math.PI / 2;
+      if (i === 2) line.rotation.x = Math.PI / 2;
+    }
+    // Curved leather panel seams sit just above the sphere.
+    for (const side of [-1, 1]) {
+      const path = [];
+      for (let i = 0; i < 48; i++) {
+        const a = (i * Math.PI) / 24,
+          x = side * (0.44 + 0.28 * Math.cos(2 * a)),
+          r = Math.sqrt(1 - x * x);
+        path.push(
+          new T.Vector3(x, r * Math.cos(a), r * Math.sin(a)).multiplyScalar(
+            0.201,
+          ),
+        );
+      }
+      const seamCurve = new T.CatmullRomCurve3(path, true);
+      piece(
+        ball,
+        "#401922",
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        new T.TubeGeometry(seamCurve, 48, 0.006, 4, true),
+      );
+    }
   }
   for (const parent of [...roster.map((p) => p.body), ball])
     parent.traverse((o) => {
       if (o.isMesh) o.castShadow = true;
     });
   const ballShade = shadow(0.29);
-  const film = director(camera, players),
+  const film = soccer ? pitchCamera(camera) : director(camera, players),
     draw = broadcast(camera, players);
   const landing = piece(
     scene,
@@ -171,13 +177,22 @@ export function court(options) {
     const lead = t * 3;
     [roster[lead], roster[id]] = [roster[id], roster[lead]];
   }
-  const s = match({ ...options, roster, tipOff: true });
+  const s = soccer
+    ? football({ ...options, roster })
+    : match({ ...options, roster, tipOff: true });
   function pose(p, dt) {
     const owner = p === s.owner,
       speed = Math.hypot(p.vx, p.vz),
       running = Math.min(1, speed / 4);
-    const shooting = !!((owner && s.hold) || p.follow);
+    const shooting = !soccer && !!((owner && s.hold) || p.follow);
     const target = owner && !s.tip ? hoop(p.team) : s.ball;
+    if (soccer) {
+      const scored = s.flight?.kind === "net" && s.flight.team === p.team;
+      p.cheer = scored
+        ? Math.sin(Math.PI * Math.min(1, s.flight.age / 0.34) * 0.5)
+        : 0;
+    }
+    if (soccer) p.windup = owner ? Math.min(1, s.hold / 0.5) : 0;
     p.gatherTime = owner ? s.hold : 0;
     p.marking =
       !owner &&
@@ -190,10 +205,15 @@ export function court(options) {
       14,
       dt,
     );
-    const facing =
-      running > 0.2 && !shooting && !p.block && !p.marking
-        ? Math.atan2(p.vx, p.vz)
-        : Math.atan2(target.x - p.x, target.z - p.z);
+    const facing = p.cheer
+      ? 0
+      : soccer && p.kick
+        ? p.aim
+        : soccer && owner && (running < 0.2 || s.hold)
+          ? (sign(p.team) * Math.PI) / 2
+          : running > 0.2 && !shooting && !p.block && !p.marking
+            ? Math.atan2(p.vx, p.vz)
+            : Math.atan2(target.x - p.x, target.z - p.z);
     const delta = facing - p.yaw;
     p.yaw +=
       p.spin && p.move === "spin"
@@ -203,16 +223,18 @@ export function court(options) {
     p.body.rotation.y = p.yaw;
     p.phase += dt * cadence(speed);
     const lift = p.dunk ? 1.19 : p.layup ? 0.88 : 0.68;
-    const jump = p.block
-      ? 0.84 * Math.sin((Math.PI * p.block) / 0.56)
-      : p.hop
-        ? 0.69 * Math.sin((Math.PI * p.hop) / 0.45)
-        : p.follow
-          ? lift * Math.sin(((Math.PI / 2) * p.follow) / 0.42)
-          : shooting
-            ? lift *
-              Math.sin((Math.PI / 2) * clamp((s.hold - 0.275) / 0.305, 0, 1))
-            : 0;
+    const jump = p.cheer
+      ? 0.28 * Math.max(0, Math.sin((Math.PI * s.flight.age) / 0.57))
+      : p.block
+        ? 0.84 * Math.sin((Math.PI * p.block) / 0.56)
+        : p.hop
+          ? 0.69 * Math.sin((Math.PI * p.hop) / 0.45)
+          : p.follow
+            ? lift * Math.sin(((Math.PI / 2) * p.follow) / 0.42)
+            : shooting
+              ? lift *
+                Math.sin((Math.PI / 2) * clamp((s.hold - 0.275) / 0.305, 0, 1))
+              : 0;
     p.body.position.set(p.x, jump, p.z);
     p.shade.position.set(p.x, 0.016, p.z);
     p.ring.position.set(p.x, 0.045, p.z);
@@ -223,13 +245,13 @@ export function court(options) {
       p,
       running,
       jump,
-      owner && !s.flight && !s.tip,
+      !soccer && owner && !s.flight && !s.tip,
       shooting,
       p.follow ? Math.min(1, (0.42 - p.follow) * 7) : 0,
       p.team !== s.owner.team,
       s.time,
     );
-    if (owner && !s.flight && !s.tip) {
+    if (!soccer && owner && !s.flight && !s.tip) {
       ball.position
         .copy(local)
         .applyQuaternion(p.body.quaternion)
@@ -244,17 +266,39 @@ export function court(options) {
   const step = (dt) => {
     s.tick(dt);
     roster.forEach((p) => pose(p, dt));
+    if (soccer) {
+      ball.rotation.z -= (s.ball.x - ball.position.x) / 0.22;
+      ball.rotation.x += (s.ball.z - ball.position.z) / 0.22;
+    }
     ball.position.copy(s.ball);
-    ball.rotation.z -= dt * (s.flight ? 10 : 4) * sign(s.owner.team);
+    if (!soccer)
+      ball.rotation.z -= dt * (s.flight ? 10 : 4) * sign(s.owner.team);
     ballShade.position.set(s.ball.x, 0.03, s.ball.z);
     for (const [i, net] of (nets || []).entries()) {
+      if (soccer) {
+        const t =
+          s.flight?.kind === "net" && i === +(s.ball.x > 0) ? s.flight.age : 0;
+        const attr = net.geometry.attributes.position;
+        for (let j = 0; j < attr.count; j++) {
+          attr.setZ(
+            j,
+            0.42 *
+              Math.sin(15 * t) *
+              Math.exp(-4 * t) *
+              Math.cos(Math.PI * attr.getX(j)) *
+              Math.cos(Math.PI * attr.getY(j)),
+          );
+        }
+        attr.needsUpdate = true;
+        continue;
+      }
       const u = s.flight?.kind === "net" && s.owner.team !== i ? s.flight.t : 0;
       const tension = Math.sin(Math.PI * u) * Math.exp(-1.8 * u);
       net.scale.y = 1 + tension * 0.86;
       net.position.y = 2.68 - 0.27 * (net.scale.y - 1);
       net.rotation.z = tension * sign(i) * 0.29;
     }
-    landing.visible = s.flight?.kind === "loose";
+    landing.visible = !soccer && s.flight?.kind === "loose";
     if (landing.visible)
       landing.position.set(s.flight.target.x, 0.045, s.flight.target.z);
     puddles.update(dt, roster);
@@ -287,6 +331,10 @@ export function court(options) {
         vx: 0,
         vz: 0,
         guardBlend: 0,
+        cheer: 0,
+        windup: 0,
+        kick: 0,
+        cut: 0,
         spin: 0,
         reach: 0,
         block: 0,
@@ -295,13 +343,16 @@ export function court(options) {
       },
       0,
       0,
-      true,
+      !soccer,
       false,
       0,
       false,
       time,
     );
-    ball.position.copy(socket).applyQuaternion(p.body.quaternion);
+    if (soccer) {
+      ball.position.set(0.5, 0.22, 0.42);
+      ball.rotation.y = time * 0.4;
+    } else ball.position.copy(socket).applyQuaternion(p.body.quaternion);
     ballShade.position.set(ball.position.x, 0.03, ball.position.z);
     camera.fov = 37;
     const portrait = camera.aspect <= 1.2;

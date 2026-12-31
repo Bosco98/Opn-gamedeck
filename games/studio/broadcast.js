@@ -164,6 +164,12 @@ export function broadcast(camera, players) {
         }
         ctx.globalAlpha = 1;
       }
+      if (s.football && p.pressure > 0.08) {
+        const size = Math.min(1, p.pressure / 0.39);
+        plate(x, y - 13, 64, 17, ink);
+        text("TACKLE", x, y - 13, 11, gold);
+        stroke(x - 30, y - 4, x - 30 + 60 * size, y - 4, 3, gold);
+      }
       if ((!active && p !== s.owner) || (p === s.owner && (s.hold || p.follow)))
         continue;
       const px = clamp(x, 45, w - 45),
@@ -182,7 +188,7 @@ export function broadcast(camera, players) {
           "#525d55",
         );
     }
-    if (s.hold) meter(s.owner, s);
+    if (s.hold && (!s.football || s.owner.team < players)) meter(s.owner, s);
     const mid = w / 2;
     const clock = Math.ceil(s.clock);
     for (const t of [0, 1]) {
@@ -196,9 +202,25 @@ export function broadcast(camera, players) {
       if (active) stroke(x - 68, 59, x + 68, 59, 3, teamColors[t]);
     }
     plate(mid, 35, 86, 44, ivory);
-    text(clock, mid, 34, 27, clock <= 4 ? "#b82612" : ink);
+    text(
+      s.football
+        ? s.overtime
+          ? "OT"
+          : Math.floor(clock / 60) + ":" + String(clock % 60).padStart(2, "0")
+        : clock,
+      mid,
+      34,
+      27,
+      clock <= 4 ? "#b82612" : ink,
+    );
     plate(mid, 65, 74, 18, ink);
-    text("FIRST TO 11", mid, 65, 11, ivory);
+    text(
+      s.football ? (s.overtime ? "NEXT GOAL" : "FIRST TO 3") : "FIRST TO 11",
+      mid,
+      65,
+      11,
+      ivory,
+    );
     if (s.tip) {
       const ready = Math.abs(s.time - 1.1) < 0.16;
       plate(mid, h - 36, players === 2 ? 355 : 277, 39, ink);
@@ -214,8 +236,11 @@ export function broadcast(camera, players) {
       return;
     }
     if (s.time > 1.25 && s.time < 4.5 && s.ttl <= 0 && !s.hold && !flight) {
-      const hint =
-        s.owner.team === 0
+      const hint = s.football
+        ? s.owner.team === 0
+          ? "HOLD SHOOT   /   RELEASE IN GREEN"
+          : "TACKLE   /   WIN THE BALL"
+        : s.owner.team === 0
           ? "TRICK  +  SIDE   /   CROSSOVER"
           : "TRICK   /   BLOCK";
       plate(mid, h - 29, 228, 28, ink);

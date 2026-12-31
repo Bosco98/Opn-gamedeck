@@ -1,3 +1,4 @@
+import { goalFrame, turf } from "./pitch.js";
 import { water } from "./water.js";
 import { wear } from "./wear.js";
 import { sunlight } from "./dusk.js";
@@ -177,7 +178,7 @@ function surface(random) {
   });
 }
 
-export function arena(scene) {
+export function arena(scene, soccer = false) {
   let seed = 1024;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const illuminate = sunlight(scene, "nightshift");
@@ -222,7 +223,7 @@ export function arena(scene) {
   const floor = piece(
     scene,
     new T.MeshStandardMaterial({
-      map: surface(random),
+      map: soccer ? turf(paint, random) : surface(random),
       roughness: 0.68,
       metalness: 0.07,
     }),
@@ -330,6 +331,10 @@ export function arena(scene) {
     block(steel, side * 8, 4.2, -7, 3, 0.55, 0.28);
     for (let j = -3; j <= 3; j++)
       block(chalk, side * 8 + j * 0.4, 4.2, -6.85, 0.32, 0.36, 0.06);
+    if (soccer) {
+      nets.push(goalFrame(side, block, piece, scene, paint));
+      continue;
+    }
     block(steel, side * 11.48, 1.57, 0, 0.21, 3.14, 0.21);
     block(dark[edge], side * 11.48, 0.86, 0, 0.48, 1.72, 0.54);
     block(steel, side * 10.85, 3.1, 0, 1.34, 0.18, 0.18);
@@ -425,7 +430,17 @@ export function arena(scene) {
   }
   // Painted kickboards and wire end fences.
   block(steel, 0, 0.48, -7, 24, 0.98, 0.2);
-  piece(scene, mapped(mural(random)), 0, 0.48, -6.88, 24, 0.96, 1, plane);
+  piece(
+    scene,
+    mapped(mural(random, soccer)),
+    0,
+    0.48,
+    -6.88,
+    24,
+    0.96,
+    1,
+    plane,
+  );
   const links = mapped(
     paint(512, 128, (c, w, h) => {
       c.strokeStyle = "#68648f";
@@ -640,34 +655,34 @@ export function arena(scene) {
 }
 
 // A continuous spray-painted ribbon, with the same team hues as the keys.
-function mural(random) {
+function mural(random, soccer) {
   return paint(3600, 144, (c, w, h) => {
     c.fillStyle = "#100e24";
     c.fillRect(0, 0, w, h);
     c.textAlign = "center";
     c.font = "italic 900 76px sans-serif";
-    ["VOLT", "FLY HIGH", "NIGHT SHIFT", "RISE UP", "BLAZE"].forEach(
-      (word, i) => {
-        c.save();
-        c.translate(360 + i * 720, 72);
-        c.fillStyle = ["#113453", "#202049", "#381d47", "#372047", "#52203c"][
-          i
-        ];
-        c.fillRect(-356, -65, 712, 130);
-        c.fillStyle = "#090c2780";
-        for (let j = -350; j < 355; j += 18) c.fillRect(j, -64, 4, 128);
-        c.fillStyle = ["#68efbe", "#8786c5", "#ffbb76", "#b485b2", "#ff7045"][
-          i
-        ];
-        c.fillText(word, 0, 26);
-        for (const s of [-1, 1]) {
-          c.scale(s, 1);
-          for (let j = 0; j < 3; j++)
-            c.fillRect(283, 11 * j - 18, 60 - j * 15, 6);
-        }
-        c.restore();
-      },
-    );
+    [
+      "VOLT",
+      "FLY HIGH",
+      soccer ? "GOLDEN GOAL" : "NIGHT SHIFT",
+      "RISE UP",
+      "BLAZE",
+    ].forEach((word, i) => {
+      c.save();
+      c.translate(360 + i * 720, 72);
+      c.fillStyle = ["#113453", "#202049", "#381d47", "#372047", "#52203c"][i];
+      c.fillRect(-356, -65, 712, 130);
+      c.fillStyle = "#090c2780";
+      for (let j = -350; j < 355; j += 18) c.fillRect(j, -64, 4, 128);
+      c.fillStyle = ["#68efbe", "#8786c5", "#ffbb76", "#b485b2", "#ff7045"][i];
+      c.fillText(word, 0, 26);
+      for (const s of [-1, 1]) {
+        c.scale(s, 1);
+        for (let j = 0; j < 3; j++)
+          c.fillRect(283, 11 * j - 18, 60 - j * 15, 6);
+      }
+      c.restore();
+    });
     for (let i = 0; i < 2000; i++) {
       c.fillStyle = "#0d082b42";
       c.fillRect(random() * w, random() * h, 1 + random() * 6, 2);

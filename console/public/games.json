@@ -97,6 +97,15 @@
       "maxPlayers": 2
     },
     {
+      "id": "goldengoal",
+      "title": "Golden Goal",
+      "tagline": "Street football · Rooftop 3v3",
+      "cover": "covers/goldengoal.webp",
+      "url": "games/studio/index.html?game=goldengoal",
+      "profile": "classic",
+      "maxPlayers": 2
+    },
+    {
       "id": "rally",
       "title": "Rocket Orchard",
       "tagline": "Drift racing · Six karts and power-ups",

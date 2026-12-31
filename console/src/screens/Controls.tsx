@@ -16,6 +16,11 @@ const controls: Record<string, string[]> = {
     "Use the stick to move. A, B, X and Y control shoot / steal, pass / switch, sprint, trick. Start pauses.",
     "Left click for shoot / steal and right click for pass / switch.",
   ],
+  goldengoal: [
+    "WASD to move. J to shoot or tackle, K to pass or switch, L to sprint and I to step over. P pauses. Player two uses arrows and 1–4.",
+    "Move with the stick. Hold A and release in green to shoot. Tap A to tackle. B passes or switches, X sprints and Y steps over.",
+    "Move the mouse to steer. Left click to shoot or tackle. Right click to pass or switch.",
+  ],
   rally: [
     "WASD moves. J, K, L and I control gas, drift, gadget, brake. P pauses. Player two uses arrows and 1\u20134.",
     "Use the stick to move. A, B, X and Y control gas, drift, gadget, brake. Start pauses.",

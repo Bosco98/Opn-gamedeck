@@ -776,6 +776,17 @@ export function athlete(body, index, jersey, trim, label) {
                 pole.lerp(axis.set(s * 0.58, -0.45, -1), guard);
               }
             }
+            if (p.cheer) {
+              target.lerp(
+                axis.set(
+                  s * 0.75,
+                  origin.y + 0.54 + 0.08 * sin(time * 12),
+                  0.19,
+                ),
+                p.cheer,
+              );
+              end.rotation.x -= p.cheer * 1.65;
+            }
             axis.subVectors(target, origin).clampLength(0, len * 2);
             target.copy(origin).add(axis);
           } else {
@@ -825,6 +836,22 @@ export function athlete(body, index, jersey, trim, label) {
               s * (0.245 - 0.14 * drive + cut * 0.27),
               0,
             );
+            if (p.windup && s > 0) {
+              target.lerp(axis.set(0.16, 0.36, -0.63), p.windup);
+              end.rotation.x += 0.81 * p.windup;
+            }
+            if (p.kick > 0 && s > 0) {
+              const swing = sin((PI * p.kick) / 0.32);
+              target.lerp(axis.set(0.14, 0.62, 0.76), swing);
+              end.rotation.x += 0.38 * swing;
+            }
+            if (p.cut > 0 && s < 0) {
+              const t = p.cut / 0.29;
+              target.lerp(
+                axis.set(0.43 * cos(t * PI), 0.35, 0.59),
+                sin(t * PI),
+              );
+            }
             pole.set(s * (0.421 - 0.26 * drive + cut * 0.249), 0, 1);
           }
           axis.subVectors(target, origin);
@@ -920,6 +947,11 @@ export function athlete(body, index, jersey, trim, label) {
         ? -0.154 * side + 0.19 * cut * hand
         : 0.044 * stride - 0.043 * idle,
     );
+    if (p.windup || p.kick) {
+      chest.rotation.y +=
+        (p.windup || 0) * 0.42 - 0.34 * sin((PI * p.kick) / 0.32);
+      chest.rotation.z += 0.16 * (p.windup || 0);
+    }
     head.rotation.set(
       -chest.rotation.x - (shooting ? 0.291 : 0.078),
       -0.77 * chest.rotation.y,

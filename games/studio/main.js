@@ -1,3 +1,4 @@
+import { squad } from "./football.js";
 import * as T from "three";
 import { connect } from "../runtime.js";
 import { course } from "./course.js";
@@ -6,6 +7,13 @@ import { court } from "./court.js";
 import "./style.css";
 
 const titles = {
+  goldengoal: [
+    "Golden Goal",
+    "Pier 36   /   3v3 street football",
+    "#ffb44c",
+    "First to 3 or lead after 2 minutes. Aim up or down. Release in green for a clean strike. Ties go to sudden death.",
+    "Shoot or tackle · Pass or switch · Sprint · Step over",
+  ],
   nightshift: [
     "Night Shift",
     "Pier 36   /   Rooftop 3 on 3",
@@ -44,9 +52,12 @@ const titles = {
 };
 const request = new URLSearchParams(location.search).get("game");
 const game = Object.hasOwn(titles, request) ? request : "nightshift";
+const soccer = game === "goldengoal",
+  rooftop = soccer || game === "nightshift";
+const lineupProfiles = soccer ? squad : profiles;
 const [name, tag, color, goal, keys] = titles[game];
 document.title = name;
-document.body.dataset.title = game;
+document.body.dataset.title = rooftop ? "nightshift" : game;
 document.body.style.setProperty("--accent", color);
 const $ = (s) => document.querySelector(s);
 const panel = $("section"),
@@ -127,12 +138,12 @@ function show(mode, title, detail, items) {
     (mode === "title"
       ? "\nEnter or A for solo   ·   2 or B for two players"
       : "");
-  if (game === "nightshift" && (mode === "title" || mode === "pause")) {
+  if (rooftop && (mode === "title" || mode === "pause")) {
     courtLegend();
     if (mode === "title") {
       const word = document.createElement("span");
-      word.textContent = "Shift";
-      $("h1").replaceChildren("Night ", word);
+      word.textContent = name.split(" ")[1];
+      $("h1").replaceChildren(name.split(" ")[0] + " ", word);
     }
   }
 }
@@ -141,10 +152,10 @@ function courtLegend() {
   footer.replaceChildren();
   for (const [key, label] of [
     ["WASD", "Move"],
-    ["J", "Shoot"],
-    ["K", "Pass"],
+    ["J", soccer ? "Shoot / Tackle" : "Shoot"],
+    ["K", soccer ? "Pass / Switch" : "Pass"],
     ["L", "Sprint"],
-    ["I", "Trick"],
+    ["I", soccer ? "Step over" : "Trick"],
     ["P", "Pause"],
   ]) {
     const item = document.createElement("span"),
@@ -170,7 +181,7 @@ function lineup(id) {
   portrait = id;
   fresh = false;
   const t = Number(id >= 3),
-    p = profiles[id];
+    p = lineupProfiles[id];
   show("lineup", p.name, p.signature + "  /  " + p.description, [
     [
       "Start " + p.name,
@@ -183,7 +194,8 @@ function lineup(id) {
     ["Back", home],
   ]);
   $("small").textContent =
-    (t ? "Blaze" : "Volt") + "   /   Starting ball handler";
+    (t ? "Blaze" : "Volt") +
+    (soccer ? "   /   Kickoff" : "   /   Starting ball handler");
   const grid = document.createElement("div");
   grid.className = "ratings";
   for (const key of ["speed", "handle", "shot", "finish", "defense"]) {
@@ -195,7 +207,7 @@ function lineup(id) {
     grid.append(row);
   }
   const choices = document.createElement("aside");
-  for (const [i, player] of profiles.entries()) {
+  for (const [i, player] of lineupProfiles.entries()) {
     const choice = document.createElement("button");
     choice.textContent = player.name;
     choice.setAttribute("aria-pressed", String(id === i));
@@ -204,8 +216,9 @@ function lineup(id) {
   }
   grid.append(choices);
   $("nav").before(grid);
-  $("footer").textContent =
-    "Trick + sideways   /   Crossover     •     Back   /   Behind the back\nForward   /   Through the legs     •     Neutral   /   Spin";
+  $("footer").textContent = soccer
+    ? "Move to aim a pass. Step over to dodge a tackle.\nPress Switch to take the nearest teammate."
+    : "Trick + sideways   /   Crossover     •     Back   /   Behind the back\nForward   /   Through the legs     •     Neutral   /   Spin";
 }
 function home() {
   show("title", name, goal, [
@@ -241,7 +254,7 @@ function setup() {
   });
   resources.forEach((r) => r.dispose());
   scene = new T.Scene();
-  step = (game === "nightshift" ? court : course)({
+  step = (rooftop ? court : course)({
     scene,
     starters,
     camera,
@@ -259,7 +272,7 @@ function start(n) {
     players = n;
     setup();
   }
-  document.body.dataset.split = String(n === 2 && game !== "nightshift");
+  document.body.dataset.split = String(n === 2 && !rooftop);
   fresh = false;
   play();
   fx(430);
