@@ -58,7 +58,8 @@ test("A slide cannot accelerate the launch or pay for jumping out of a carve", (
 });
 test("A spill recovers in less than a second at the same spot", () => {
   const p = skater(0);
-  p.x = width;
+  p.x = obstacles[0].x;
+  p.s = obstacles[0].s - 0.05;
   tick(p);
   const s = p.s;
   assert.equal(p.falls, 1);
@@ -117,4 +118,25 @@ test("A launch kickflip cannot skip the acceleration phase", () => {
   }
   assert.equal(rider.score, 120);
   assert.ok(rider.v < 20);
+});
+
+test("An edge clip keeps momentum and steering on both sides", () => {
+  for (const side of [-1, 1]) {
+    const p = skater(0);
+    p.x = side * (width - 0.23);
+    p.vx = side * 5;
+    p.v = 28;
+    tick(p, { a: true });
+    assert.ok(p.scrape > 0 && !p.fall && p.safe <= 0);
+    assert.ok(p.v > 25 && p.x * side > 5);
+    for (let i = 0; i < 15; i++) tick(p, { a: true, x: -side });
+    assert.ok(p.s > 5 && side * p.x < 4.6 && !p.falls);
+  }
+});
+test("Sustained rail contact slows the rider without a forced stop", () => {
+  const p = skater(0);
+  p.v = 29;
+  p.x = width;
+  for (let i = 0; i < 90; i++) tick(p, { a: true, x: 1 });
+  assert.ok(!p.falls && p.v > 10 && p.v < 20 && p.s > 20);
 });

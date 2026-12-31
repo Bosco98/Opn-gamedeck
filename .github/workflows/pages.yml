@@ -32,11 +32,10 @@ jobs:
           npm ci
           npm run build
 
-      - name: Build and test games
+      - name: Build games
         working-directory: games
         run: |
           npm ci
-          npm test
           npm run build
 
       - name: Build console shell

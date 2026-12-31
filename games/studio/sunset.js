@@ -306,7 +306,7 @@ export function sunset({
         p.camV += (p.v - p.camV) * 0.07;
         p.bank += (-p.turn * (0.093 + 0.09 * p.slide) - p.bank) * 0.105;
         p.marks = p.marks.filter((m) => t - m[3] < 0.29);
-        if (p.slide > 0.36 && !p.h && !p.fall)
+        if ((p.slide > 0.36 || p.scrape) && !p.h && !p.fall)
           for (const side of [-1, 1])
             p.marks.push([
               cx(p.s) + p.x + side * (0.1 + 0.24 * Math.sin(t * 37) ** 2),
@@ -336,7 +336,7 @@ export function sunset({
             : bounty
               ? p.stars + " / 12 stars"
               : mode === "coast"
-                ? Math.max(0, 65 - t).toFixed(1) + " s left"
+                ? Math.max(0, 60 - t).toFixed(1) + " s left"
                 : !lead
                   ? "Side by side"
                   : (players === 1 ? "Mika  " : "P" + (2 - i) + "  ") +
@@ -367,23 +367,27 @@ export function sunset({
         ? "Finish"
         : p.fall
           ? p.message
-          : Math.abs(p.x) > 4.45
-            ? "Edge!"
-            : p.charge > 0.26
-              ? "Release slide"
-              : p.ttl > 0
-                ? p.message
-                : p.slide > 0.5
-                  ? "Slide"
-                  : p.wing > 0.1
-                    ? "Glide"
-                    : p.h
-                      ? p.flip
-                        ? "Kickflip"
-                        : "Ollie"
-                      : near
-                        ? (sky ? "Hold " : "Jump  ·  ") + key("K", "2") + " / B"
-                        : coach;
+          : p.scrape
+            ? "Scrape"
+            : Math.abs(p.x) > 4.45
+              ? "Edge!"
+              : p.charge > 0.26
+                ? "Release slide"
+                : p.ttl > 0
+                  ? p.message
+                  : p.slide > 0.5
+                    ? "Slide"
+                    : p.wing > 0.1
+                      ? "Glide"
+                      : p.h
+                        ? p.flip
+                          ? "Kickflip"
+                          : "Ollie"
+                        : near
+                          ? (sky ? "Hold " : "Jump  ·  ") +
+                            key("K", "2") +
+                            " / B"
+                          : coach;
     });
     view(0);
     const result = outcome(mode, riders, players, t);

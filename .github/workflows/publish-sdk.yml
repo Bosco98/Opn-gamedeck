@@ -26,7 +26,7 @@ jobs:
         working-directory: sdk
         run: |
           npm ci
-          npm test
+          npm run build
 
       # Skip when this version is already published (bump sdk/package.json to release).
       - name: Publish

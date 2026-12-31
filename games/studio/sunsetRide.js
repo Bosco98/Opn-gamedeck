@@ -15,7 +15,7 @@ export const runs = {
   },
   coast: {
     name: "Last Light",
-    rule: "Reach the lighthouse in 65 seconds. Cut through bends and land kickflips for speed. Beat your best time.",
+    rule: "Reach the lighthouse in 60 seconds. Cut through bends and land kickflips for speed. Beat your best time.",
   },
   bounty: {
     name: "High Stakes",
@@ -60,6 +60,7 @@ export function skater(i, mode = "rain") {
     wing: 0,
     fall: 0,
     falls: 0,
+    scrape: 0,
     gas: false,
     score: 0,
     meter: mode === "sky" ? 100 : 0,
@@ -122,15 +123,18 @@ export function ride(p, input, dt, t, notify) {
     tell("Surge", 820);
   }
   const brake = input.y > 0.5;
-  const cruise = p.gas ? 26 : 15;
+  const fast = p.mode === "rain" || p.mode === "coast";
+  const cruise = p.gas ? (fast ? 30 : 26) : fast ? 19 : 15;
   // On a fast bend, sliding trades some speed for grip. A clean release restores it.
   const scrub = clamp((Math.abs(k) * p.v - 0.13) * 14, 0, 4);
   const target = brake
     ? 7
     : p.boost
-      ? 34
+      ? fast
+        ? 38
+        : 34
       : sliding
-        ? Math.min(cruise, carve ? 24 : 18)
+        ? Math.min(cruise, fast ? (carve ? cruise : 27) : carve ? 24 : 18)
         : cruise - scrub;
   // Carve and flip boosts help carry speed. Limit the impulse at launch.
   p.v = approach(
@@ -143,11 +147,18 @@ export function ride(p, input, dt, t, notify) {
         : target < p.v
           ? 0.52
           : p.v < 11
-            ? 0.126
-            : 0.225,
+            ? fast
+              ? 0.154
+              : 0.126
+            : fast
+              ? 0.26
+              : 0.225,
   );
   const outward =
-    -k * p.v * p.v * (p.mode === "rain" ? 0.245 : 0.21) * (1 - p.slide * 0.74);
+    -k *
+    Math.min(p.v, 26) ** 2 *
+    (p.mode === "rain" ? 0.245 : 0.21) *
+    (1 - p.slide * 0.74);
   p.vx = approach(
     p.vx,
     p.turn * (down ? 7.5 : 5.9) + outward,
@@ -203,9 +214,20 @@ export function ride(p, input, dt, t, notify) {
         0;
     tell(msg, 95);
   };
-  if (!p.h && Math.abs(p.x) > width - 0.22 && p.safe <= 0) {
-    crash("Over the line");
-    return;
+  // A glancing touch sheds lateral momentum. Riding the rail costs speed
+  // continuously, without locking steering or granting barrier immunity.
+  p.scrape = Math.max(0, p.scrape - dt);
+  const edge = width - 0.22;
+  if (!p.h && Math.abs(p.x) >= edge) {
+    const side = Math.sign(p.x);
+    if (!p.scrape) {
+      p.v *= 1 - Math.min(0.08, Math.max(0, side * p.vx) * 0.01);
+      notify(165);
+    }
+    p.scrape = 0.24;
+    p.x = side * edge;
+    p.vx = side * Math.min(side * p.vx, -0.85);
+    if (p.v > 11) p.v = approach(p.v, 11, 1.35);
   }
   p.x = clamp(p.x, -width, width);
   for (const gate of obstacles) {
@@ -252,7 +274,7 @@ export function rival(p, t) {
   p.turn = clamp((x - p.x) * 0.65, -1, 1);
   p.x += (p.turn * 5) / 60;
   p.gas = true;
-  p.v = 7 + 16.85 * (1 - Math.exp(-t * 0.183)) + Math.sin(t * 0.85) * 0.94;
+  p.v = 7 + 20.2 * (1 - Math.exp(-t * 0.215)) + Math.sin(t * 0.85) * 0.94;
   p.s += p.v / 60 / Math.hypot(1, slope(p.s));
   p.slide = Math.min(1, Math.abs(bend(p.s)) * 60);
   if (!p.finish && p.s >= length) p.finish = t;
@@ -261,7 +283,7 @@ export function rival(p, t) {
 export function outcome(mode, riders, players, t) {
   const racers = riders.slice(0, mode === "rain" ? 2 : players);
   const first = Math.min(...racers.map((p) => p.finish ?? Infinity));
-  const limit = mode === "coast" ? 65 : 120;
+  const limit = mode === "coast" ? 60 : 120;
   if (
     t < limit &&
     t - first < 12 &&
