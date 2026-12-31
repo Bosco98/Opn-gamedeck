@@ -118,10 +118,12 @@ Use `/studio/?game=nightshift`, or substitute an ID from this table. OpenDeck su
 |---|---|---|---|
 | goldengoal | Golden Goal | Reach 3 goals or lead after 2 minutes. Ties go to sudden death. Aim up or down and release in green. | Shoot or tackle / pass or switch / sprint / step over |
 | nightshift | Night Shift | Get 11 points. Release in the green zone. Cyan attacks right. | Shoot or steal / pass or switch / sprint / spin |
-| rally | Rocket Orchard | Choose from three circuits, eight drivers and three chassis in Garage. Race one to three laps. Draft, drift and collect up to three gadgets. The fast lane reduces grip. | Gas / drift / gadget / brake |
+| rally | Rocket Orchard | Choose from three circuits, eight drivers and three chassis in Garage. Race one to three laps. Draft, drift and collect up to three gadgets. The fast lane reduces grip. | Gas / drift / gadget or bank / brake |
 | timber | Copper Rush | Win the descent. Land a full rotation for extra speed. | Pedal / jump / spin / brake |
 | terrace | Sunset Lines | Bank 3,000 points. Grind the pink rails. Land and wait for the chain to bank. | Push / ollie / kickflip / grind |
 | pass | Cloud Passage | Reach the last arch in time. Both riders can extend the clock. | Pedal / jump / tuck / brake |
+
+In Rocket Orchard, select Modes or press Y on the title screen. Choose a mode, then choose Solo or Two players. Classic keeps the eight-kart race. In Orchard Heist, take red fruit for 10 points or gold trios for 30. Each pickup increases the multiplier up to 5×. Press X (keyboard L or P2 3) to bank and reset the streak. A wall hit or the finish costs all unbanked points. Bank 160 per lap in solo or beat the other player’s total. In Knockout, the last kart drops out whenever the leader reaches a red gate. Two karts race the final sprint. Ghost Run saves the fastest finish on this device for each circuit, lap count, chassis and player slot. Heist and Ghost Run give the second driver 12 seconds after the first finish.
 
 In Rocket Orchard, open Garage with X or select Garage on the title screen. Select a row to change it. Use Back to keep your choices for this session. Both drivers use the same chassis. Hold Drift in a turn and release it to boost. Vault jumps over the pack, Pulse slows nearby rivals, Shield blocks Pulse and Turbo adds speed. A fourth pickup gives a boost when the queue is full.
 

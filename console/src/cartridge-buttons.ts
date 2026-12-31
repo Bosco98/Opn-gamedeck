@@ -13,7 +13,7 @@ export const cartridgeButtons: Record<string, Record<string, string>> = {
     x: "Sprint",
     y: "Step over",
   },
-  rally: { a: "Gas", b: "Drift", x: "Gadget", y: "Brake" },
+  rally: { a: "Gas", b: "Drift", x: "Gadget / Bank", y: "Brake" },
   timber: { a: "Pedal", b: "Jump", x: "Spin", y: "Brake" },
   terrace: { a: "Push", b: "Ollie", x: "Kickflip", y: "Grind" },
   pass: { a: "Pedal", b: "Jump", x: "Tuck", y: "Brake" },

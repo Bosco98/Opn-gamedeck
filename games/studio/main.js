@@ -1,3 +1,5 @@
+import { events } from "./orchardModes.js";
+let selectedMode = "classic";
 import { calendar, drivers, chassis, routes } from "./festival.js";
 const entry = calendar();
 let previewSlot = 0;
@@ -150,14 +152,21 @@ function show(mode, title, detail, items) {
   $("small").textContent =
     mode === "title"
       ? game === "rally"
-        ? routes[entry.circuit] +
+        ? events[selectedMode].name +
+          " / " +
+          routes[entry.circuit] +
           "   /   " +
           entry.laps +
           (entry.laps === 1 ? " lap" : " laps")
         : tag
       : name;
   $("h1").textContent = title;
-  $("p").textContent = detail;
+  $("p").textContent =
+    game === "rally" &&
+    ["title", "pause"].includes(mode) &&
+    selectedMode !== "classic"
+      ? events[selectedMode].rule
+      : detail;
   $("nav").replaceChildren(
     ...items.map(([label, cb]) => {
       const b = document.createElement("button");
@@ -168,7 +177,11 @@ function show(mode, title, detail, items) {
   );
   $("footer").textContent =
     "J K L I   /   A B X Y     " +
-    keys +
+    (selectedMode === "heist"
+      ? "Gas · Drift · Bank · Brake"
+      : selectedMode === "ghost"
+        ? "Gas · Drift · — · Brake"
+        : keys) +
     "\nWASD or arrows to move   ·   P to pause" +
     (players === 2 || mode === "title" ? "   ·   P2 arrows + 1 2 3 4" : "") +
     (mode === "title"
@@ -324,6 +337,44 @@ function garage(selected = 0) {
   $("footer").textContent =
     "Select a row to change it. Both players use the selected chassis.";
 }
+function modeMenu() {
+  const icons = {
+    classic: "M5 35V5h29l-6 9 6 9H9v12zM10 9v5h5V9zm5 5v5h5v-5zm5-5v5h5V9z",
+    heist:
+      "M20 13Q21 3 31 4Q30 13 20 13M20 15C4 6 0 27 14 36L20 34 26 36C40 27 36 6 20 15M10 23L15 18 13 25Z",
+    knockout: "M4 4h9l7 10 7-10h9L25 20l11 16h-9l-7-10-7 10H4l11-16Z",
+    ghost:
+      "M4 36V19a16 16 0 1 1 32 0v17l-8-6-8 6-8-6ZM11 14v8h5v-8zm13 0v8h5v-8z",
+  };
+  show("events", "Race modes", "", [
+    ...Object.entries(events).map(([id, event]) => [
+      event.name,
+      () => {
+        selectedMode = id;
+        home();
+      },
+    ]),
+    ["Back", home],
+  ]);
+  const buttons = $("nav").children;
+  Object.entries(events).forEach(([id, event], i) => {
+    const b = buttons[i];
+    b.setAttribute("aria-label", event.name);
+    b.setAttribute("aria-pressed", id === selectedMode);
+    b.innerHTML =
+      '<svg viewBox="0 0 40 40" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="' +
+      icons[id] +
+      '"/></svg><span>' +
+      event.name +
+      "<em>" +
+      event.tag +
+      "</em></span>";
+    b.onfocus = b.onpointerenter = () => {
+      $("footer").textContent = event.rule;
+    };
+    if (id === selectedMode) b.focus();
+  });
+}
 function home() {
   previewSlot = 0;
   if (game === "rally" && !fresh) {
@@ -335,7 +386,12 @@ function home() {
   show("title", name, goal, [
     ["Solo", () => start(1)],
     ["Two players", () => start(2)],
-    ...(game === "rally" ? [["Garage", () => garage()]] : []),
+    ...(game === "rally"
+      ? [
+          ["Modes", modeMenu],
+          ["Garage", () => garage()],
+        ]
+      : []),
     ...(step.portrait ? [["Lineup", () => lineup(starters[0])]] : []),
   ]);
 }
@@ -351,7 +407,7 @@ function pause() {
       ["Main menu", home],
     ]);
 }
-function setup() {
+function setup(racing = false) {
   const resources = new Set();
   scene?.traverse((o) => {
     if (o.shadow) o.shadow.dispose();
@@ -369,7 +425,7 @@ function setup() {
   step = (rooftop ? court : course)({
     scene,
     starters,
-    entry,
+    entry: { ...entry, mode: racing ? selectedMode : "classic" },
     camera,
     players,
     inputs,
@@ -382,13 +438,18 @@ function setup() {
   step(0);
 }
 function start(n) {
-  if (step.portrait || n !== players || !fresh) {
+  if (
+    step.portrait ||
+    n !== players ||
+    !fresh ||
+    (game === "rally" && step.race.mode !== selectedMode)
+  ) {
     if (game === "rally") {
       held.clear();
       inputs.forEach((input) => Object.assign(input, blank()));
     }
     players = n;
-    setup();
+    setup(true);
   }
   document.body.dataset.split = String(n === 2 && !rooftop);
   fresh = false;
@@ -434,7 +495,9 @@ function onInput(i, event, d = {}) {
       return;
     }
     if (event === "buttonDown") {
-      if (game === "rally" && state === "title" && d.button === "x") garage();
+      if (game === "rally" && state === "title" && d.button === "y") modeMenu();
+      else if (game === "rally" && state === "title" && d.button === "x")
+        garage();
       else if (
         game === "rally" &&
         d.button === "a" &&
@@ -584,7 +647,9 @@ function render(now) {
     step(dt);
     inputs.forEach((p) => (p.press = {}));
   }
-  const showcase = step.preview && (state === "title" || state === "garage");
+  const showcase =
+    step.preview &&
+    (state === "title" || state === "garage" || state === "events");
   if (showcase) step.preview(previewSlot, now * 0.001);
   if (step.view && players === 2 && !showcase) {
     renderer.setScissorTest(true);

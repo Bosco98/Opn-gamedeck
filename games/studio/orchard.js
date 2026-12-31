@@ -8,6 +8,7 @@ export function driveKart(p, pack, pad, steer, brake, dt, tell, first = true) {
     pack.some((q) => {
       const gap = q.s - p.s;
       return (
+        !q.out &&
         !q.finished &&
         gap > 2 &&
         gap < 13 &&
@@ -33,6 +34,7 @@ export function driveKart(p, pack, pad, steer, brake, dt, tell, first = true) {
       for (const q of pack)
         if (
           q !== p &&
+          !q.out &&
           !q.finished &&
           Math.abs(q.s - p.s) < 13 &&
           !q.h &&
@@ -58,12 +60,15 @@ export function driveKart(p, pack, pad, steer, brake, dt, tell, first = true) {
 }
 
 export function position(p, pack) {
+  if (p.out) return p.out;
   return (
     1 +
     pack.filter((q) =>
-      q.finished
-        ? !p.finished || q.finished < p.finished
-        : !p.finished && q.s > p.s,
+      q.out
+        ? false
+        : q.finished
+          ? !p.finished || q.finished < p.finished
+          : !p.finished && q.s > p.s,
     ).length
   );
 }

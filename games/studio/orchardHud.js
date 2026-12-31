@@ -117,9 +117,20 @@ export function orchardHud(bar, race, players) {
       <div class="item shell"><span></span><kbd></kbd><div></div></div>
       <div class="effect"></div>
       <div class="route"><svg viewBox="-10 -10 220 80"><path/><path/><path pathLength="100" stroke-dasharray="100"/></svg></div>
-      <div class="launch"></div><div class="warning"></div>`;
-    const [place, rival, lap, pace, item, effect, route, launch, warning] =
-      panel.children;
+      <div class="launch"></div><div class="warning"></div><div class="objective"></div>`;
+    const [
+      place,
+      rival,
+      lap,
+      pace,
+      item,
+      effect,
+      route,
+      launch,
+      warning,
+      objective,
+    ] = panel.children;
+    const modeRank = race.mode !== "ghost" && race.mode !== "heist";
     const gauge = pace.querySelectorAll("path");
     const paths = route.querySelectorAll("path");
     const offsets = Array.from({ length: 161 }, (_, j) =>
@@ -145,11 +156,13 @@ export function orchardHud(bar, race, players) {
       lapTime = 0;
     return () => {
       const rank = position(p, all);
-      display(place.children[1], rank);
-      display(place.children[2], ["", "st", "nd", "rd"][rank] || "th");
+      if (modeRank) {
+        display(place.children[1], rank);
+        display(place.children[2], ["", "st", "nd", "rd"][rank] || "th");
+      }
       const nearest = all.reduce(
         (a, b) =>
-          b === p || b.finished
+          b === p || b.finished || b.out
             ? a
             : !a || Math.abs(b.s - p.s) < Math.abs(a.s - p.s)
               ? b
@@ -158,14 +171,15 @@ export function orchardHud(bar, race, players) {
       );
       const gap = nearest ? Math.round(Math.abs(nearest.s - p.s)) : 0;
       const name = race.names?.[all.indexOf(nearest)] ?? "Rival";
-      display(
-        rival,
-        !nearest || p.finished
-          ? ""
-          : gap === 0
-            ? name + " alongside"
-            : (nearest.s > p.s ? "▲ " : "▼ ") + name + "  " + gap + " m",
-      );
+      if (modeRank)
+        display(
+          rival,
+          !nearest || p.finished
+            ? ""
+            : gap === 0
+              ? name + " alongside"
+              : (nearest.s > p.s ? "▲ " : "▼ ") + name + "  " + gap + " m",
+        );
       const now = race.elapsed ?? 0;
       const current = Math.min(laps, 1 + Math.floor(Math.max(0, p.s) / length));
       if (current !== lapNo) {
@@ -174,7 +188,59 @@ export function orchardHud(bar, race, players) {
       }
       if (!p.finished) lapTime = now - start;
       display(lap.querySelector("strong"), current);
-      display(lap.lastChild, clock(lapTime));
+      if (modeRank) display(lap.lastChild, clock(lapTime));
+      const { mode, grace } = race;
+      if (mode === "heist" || mode === "ghost") {
+        place.children[3].hidden = true;
+        display(place.children[1], mode === "heist" ? p.points : "PB");
+        display(place.children[2], mode === "heist" ? " pts" : "");
+        const target =
+          players === 1
+            ? "Goal " + 160 * laps
+            : "P" + (2 - i) + " · " + all[1 - i].points + " pts";
+        display(
+          rival,
+          mode === "heist" ? target : p.best ? clock(p.best) : "First run",
+        );
+        display(lap.lastChild, clock(p.finished ?? now));
+      }
+      const urgent =
+        mode === "heist"
+          ? p.haul > 0 && race.finish - p.s < 125
+          : race.danger === p;
+      objective.classList.toggle("urgent", urgent);
+      let cue = "";
+      if (mode === "heist")
+        cue = p.haul
+          ? (i ? "3" : "L") + " / X  Bank +" + p.haul + "  ·  ×" + p.streak
+          : "Find fruit";
+      if (mode === "knockout") {
+        display(place.children[3], "/ " + (p.out ? 8 : race.survivors));
+        if (!p.out && now < race.cutUntil) display(rival, race.cutMessage);
+        cue = p.out
+          ? "Out · Watching leader"
+          : race.survivors === 2
+            ? "Final sprint"
+            : (urgent ? "Pass now" : race.survivors + " left") +
+              " · Cut in " +
+              race.cutDistance +
+              " m";
+        if (p.out) {
+          display(rival, "Eliminated");
+          item.hidden = true;
+        }
+      }
+      if (mode === "ghost")
+        cue = p.best
+          ? ((p.delta ?? 0) > 0 ? "+" : "") +
+            (p.delta ?? 0).toFixed(2) +
+            " s vs best"
+          : "Set a best time";
+      if (grace && !p.finished) cue = grace + "s · " + cue;
+      display(
+        objective,
+        p.finished && grace ? "Waiting · " + grace + "s" : cue,
+      );
       const speed = Math.round(p.v * 3.6),
         power = Math.min(1, speed / 265);
       display(pace.querySelector("strong"), speed);
@@ -182,7 +248,7 @@ export function orchardHud(bar, race, players) {
       gauge[4].setAttribute("transform", `rotate(${260 * power - 130} 50 50)`);
       const items = [p.gadget, ...(p.reserve ?? [])].filter(Boolean);
       const key = items.join(",");
-      if (inventory !== key) {
+      if (!p.out && inventory !== key) {
         inventory = key;
         item.hidden = !key;
         display(item.firstChild, items[0] || "");
@@ -196,31 +262,36 @@ export function orchardHud(bar, race, players) {
           )
           .join("");
       }
-      display(warning, p.finished || race.countdown > 0 ? "" : p.warning || "");
+      display(
+        warning,
+        p.out || p.finished || race.countdown > 0 ? "" : p.warning || "",
+      );
       const impact = p.stun > 0;
       const tier =
         p.charge >= 2 ? 3 : p.charge >= 1.15 ? 2 : p.charge >= 0.34 ? 1 : 0;
       display(
         effect,
-        p.finished
-          ? "Finished"
-          : impact
-            ? p.msg || "Hit!"
-            : p.charge > 0
-              ? "Drift " +
-                ["", "I", "II", "III"][tier] +
-                "  " +
-                Math.floor(p.charge * 50) +
-                "%"
-              : p.h
-                ? "Airborne"
-                : p.draft > 0.5
-                  ? "Slipstream"
-                  : p.ttl > 0
-                    ? p.msg
-                    : p.boost > 0
-                      ? "Boost"
-                      : "",
+        p.out
+          ? ""
+          : p.finished
+            ? "Finished"
+            : impact
+              ? p.msg || "Hit!"
+              : p.charge > 0
+                ? "Drift " +
+                  ["", "I", "II", "III"][tier] +
+                  "  " +
+                  Math.floor(p.charge * 50) +
+                  "%"
+                : p.h
+                  ? "Airborne"
+                  : p.draft > 0.5
+                    ? "Slipstream"
+                    : p.ttl > 0
+                      ? p.msg
+                      : p.boost > 0
+                        ? "Boost"
+                        : "",
       );
       effect.style.setProperty("--charge", Math.round(50 * p.charge) + "%");
       effect.style.color = ["#fff", "#61ffff", "#ffdc37", "#ff82d8"][tier];
@@ -248,6 +319,10 @@ export function orchardHud(bar, race, players) {
       for (let n = 0; n < all.length; n++) {
         const j = (i + n) % all.length,
           q = all[j];
+        if (q.out) {
+          dots[j].hidden = true;
+          continue;
+        }
         const t = q.finished ? 1 : Math.max(0, q.s / length) % 1;
         const x0 = 10 + 200 * t,
           y0 = 10 + y(t);

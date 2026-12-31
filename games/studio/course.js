@@ -1,4 +1,13 @@
 import {
+  cutField,
+  collect,
+  settle,
+  fruitModel,
+  raceGates,
+  ghostTrack,
+  recordKey,
+} from "./orchardModes.js";
+import {
   routes,
   drivers,
   calendar,
@@ -57,6 +66,11 @@ export function course({
   const width = kart ? 7 : wall ? 3.7 : 5,
     length = kart ? 792 : skate ? 920 : wall ? 1380 : 1200;
   const { circuit, laps } = entry;
+  const mode = kart ? (entry.mode ?? "classic") : "classic";
+  const heist = mode === "heist",
+    ghost = mode === "ghost",
+    knockout = mode === "knockout";
+  const isolated = heist || ghost;
   const lineup = order(entry);
   const finish = kart ? length * laps : length;
   const cx = (s) =>
@@ -152,12 +166,17 @@ export function course({
     circuit,
   });
   const token = kart ? tokens() : null;
+  const fruit = heist ? fruitModel() : null;
   function add(kind, s, x) {
     const g = new T.Group();
     scene.add(g);
     g.position.set(cx(s) + x, cy(s), -s);
     const item = { kind, s, x, g };
     items.push(item);
+    if (kind === "fruit" || kind === "gold") {
+      fruit(g, kind === "gold");
+      return;
+    }
     if (kind === "pod") {
       token(g);
       g.position.y += 1.2;
@@ -304,13 +323,21 @@ export function course({
   ) {
     const lane = ((j % 3) - 1) * (wall ? 1.9 : 2.6);
     if (kart) {
-      if (j % 3 === 0) for (const dx of [-3.7, 0, 3.7]) add("pod", s, dx);
-      else add(j % 3 === 1 ? "pad" : "ramp", s, j % 2 ? 2.4 : -2.4);
+      if (j % 3 === 0) {
+        if (!isolated) for (const dx of [-3.7, 0, 3.7]) add("pod", s, dx);
+        else if (ghost) add("pad", s, j % 2 ? 3 : -3);
+      } else add(j % 3 === 1 ? "pad" : "ramp", s, j % 2 ? 2.4 : -2.4);
     }
     if (skate) add(j % 2 ? "ramp" : "rail", s, lane);
     if (bike) add(j % 3 === 2 ? "log" : "ramp", s, lane);
     if (wall) add(j % 4 === 3 ? "log" : "gate", s, lane);
   }
+  if (heist)
+    for (let s = 46, j = 0; s < finish - 34; s += 44, j++) {
+      add("fruit", s, 1.45 * Math.sin(j * 1.3));
+      add("gold", s, Math.floor(j / 3) % 2 ? 4.82 : -4.82);
+    }
+  if (knockout) raceGates({ finish, cx, cy, mesh, box });
   const zone = kart
     ? sectors({ scene, finish, cx, cy, circuit, mesh, box })
     : null;
@@ -356,7 +383,11 @@ export function course({
   }
   batches.clear();
   const all = [];
-  for (let i = 0; i < (kart ? 8 : bike ? 3 : players); i++) {
+  for (
+    let i = 0;
+    i < (isolated ? players : kart ? 8 : bike ? 3 : players);
+    i++
+  ) {
     all.push({
       ...buildModel({
         index: i,
@@ -387,7 +418,9 @@ export function course({
       draft: 0,
       immunity: 0,
       s: kart ? Math.floor(i / 2) * 3.6 : -Math.floor(i / 2) * 3,
-      x: (i % 2 ? 1 : -1) * (kart ? 1.65 : players === 1 && i === 0 ? 0 : 1.3),
+      x: isolated
+        ? 0
+        : (i % 2 ? 1 : -1) * (kart ? 1.65 : players === 1 && i === 0 ? 0 : 1.3),
       v: 0,
       h: 0,
       vy: 0,
@@ -395,6 +428,8 @@ export function course({
       spin: 0,
       charge: 0,
       points: 0,
+      haul: 0,
+      streak: 0,
       pending: 0,
       combo: 0,
       chain: 0,
@@ -413,6 +448,9 @@ export function course({
         m.receiveShadow = true;
       }
     });
+  const ghosts = ghost
+    ? all.map((p, i) => ghostTrack(scene, p, recordKey(entry, i)))
+    : [];
   let closing = false,
     time = 0,
     remaining = wall ? 48 : skate ? 75 : 120;
@@ -422,7 +460,11 @@ export function course({
     if (all.indexOf(p) < players) fx(tone, 0.14);
   }
   function update(p, i, dt, first) {
-    if (kart && p.finished) return;
+    if (kart && (p.finished || p.out)) return;
+    if (heist && first && inputs[i].press.x && p.haul) {
+      const amount = settle(p, true);
+      tell(p, "Banked +" + amount, 930);
+    }
     const human = i < players,
       pad = inputs[i],
       old = p.s;
@@ -446,7 +488,16 @@ export function course({
     if (kart) zone(p, time);
     const drift =
       kart &&
-      driveKart(p, all, human ? pad : null, steer, brake, dt, tell, first);
+      driveKart(
+        p,
+        isolated ? [] : all,
+        human ? pad : null,
+        steer,
+        brake,
+        dt,
+        tell,
+        first,
+      );
     const tuck = wall && human && pad.xBtn;
     // Tyre scrub costs speed in tight bends. Counter-steer or drift into
     // the corner to carry momentum instead of riding the outside barrier.
@@ -496,6 +547,8 @@ export function course({
       bend *
       p.v *
       p.v *
+      // Ease into the opening bend so both seats can learn to bank on the first pickup.
+      (heist ? clamp((p.s - 40) / 50, 0.2, 1) : 1) *
       (kart ? (p.slick ? 0.158 : 0.151) : wall ? 0.134 : 0.085);
     p.x +=
       dt *
@@ -506,6 +559,7 @@ export function course({
     const edge = width - (kart ? 0.91 : 0.42);
     if (Math.abs(p.x) > edge) {
       if (kart) {
+        if (heist && p.haul) tell(p, "Spilled " + settle(p, false), 110);
         p.charge = 0;
         p.turn *= Math.exp(-dt * 12);
       }
@@ -565,6 +619,16 @@ export function course({
         p.vy = 7.6;
       }
       if (old >= s || p.s < s) continue;
+      if (
+        heist &&
+        Math.abs(p.x) < edge &&
+        (kind === "fruit" || kind === "gold") &&
+        dx < (kind === "gold" ? 1.22 : 1.65) &&
+        p.h < 1.8
+      ) {
+        collect(p, kind === "gold" ? 30 : 10);
+        tell(p, p.streak + "× · " + p.haul + " carried", 450 + p.streak * 85);
+      }
       if (kind === "pad" && dx < 1.9 && !p.h) {
         p.boost = Math.max(p.boost, 1.15);
         tell(p, "Launch strip", 800);
@@ -648,12 +712,12 @@ export function course({
       p.pending = 0;
       p.combo = 0;
     }
-    if (kart || bike) {
+    if ((kart && !isolated) || bike) {
       for (const q of all.slice(0, i)) {
         const gap = p.x - q.x,
           space = kart ? 1.88 : 1.06;
         if (
-          (!kart || (!q.finished && Math.abs(p.h - q.h) < 1.1)) &&
+          (!kart || (!q.out && !q.finished && Math.abs(p.h - q.h) < 1.1)) &&
           Math.abs(p.s - q.s) < 1.94 &&
           Math.abs(gap) < space
         ) {
@@ -692,16 +756,27 @@ export function course({
     );
   }
   function view(i) {
-    const p = all[i],
+    const p = all[i].out ? step.race.leader : all[i],
       s = p.s,
       d = (kart ? 6.9 : 5.6) + (players === 2 ? 1.1 : 0);
     const dir = yaw(s + 1);
     cullScenery(s);
+    ghosts.forEach((g, j) => g.show(time, i === j && time > 0, cx, cy, pitch));
     for (const other of all)
       other.root.visible =
-        other === p || (!other.finished && other.s >= s - 1.2);
+        other === p ||
+        (!isolated && !other.out && !other.finished && other.s >= s - 1.2);
     for (const item of items) {
       item.g.visible = item.s > s - (kart ? 1 : 24) && item.s < s + 140;
+      if (
+        heist &&
+        item.g.visible &&
+        (item.kind === "fruit" || item.kind === "gold")
+      ) {
+        item.g.position.y = cy(item.s) + 0.14 * Math.sin(time * 5 + item.s);
+        item.g.rotation.y = 0.35 * Math.sin(time * 3 + item.s);
+        if (item.s <= s) item.g.visible = false;
+      }
       if (item.g.visible && item.kind === "pod") {
         item.g.position.y =
           cy(item.s) + 1.5 + 0.15 * Math.sin(time * 4 + item.x);
@@ -739,6 +814,8 @@ export function course({
     for (let slice = 0; slice < slices; slice++) {
       time += dt / slices;
       all.forEach((p, i) => update(p, i, dt / slices, slice === 0));
+      if (knockout) cutField(step.race, tell);
+      for (const g of ghosts) g.tick(time);
     }
     puddles.update(dt, all);
     tracks(dt, all);
@@ -788,15 +865,31 @@ export function course({
       players === 2 ? stats(all[1]) : Math.round((100 * lead.s) / finish) + "%",
     );
     view(0);
+    if (knockout && all.slice(0, players).every((p) => p.out)) {
+      end(
+        "Knocked out",
+        all
+          .slice(0, players)
+          .map((p) => p.name + " · #" + p.out + " of 8")
+          .join(" / "),
+      );
+      return;
+    }
     // Give skaters already in the air one landing to finish the line.
     if (skate && (remaining <= 0 || all.some((p) => p.s >= finish))) {
       closing = true;
       if (all.some((p) => p.h > 0)) return;
     }
     // Keep a chasing player in control for the run to the line.
-    if (kart && all.some((q) => q.finished) && remaining > 0) {
+
+    if (kart && !knockout && all.some((q) => q.finished) && remaining > 0) {
       const first = Math.min(...all.map((q) => q.finished ?? Infinity));
-      if (time - first < 9 && all.slice(0, players).some((q) => !q.finished))
+      if (isolated && players === 2)
+        step.race.grace = Math.ceil(12 - time + first);
+      if (
+        time - first < (isolated ? 12 : 9) &&
+        all.slice(0, players).some((q) => !q.finished)
+      )
         return;
     }
     if (all.some((p) => p.s >= finish) || remaining <= 0) {
@@ -805,6 +898,70 @@ export function course({
           if (!p.h) p.points += Math.floor(p.pending);
           p.pending = 0;
         }
+      if (heist) {
+        const target = 160 * laps;
+        const score =
+          players === 1
+            ? lead.points >= target
+              ? "Heist won"
+              : "Target missed"
+            : all[0].points === all[1].points
+              ? "Draw"
+              : all[0].points > all[1].points
+                ? "Player 1 wins"
+                : "Player 2 wins";
+        end(
+          score,
+          all
+            .map(
+              (p) =>
+                p.name +
+                " · " +
+                p.points +
+                " banked" +
+                (p.haul ? " · " + p.haul + " left behind" : ""),
+            )
+            .join(" / ") + (players === 1 ? " · Goal " + target : ""),
+        );
+        return;
+      }
+      if (ghost) {
+        const winner = all
+          .slice()
+          .sort(
+            (a, b) => (a.finished ?? Infinity) - (b.finished ?? Infinity),
+          )[0];
+        const outcome = !winner.finished
+          ? "Time up"
+          : players === 2 && all[0].finished === all[1].finished
+            ? "Draw"
+            : players === 2
+              ? "Player " + (all.indexOf(winner) + 1) + " wins"
+              : lead.record
+                ? "New best"
+                : "Run complete";
+        end(
+          outcome,
+          all
+            .map(
+              (p) =>
+                p.name +
+                " · " +
+                (p.finished
+                  ? p.finished.toFixed(3) +
+                    " s" +
+                    (p.best
+                      ? " · " +
+                        (p.finished - p.best >= 0 ? "+" : "") +
+                        (p.finished - p.best).toFixed(3) +
+                        " s"
+                      : "")
+                  : "DNF"),
+            )
+            .join(" / "),
+        );
+        return;
+      }
       const metric = (p) =>
         skate ? p.points : p.finished ? finish + time - p.finished : p.s;
       const best = [...all].sort((a, b) => metric(b) - metric(a))[0];
@@ -846,6 +1003,8 @@ export function course({
       laps,
       elapsed: 0,
       countdown: 2.4,
+      mode,
+      players,
       names: lineup.map((i) => drivers[i]),
     };
     step.preview = (i, t) => {
