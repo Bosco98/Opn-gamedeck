@@ -1,3 +1,4 @@
+import { runFoot } from "./stride.js";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { inkAthlete } from "./jersey.js";
@@ -634,7 +635,8 @@ export function athlete(body, index, jersey, trim, label) {
         upper.scale.z =
         lower.scale.z =
           0.95 * build;
-      const origin = vec(),
+      const foot = {},
+        origin = vec(),
         axis = vec(),
         pole = vec(),
         joint = vec();
@@ -659,7 +661,7 @@ export function athlete(body, index, jersey, trim, label) {
           cut,
           hand,
         ) => {
-          const stride = s * sin(p.phase) * running;
+          const stride = -s * sin(p.phase - 0.24) * running;
           const target = end.position;
           const idle = sin(3 * time + index * 1.7);
           const len = arm ? (0.423 * torso) / 1.11 : (standing - 0.05) * 0.5;
@@ -717,30 +719,24 @@ export function athlete(body, index, jersey, trim, label) {
               // Keep both palms in motion through the hand-off at mid-cross.
               const support = T.MathUtils.smoothstep(-s * hand, -0.43, 0.43);
               target.x += (s * (0.416 + cut * 0.25) - target.x) * support;
-              target.y += (hips.position.y + 0.16 - target.y) * support;
+              target.y +=
+                (hips.position.y + 0.16 + 0.19 * max(0, -stride) - target.y) *
+                support;
               target.z +=
-                (0.314 - 0.23 * cut - 0.146 * stride - target.z) * support;
+                (0.314 - 0.23 * cut - 0.242 * stride - target.z) * support;
               pole.set(s * 0.361, -0.56, -1);
               end.rotation.set(
                 0.061 + (1.303 - target.y) * 0.946 + 0.42 * support,
                 -s * 0.415,
                 0,
               );
-            } else if (defending && (p.marking || running < 0.52)) {
-              target.set(
-                s * (0.97 + 0.061 * idle - 0.123 * stride),
-                origin.y -
-                  0.119 +
-                  s * (0.152 * idle + 0.098) +
-                  (onyx ? 0.231 : vex ? -0.132 : 0),
-                0.369 + 0.151 * s,
-              );
-              end.rotation.set(0.28, s * 1.37, 0);
             } else {
               // Ready hands, shield arm, then a compact elbow drive in the sprint.
               const call =
-                !handler && !defending
-                  ? max(0, sin(time * 2 + index)) ** 8 * (s > 0 ? 1 : 0)
+                !handler && !defending && running < 1
+                  ? max(0, sin(time * 2 + index)) ** 8 *
+                    (s > 0 ? 1 : 0) *
+                    (1 - running)
                   : 0;
               const forward = handler ? 0.277 : 0.398;
               target.set(
@@ -748,48 +744,63 @@ export function athlete(body, index, jersey, trim, label) {
                 hips.position.y +
                   0.16 +
                   0.06 * idle +
-                  0.23 * max(0, -stride) +
+                  0.255 * max(0, -stride) -
+                  0.095 * max(0, stride) +
                   0.68 * call,
                 forward -
-                  0.16 * running -
-                  stride * 0.423 -
+                  0.116 * running -
+                  stride * 0.336 -
                   (shooting ? 0.51 : 0),
               );
-              end.rotation.x = 0.57 + stride * 0.86 - call * 1.5;
+              end.rotation.x =
+                0.57 - 0.45 * running + stride * 0.59 - call * 1.5;
+              end.rotation.z = -s * running * 1.05;
               pole.set(s * 0.26, -0.78, -1);
+              if (defending) {
+                // Ease from sprinting into the wide defensive stance.
+                const guard =
+                  1 -
+                  (1 - marking) * T.MathUtils.smoothstep(running, 0.24, 0.81);
+                axis.set(
+                  s * (0.97 + 0.061 * idle - 0.123 * stride),
+                  origin.y -
+                    0.119 +
+                    s * (0.152 * idle + 0.098) +
+                    (onyx ? 0.231 : vex ? -0.132 : 0),
+                  0.369 + 0.151 * s,
+                );
+                target.lerp(axis, guard);
+                end.rotation.x += (0.28 - end.rotation.x) * guard;
+                end.rotation.y += (s * 1.37 - end.rotation.y) * guard;
+                end.rotation.z *= 1 - guard;
+                pole.lerp(axis.set(s * 0.58, -0.45, -1), guard);
+              }
             }
             axis.subVectors(target, origin).clampLength(0, len * 2);
             target.copy(origin).add(axis);
           } else {
             origin.set(s * 0.134 * breadth, 0, 0).add(hips.position);
-            // The planted foot travels backwards at court speed. Swing the trailing
-            // heel up early, then extend the shin to land on the next downbeat.
-            const phase = (p.phase + (s < 0 ? PI : 0) + PI * 1.5) % (PI * 2);
-            const plant = phase < PI;
-            const t = phase / PI - (plant ? 0 : 1);
-            const pace =
-              running * (1 - air) * (1 - settle) * (shooting ? 0.09 : 1);
-            const drive = pace * (p.marking ? 0.128 : 1) * (1 - cut * 0.931);
-            const shuffle = p.marking ? pace : 0;
+            const phase = p.phase + (s < 0 ? PI : 0);
+            const speed = Math.hypot(p.vx ?? 0, p.vz ?? 0);
+            runFoot(phase, speed, foot);
+            const weight = (1 - air) * (1 - settle) * (shooting ? 0.09 : 1);
+            const pace = running * weight;
+
+            const shuffle = marking * pace;
             const lateral =
               cos(p.yaw ?? 0) * (p.vx || 0) - sin(p.yaw ?? 0) * (p.vz || 0);
-            const swing = plant ? 0 : sin(t * PI);
+            const motion = weight * (1 - 0.872 * marking) * (1 - cut * 0.931);
+            const drive = motion * running;
             const lift =
-              swing * (drive * (0.32 + 0.145 * cos(t * PI)) + 0.126 * shuffle);
-            const z =
-              drive *
-              (plant
-                ? 0.58 - 1.16 * t
-                : -0.58 * cos(PI * t) - 0.13 * sin(PI * 2 * t));
+              foot.y * motion + 0.126 * shuffle * max(0, -sin(phase));
+            const z = foot.z * motion;
             const kneeDrive = (p.dunk || p.layup) && s < 0;
-            const width = p.marking
-              ? 0.476
-              : defending
-                ? 0.391
-                : handler
-                  ? 0.321
-                  : 0.261;
-            const slide = shuffle * Math.sign(lateral) * sin(p.phase) * 0.186;
+            const width = defending
+              ? 0.391 + 0.085 * marking
+              : handler
+                ? 0.321
+                : 0.261;
+            const slide = shuffle * Math.tanh(lateral) * sin(phase) * 0.186;
             target.set(
               s *
                 (width * (1 - drive) +
@@ -808,7 +819,9 @@ export function athlete(body, index, jersey, trim, label) {
                       : -0.398),
             );
             end.rotation.set(
-              lift * 1.89 + air * (kneeDrive ? 0.21 : 0.77),
+              foot.pitch * motion +
+                lift * shuffle +
+                air * (kneeDrive ? 0.21 : 0.77),
               s * (0.245 - 0.14 * drive + cut * 0.27),
               0,
             );
@@ -835,13 +848,15 @@ export function athlete(body, index, jersey, trim, label) {
     delete node.userData.sections;
   });
   inkAthlete(body, index < 3);
-  let hand = 1,
+  let marking = 0,
+    hand = 1,
     changing = false,
     wasAirborne = false,
     landedAt = -Infinity,
     settle = 0,
     load = 0;
   return (p, running, jump, handler, shooting, release, defending, time) => {
+    marking = defending ? (p.guardBlend ?? 0) : 0;
     // Compress after contact and keep the soles still through the recovery.
     if (time < landedAt) landedAt = -Infinity;
     if (wasAirborne && jump <= 0) landedAt = time;
@@ -864,42 +879,46 @@ export function athlete(body, index, jersey, trim, label) {
         : 0;
     const crouch = shooting
       ? 0.121 + 0.181 * load
-      : p.marking
-        ? 0.241
-        : defending
-          ? 0.166
-          : handler
-            ? 0.141
-            : 0.091;
+      : defending
+        ? 0.166 + 0.075 * marking
+        : handler
+          ? 0.141
+          : 0.091;
+    const run = shooting ? 0 : running * (1 - marking) * (1 - air) * (1 - cut);
     hips.position.set(
-      -0.072 * stride +
-        0.038 * idle +
+      0.033 * cos(p.phase) * run +
+        0.038 * idle * (1 - run) +
         cut * (side * (jet ? 0.246 : 0.172) + 0.065 * hand),
       standing +
-        0.018 * idle -
-        0.078 * stride * stride -
+        0.018 * idle * (1 - run) +
+        run * (crouch - 0.119 - 0.048 * cos(2 * p.phase)) -
         (jet ? 0.181 : 0.128) * cut -
         crouch * (1 - air) -
         0.134 * sin(PI * recovery),
-      (-0.081 - 0.122 * load - 0.059 * cut - 0.082 * sin(PI * recovery)) *
+      (-0.081 +
+        0.077 * run -
+        0.122 * load -
+        0.059 * cut -
+        0.082 * sin(PI * recovery)) *
         (1 - air),
     );
     chest.rotation.set(
       shooting
         ? -0.08 + 0.29 * load + 0.159 * (1 - air) - (ash ? 0.19 : 0.04) * air
-        : (p.marking ? 0.391 : 0.236) +
-            0.221 * running +
+        : 0.236 +
+            0.155 * marking +
+            0.063 * running +
             0.303 * cut +
-            0.061 * (1 - bounce),
+            0.061 * (1 - bounce) * (1 - run),
       shooting
         ? 0.235
-        : -stride * 0.321 +
-            0.137 * idle +
-            (handler ? -0.31 * side : p.marking ? 0.212 : 0) +
+        : stride * 0.207 +
+            0.137 * idle * (1 - run) +
+            (handler ? (-0.31 + 0.15 * run) * side : 0.212 * marking) +
             (p.move === "behind" ? -0.57 : 0.404) * cut,
       handler
         ? -0.154 * side + 0.19 * cut * hand
-        : 0.089 * stride - 0.043 * idle,
+        : 0.044 * stride - 0.043 * idle,
     );
     head.rotation.set(
       -chest.rotation.x - (shooting ? 0.291 : 0.078),

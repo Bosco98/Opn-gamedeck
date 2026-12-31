@@ -1,3 +1,4 @@
+import { cadence } from "./stride.js";
 import { broadcast } from "./broadcast.js";
 import { director } from "./director.js";
 import { athlete } from "./hoop.js";
@@ -173,7 +174,8 @@ export function court(options) {
   const s = match({ ...options, roster, tipOff: true });
   function pose(p, dt) {
     const owner = p === s.owner,
-      running = Math.min(1, Math.hypot(p.vx, p.vz) / 4);
+      speed = Math.hypot(p.vx, p.vz),
+      running = Math.min(1, speed / 4);
     const shooting = !!((owner && s.hold) || p.follow);
     const target = owner && !s.tip ? hoop(p.team) : s.ball;
     p.gatherTime = owner ? s.hold : 0;
@@ -182,6 +184,12 @@ export function court(options) {
       p.team !== s.owner.team &&
       Math.hypot(s.ball.x - p.x, s.ball.z - p.z) < 2.25 &&
       !s.flight;
+    p.guardBlend = T.MathUtils.damp(
+      p.guardBlend ?? 0,
+      Number(p.marking),
+      14,
+      dt,
+    );
     const facing =
       running > 0.2 && !shooting && !p.block && !p.marking
         ? Math.atan2(p.vx, p.vz)
@@ -193,7 +201,7 @@ export function court(options) {
         : Math.atan2(Math.sin(delta), Math.cos(delta)) *
           (1 - Math.exp(-dt * 18));
     p.body.rotation.y = p.yaw;
-    p.phase += dt * 12 * running;
+    p.phase += dt * cadence(speed);
     const lift = p.dunk ? 1.19 : p.layup ? 0.88 : 0.68;
     const jump = p.block
       ? 0.84 * Math.sin((Math.PI * p.block) / 0.56)
@@ -274,7 +282,17 @@ export function court(options) {
     p.body.rotation.y = -0.46 + 0.1 * Math.sin(time);
     p.shade.position.set(0, 0.015, 0);
     const socket = p.animate(
-      { ...p, spin: 0, reach: 0, block: 0, dunk: false, layup: false },
+      {
+        ...p,
+        vx: 0,
+        vz: 0,
+        guardBlend: 0,
+        spin: 0,
+        reach: 0,
+        block: 0,
+        dunk: false,
+        layup: false,
+      },
       0,
       0,
       true,
