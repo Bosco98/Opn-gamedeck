@@ -9,8 +9,8 @@ const titles = {
     "Night Shift",
     "Pier 36   /   Street basketball",
     "#ffa568",
-    "First to 11 wins. Cyan attacks right. Hold shoot and release in the green zone. Pass to find an open lane.",
-    "Shoot or steal · Pass or switch · Sprint · Trick",
+    "First to 11. Attack right. Release in green. Sprint near the rim for a dunk. Jump on the gold ring for rebounds.",
+    "Shoot, steal or rebound · Pass or switch · Sprint · Spin or block",
   ],
   rally: [
     "Rocket Orchard",
@@ -141,6 +141,7 @@ function play() {
   show("play", "", "", []);
 }
 function pause() {
+  step?.cancelGather?.();
   if (state === "play")
     show("pause", "Paused", goal, [
       ["Resume", play],
@@ -306,6 +307,7 @@ for (const type of ["pointerdown", "keydown"])
     { once: true, capture: true },
   );
 addEventListener("blur", () => {
+  step?.cancelGather?.();
   held.clear();
   inputs.forEach((i) => Object.assign(i, blank()));
 });
