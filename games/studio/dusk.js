@@ -6,7 +6,7 @@ const palettes = {
   timber: [0xffdc88, 0xf68054, 0x455a98, 0x9d4557, 0xffcd79, 0xffb677],
   terrace: [0xffac72, 0xf75598, 0x45249e, 0x81217c, 0xffb687, 0xfb8a94],
   pass: [0xffdfa6, 0xe68a83, 0x226ba0, 0x75588b, 0xffddb0, 0xffbe93],
-  nightshift: [0xfc72a1, 0x693b9e, 0x08163e, 0x232056, 0xe065ad, 0x744597],
+  nightshift: [0xff9453, 0x9f5043, 0x092f38, 0x163339, 0xffac60, 0x815550],
 };
 
 const skyShader = /* glsl */ `
@@ -71,7 +71,7 @@ export function dusk(scene, game) {
   );
   const fill = new T.HemisphereLight(
     night ? 0xd0dcff : 0xdde5ff,
-    night ? 0xab7ddd : 0xbe8297,
+    night ? 0xac8574 : 0xbe8297,
     night ? 1.95 : 1.8,
   );
   const key = new T.DirectionalLight(
@@ -82,7 +82,7 @@ export function dusk(scene, game) {
   if (night) key.position.set(-6, 11, 6);
   else key.position.set(5, 7, -6);
   const rim = new T.DirectionalLight(
-    night ? 0x7beaff : 0xc5cdff,
+    night ? 0x8fffce : 0xc5cdff,
     night ? 1.4 : 0.86,
   );
   rim.position.set(-7, 2, night ? -6 : 6);

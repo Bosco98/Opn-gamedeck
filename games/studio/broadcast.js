@@ -1,10 +1,8 @@
 import * as T from "three";
 import { peak, clamp, sign } from "./street.js";
 
-const gold = "#ffb046",
-  ivory = "#fff4dc",
-  ink = "#160e25";
-const teamColors = ["#42f6fc", "#ff547d"];
+import { colors as teamColors, paper as ivory, ink } from "./palette.js";
+const gold = "#ffc065";
 const tau = Math.PI * 2;
 // Project HUD anchors after the camera has moved, retaining world-space history
 // so that the ball trail follows a pass during a pan.
@@ -35,7 +33,7 @@ export function broadcast(camera, players) {
     ctx.stroke();
   }
   function text(str, x, y, size, fg = ivory, border = 0) {
-    ctx.font = size + "px Anton, sans-serif";
+    ctx.font = size * 1.1 + "px CourtType, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     if (border) {
@@ -181,23 +179,26 @@ export function broadcast(camera, players) {
           px + 35,
           py + 12,
           3,
-          "#544860",
+          "#525d55",
         );
     }
     if (s.hold) meter(s.owner, s);
     const mid = w / 2;
-    plate(mid, 23, 398, 52, ink);
+    const clock = Math.ceil(s.clock);
     for (const t of [0, 1]) {
       const k = t ? 1 : -1;
       const active = !s.tip && s.owner.team === t;
-      const x = mid + k * 121;
-      plate(x, 46, 132, 4, active ? teamColors[t] : "#544860");
-      text(t ? "BLAZE" : "VOLT", mid + k * 143, 24, 20, teamColors[t]);
-      text(s.score[t], mid + k * 79, 23, 32);
+      const x = mid + k * 118;
+      plate(x, 35, 161, 44, ink);
+      plate(mid + k * 161, 35, 83, 44, teamColors[t]);
+      text(t ? "BLAZE" : "VOLT", mid + k * 161, 35, 20, ink);
+      text(s.score[t], mid + k * 80, 35, 32);
+      if (active) stroke(x - 68, 59, x + 68, 59, 3, teamColors[t]);
     }
-    plate(mid, 29, 94, 62, "#2e213e");
-    text("TO 11", mid, 12, 12, "#d5c9da");
-    text(Math.ceil(s.clock), mid, 37, 26, s.clock <= 4 ? "#ff704d" : ivory);
+    plate(mid, 35, 86, 44, ivory);
+    text(clock, mid, 34, 27, clock <= 4 ? "#b82612" : ink);
+    plate(mid, 65, 74, 18, ink);
+    text("FIRST TO 11", mid, 65, 11, ivory);
     if (s.tip) {
       const ready = Math.abs(s.time - 1.1) < 0.16;
       plate(mid, h - 36, players === 2 ? 355 : 277, 39, ink);

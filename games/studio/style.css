@@ -151,28 +151,6 @@ body[data-title="pass"] header b {
   background: #142d37d9;
   border-color: #ffdd9e;
 }
-body[data-title="nightshift"] header {
-  justify-content: center;
-  gap: 0.16em;
-}
-body[data-title="nightshift"] header b {
-  font: 2.7vmin Anton;
-  letter-spacing: 0.04em;
-  min-width: 15%;
-  padding: 0.5em 1.1em;
-  border-bottom: 0.19em solid #34edff;
-  border-left: 0;
-  border-right: 0;
-}
-body[data-title="nightshift"] header b:nth-child(2) {
-  font: 700 1.95vmin DM;
-  min-width: 22%;
-  padding: 1.05em 1.2em;
-  border: 0;
-}
-body[data-title="nightshift"] header b:nth-child(3) {
-  border-color: #ff507a;
-}
 body[data-split="true"] header:after {
   content: "";
   position: absolute;
@@ -206,91 +184,225 @@ body[data-title="nightshift"] header {
 body[data-title="nightshift"]:has(section:not([hidden])) #broadcast {
   display: none;
 }
-body[data-title="nightshift"] section {
-  background:
-    linear-gradient(
-      95deg,
-      #10091ff7 0%,
-      #160d24ed 28%,
-      #1c0c2766 51%,
-      transparent 69%
-    ),
-    linear-gradient(transparent 75%, #0e092694);
+@font-face {
+  font-family: Block;
+  src: url(./fonts/archivo.woff2);
 }
-body[data-title="nightshift"] section h1 {
-  font-size: clamp(36px, min(14vh, 9vw), 160px);
-  color: #ffefd6;
-  text-shadow: -0.05em 0.05em #e04552;
+@font-face {
+  font-family: CourtType;
+  src: url(./fonts/barlow.woff2);
+}
+@font-face {
+  font-family: Space;
+  src: url(./fonts/space.woff2);
+  font-weight: 300 700;
+}
+body[data-title="nightshift"] {
+  --ink: #0b211f;
+  --paper: #fff3d6;
+  --mint: #68efbe;
+  font:
+    500 clamp(13px, 2.25vmin, 26px) / 1.35 Space,
+    sans-serif;
+  color: var(--paper);
+}
+body[data-title="nightshift"] section {
+  padding: 4vw 5vw;
+  isolation: isolate;
+  background: linear-gradient(
+    90deg,
+    #071d1b 0%,
+    #0a211fee 34%,
+    #12202366 53%,
+    transparent 68%
+  );
+  overflow: auto;
+}
+body[data-title="nightshift"] section::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(
+      circle at center,
+      #8ae7b94a 0 19%,
+      transparent 21%
+    )
+    0 0/6px 6px;
+  mask-image: linear-gradient(
+    103deg,
+    transparent 28%,
+    #000 45%,
+    transparent 59%
+  );
+}
+body[data-title="nightshift"] section small {
+  font: 2.75vmin CourtType;
+  letter-spacing: 0.09em;
+  color: var(--mint);
+}
+body[data-title="nightshift"] h1 {
+  font:
+    min(10.6vw, 15.8vh) / 0.81 Block,
+    sans-serif;
+  letter-spacing: -0.053em;
+  margin: 0.22em 0 0.12em -0.045em;
+  max-width: 60vw;
+}
+body[data-title="nightshift"] h1 span {
+  display: block;
+  color: var(--accent);
 }
 body[data-title="nightshift"] section p {
-  max-width: min(43vw, 44ch);
+  text-wrap: balance;
+  font-size: 1em;
+  max-width: min(40vw, 36ch);
+  margin: 1em 0 1.6em;
+}
+body[data-title="nightshift"] nav {
+  gap: 0.6em;
 }
 body[data-title="nightshift"] button {
-  transform: skew(-6deg);
-  border-radius: 2px;
-  font: 2.5vmin Anton;
-  letter-spacing: 0.04em;
+  border-radius: 0;
+  background: var(--ink);
+  color: var(--paper);
+  border: 1px solid #a7c2af99;
+  font: clamp(14px, 3vmin, 32px) / 1 CourtType;
   text-transform: uppercase;
-  padding: 0.65em 1.1em;
+  padding: 0.8em 1.28em;
+  letter-spacing: 0.025em;
 }
-body[data-title="nightshift"] button:focus-visible {
-  outline: 3px solid cyan;
+body[data-title="nightshift"] nav button:first-child {
+  color: var(--ink);
+  background: var(--mint);
+  border-color: var(--mint);
+}
+body[data-title="nightshift"] button:is(:hover, :focus-visible) {
+  color: var(--ink);
+  background: var(--paper);
+  outline: 2px solid var(--paper);
+  outline-offset: 3px;
+}
+body[data-title="nightshift"] footer {
+  margin-top: 4vh;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7em 1em;
+  color: #f1e9d5;
+  font-size: 0.96em;
+  max-width: 46vw;
+  white-space: pre-line;
+}
+body[data-title="nightshift"] footer div {
+  font-size: 1.05em;
+  flex-basis: 100%;
+  color: #d2ded1;
+}
+kbd {
+  font: 1.2em CourtType;
+  margin-right: 0.33em;
+  color: var(--mint);
 }
 .ratings {
-  width: 42vw;
-  max-width: 580px;
-  margin-bottom: 3vmin;
+  width: min(42vw, 63vh);
+  margin-bottom: 3vh;
 }
 .ratings div {
   display: grid;
   align-items: center;
   grid-template-columns: 5em 1fr 1.5em;
   gap: 1em;
-  font: 2.1vmin Anton;
+  font: 2.65vmin CourtType;
   text-transform: uppercase;
-  letter-spacing: 0.07em;
-  margin: 0.28em 0;
+  letter-spacing: 0.035em;
+  margin: 0.25em 0;
 }
 .ratings i {
   background: linear-gradient(
     to right,
-    #ffad51 var(--rating),
-    #514058 var(--rating)
+    var(--mint) var(--rating),
+    #38504a var(--rating)
   );
-  height: 0.55em;
-  transform: skew(-16deg);
-}
-@media (max-aspect-ratio: 1/1) {
-  body[data-title="nightshift"] section p,
-  .ratings {
-    max-width: 80vw;
-    width: 80vw;
-  }
-  body[data-title="nightshift"] section {
-    background: #100a23b8;
-  }
+  height: 0.5em;
 }
 .ratings aside {
   display: flex;
   gap: 4px;
-  margin: 2.4vmin 0 0.4vmin;
+  margin-top: 2.8vmin;
 }
 body[data-title="nightshift"] .ratings aside button {
-  color: #fff;
-  background: #211736;
   border: 0;
-  border-top: 3px solid #32d4ed;
-  font-size: 2.4vmin;
+  border-top: 3px solid var(--mint);
+  font-size: 2.5vmin;
   flex: 1;
-  padding: 0.5em 0.65em;
+  padding: 0.62em 0.4em;
 }
 body[data-title="nightshift"] .ratings aside button:nth-child(n + 4) {
-  border-color: #ff5477;
+  border-color: #ff7045;
 }
-body[data-title="nightshift"]
-  .ratings
-  aside
-  button:is(:hover, [aria-pressed="true"]) {
-  background: #ffedcd;
-  color: #170c25;
+body[data-title="nightshift"] .ratings aside button[aria-pressed="true"] {
+  background: var(--mint);
+  color: var(--ink);
+}
+body[data-title="nightshift"] section:not([data-mode="title"]) h1 {
+  font-size: min(8vw, 13vh);
+}
+@media (max-aspect-ratio: 6/5) {
+  body[data-title="nightshift"] section {
+    background: linear-gradient(0deg, #071d1b 0%, #0b211ff2 32%, #0b211f00 60%);
+    justify-content: flex-end;
+    padding: 5vw;
+  }
+  body[data-title="nightshift"] section p,
+  body[data-title="nightshift"] footer,
+  .ratings {
+    max-width: 90vw;
+    width: 90vw;
+  }
+  body[data-title="nightshift"] h1 {
+    font-size: min(11vw, 10vh);
+    max-width: 92vw;
+  }
+  body[data-title="nightshift"] h1 span {
+    display: inline;
+  }
+  body[data-title="nightshift"] section:not([data-mode="title"]) {
+    background: #071d1bbd;
+    justify-content: center;
+  }
+  body[data-title="nightshift"] section small,
+  .ratings div {
+    font-size: clamp(13px, 2.4vmin, 19px);
+  }
+  body[data-title="nightshift"] button {
+    font-size: clamp(15px, 3.4vmin, 22px);
+    padding: 0.8em 1em;
+  }
+  body[data-title="nightshift"] .ratings aside button {
+    font-size: 3.5vmin;
+  }
+}
+
+@media (max-height: 470px) and (min-aspect-ratio: 6/5) {
+  body[data-title="nightshift"] section {
+    padding-block: 3vh;
+    font-size: clamp(10px, 3vh, 14px);
+  }
+  body[data-title="nightshift"] section p {
+    margin: 0.6em 0 0.95em;
+  }
+  body[data-title="nightshift"] button {
+    padding: 0.62em 0.92em;
+  }
+  body[data-title="nightshift"] footer {
+    margin-top: 2.4vh;
+    gap: 0.2em 0.75em;
+  }
+  body[data-title="nightshift"] section small,
+  .ratings div {
+    font-size: 3vh;
+  }
+  body[data-title="nightshift"] .ratings aside button {
+    font-size: 3vh;
+  }
 }

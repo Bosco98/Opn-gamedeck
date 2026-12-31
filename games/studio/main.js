@@ -8,9 +8,9 @@ import "./style.css";
 const titles = {
   nightshift: [
     "Night Shift",
-    "Pier 36   /   Rooftop 3 × 3",
-    "#ffa568",
-    "First to 11. Volt attacks right. Hold Shoot and release in green. Sprint into the lane for a dunk. Use a direction with Trick to change your dribble.",
+    "Pier 36   /   Rooftop 3 on 3",
+    "#ff773f",
+    "First to 11 wins. Release in the green zone to shoot. Sprint into the lane for a dunk.",
     "Shoot, steal or rebound · Pass or switch · Sprint · Trick or block",
   ],
   rally: [
@@ -127,6 +127,36 @@ function show(mode, title, detail, items) {
     (mode === "title"
       ? "\nEnter or A for solo   ·   2 or B for two players"
       : "");
+  if (game === "nightshift" && (mode === "title" || mode === "pause")) {
+    courtLegend();
+    if (mode === "title") {
+      const word = document.createElement("span");
+      word.textContent = "Shift";
+      $("h1").replaceChildren("Night ", word);
+    }
+  }
+}
+function courtLegend() {
+  const footer = $("footer");
+  footer.replaceChildren();
+  for (const [key, label] of [
+    ["WASD", "Move"],
+    ["J", "Shoot"],
+    ["K", "Pass"],
+    ["L", "Sprint"],
+    ["I", "Trick"],
+    ["P", "Pause"],
+  ]) {
+    const item = document.createElement("span"),
+      cap = document.createElement("kbd");
+    cap.textContent = key;
+    item.append(cap, label);
+    footer.append(item);
+  }
+  const line = document.createElement("div");
+  line.textContent =
+    "Pad  A / B / X / Y     ·     Player 2  Arrows + 1 / 2 / 3 / 4";
+  footer.append(line);
 }
 function end(title, detail) {
   show("results", title, detail, [

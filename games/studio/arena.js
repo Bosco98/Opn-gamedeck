@@ -3,9 +3,8 @@ import { wear } from "./wear.js";
 import { sunlight } from "./dusk.js";
 import * as T from "three";
 
+import { colors, dark } from "./palette.js";
 const TAU = Math.PI * 2;
-const colors = ["#2beaff", "#ff5477"];
-const dark = ["#085294", "#a4144d"];
 const white = "#efffff";
 
 function paint(w, h, draw) {
@@ -36,9 +35,9 @@ function surface(random) {
       c.fill();
     }
     const grad = c.createLinearGradient(0, -600, 0, 650);
-    grad.addColorStop(0, "#362344");
-    grad.addColorStop(0.6, "#211735");
-    grad.addColorStop(1, "#32204b");
+    grad.addColorStop(0, "#283435");
+    grad.addColorStop(0.6, "#162329");
+    grad.addColorStop(1, "#283637");
     c.fillStyle = grad;
     c.fillRect(-1200, -700, 2400, 1400);
     c.save();
@@ -49,8 +48,8 @@ function surface(random) {
       c.save();
       if (t) c.rotate(Math.PI);
       const [a, b, d, e] = t
-        ? ["#461a42", "#77204c", "#ad3056", "#df674f"]
-        : ["#102a45", "#0c495f", "#0e727e", "#36b9a5"];
+        ? ["#4d251f", "#7d3023", "#bd4727", "#f98741"]
+        : ["#0a3739", "#07544e", "#16826b", "#5be2a7"];
       c.fillStyle = a;
       c.beginPath();
       c.arc(-960, 0, 610, -1.82, 1.82);
@@ -117,7 +116,7 @@ function surface(random) {
     }
     disc(0, 0, 187, ink);
     c.stroke();
-    disc(0, 0, 168, "#432460");
+    disc(0, 0, 168, "#163031");
     for (let y = -156; y < 160; y += 10)
       for (let x = -156; x < 160; x += 10)
         if (x * x + y * y < 25500) disc(x, y, 2.3, ink);
@@ -131,7 +130,7 @@ function surface(random) {
         ink,
         "M45 -40 L302 -114 Q278 -56 240 -39 L269 -43 Q232 12 182 22 L211 24 Q177 76 69 74Z",
       );
-      const hue = s === 1 ? "#aa4360" : "#267c99";
+      const hue = s === 1 ? "#cd5130" : "#2d9f7c";
       path(
         hue,
         "M57 -33 L279 -98 Q249 -46 187 -34 L71 -7Z M70 6 L239 -31 Q219 -4 163 9 L85 27Z M84 37 L187 22 Q162 52 85 61Z",
@@ -572,7 +571,7 @@ export function arena(scene) {
       paint(512, 152, (c, w, h) => {
         c.fillStyle = "#170c26";
         c.fillRect(0, 0, w, h);
-        c.strokeStyle = s < 0 ? "#51ffd6" : "#ff506b";
+        c.strokeStyle = s < 0 ? "#78ffc5" : "#ff7139";
         c.shadowColor = c.strokeStyle;
         c.shadowBlur = 12;
         c.lineWidth = 6;
@@ -657,7 +656,7 @@ function mural(random) {
         c.fillRect(-356, -65, 712, 130);
         c.fillStyle = "#090c2780";
         for (let j = -350; j < 355; j += 18) c.fillRect(j, -64, 4, 128);
-        c.fillStyle = ["#4dcde6", "#8786c5", "#ffbb76", "#b485b2", "#ff6d85"][
+        c.fillStyle = ["#68efbe", "#8786c5", "#ffbb76", "#b485b2", "#ff7045"][
           i
         ];
         c.fillText(word, 0, 26);

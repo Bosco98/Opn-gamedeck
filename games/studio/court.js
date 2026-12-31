@@ -4,9 +4,8 @@ import { athlete } from "./hoop.js";
 import { arena } from "./arena.js";
 import { match, clamp, sign, hoop } from "./street.js";
 import * as T from "three";
-const numbers = [7, 13, 21, 4, 18, 30],
-  colors = ["#2beaff", "#ff5477"],
-  dark = ["#085294", "#a4144d"];
+import { colors, dark, ink } from "./palette.js";
+const numbers = [7, 13, 21, 4, 18, 30];
 export function court(options) {
   const { scene, camera, players, hud } = options;
   const {
@@ -40,6 +39,17 @@ export function court(options) {
       new T.RingGeometry(team ? 0.74 : 0.61, team ? 0.87 : 0.71, team ? 4 : 40),
     );
     ring.rotation.x = -Math.PI / 2;
+    const edge = piece(
+      ring,
+      lit(ink),
+      0,
+      0,
+      -0.006,
+      1,
+      1,
+      1,
+      new T.RingGeometry(team ? 0.69 : 0.57, team ? 0.92 : 0.75, team ? 4 : 40),
+    );
     piece(
       ring,
       lit("#fff5d2"),
@@ -75,6 +85,7 @@ export function court(options) {
     );
     return {
       identity: i,
+      edge,
       body,
       animate: athlete(body, i, jersey, dark[team], label),
       ring,
@@ -199,7 +210,7 @@ export function court(options) {
     p.ring.position.set(p.x, 0.045, p.z);
     const active = s.control[p.team] === p;
     p.ring.scale.setScalar(active ? 1.12 : 0.84);
-    for (const o of p.ring.children) o.visible = active;
+    for (const o of p.ring.children) o.visible = o === p.edge || active;
     const local = p.animate(
       p,
       running,
@@ -275,9 +286,11 @@ export function court(options) {
     ball.position.copy(socket).applyQuaternion(p.body.quaternion);
     ballShade.position.set(ball.position.x, 0.03, ball.position.z);
     camera.fov = 37;
-    const d = Math.max(4.8, 3.9 / camera.aspect);
+    const portrait = camera.aspect <= 1.2;
+    const d = portrait ? Math.max(5, 2.25 / camera.aspect) : 4.8;
     camera.position.set(-0.5, 1.56, d);
-    camera.lookAt(-0.151 * d * camera.aspect, 1.23, 0);
+    if (portrait) camera.lookAt(0, 0.46, 0);
+    else camera.lookAt(-0.151 * d * camera.aspect, 1.23, 0);
     camera.updateProjectionMatrix();
     follow(camera);
   };
