@@ -1,0 +1,38 @@
+.modes .boards {
+  gap: 1.6vw;
+}
+.modes .board {
+  box-sizing: border-box;
+  width: 21vw;
+  height: 23vh;
+  padding: 3.4vh 1vw;
+  text-align: left;
+  text-transform: uppercase;
+  border: 1px solid #687393;
+  border-radius: 1vw;
+  background: linear-gradient(140deg, #384775, #121833 70%);
+  color: #edf3ff;
+  font: italic 900 min(2.25vw, 4.5vh) / 1.1 system-ui;
+  letter-spacing: -0.035em;
+  cursor: pointer;
+}
+.modes .board::before {
+  content: "";
+  position: absolute;
+  top: 2.4vh;
+  left: 1vw;
+  width: 32%;
+  height: 1vh;
+  background: repeating-linear-gradient(115deg, #72edff 0 1vw, transparent 1vw 1.3vw);
+}
+.modes .board.lit,
+.modes .board:hover,
+.modes .board:focus-visible {
+  color: #111425;
+  border-color: #feefb7;
+  background: linear-gradient(130deg, #ffed94, #ffa439);
+  box-shadow: 0 0 4vw #ffc04d42;
+}
+.modes .board.lit::before {
+  filter: brightness(0.2);
+}

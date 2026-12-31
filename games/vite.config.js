@@ -16,7 +16,7 @@ export default defineConfig({
           if (id.endsWith("/three/build/three.module.js")) return "three-renderer";
         },
       },
-      input: ["emberwick", "tilt-grand-prix", "night-market-throwdown", "breakwater", "arcade"].map((name) =>
+      input: ["emberwick", "tilt-grand-prix", "night-market-throwdown", "breakwater", "upstream"].map((name) =>
         resolve(name, "index.html"),
       ),
     },

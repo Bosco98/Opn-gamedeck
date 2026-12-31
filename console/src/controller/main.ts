@@ -1,4 +1,3 @@
-import { arcade } from "../arcade";
 import { gameMenu } from "./game-menu";
 import { unlockAudio, sounds } from "../audio";
 import {
@@ -157,6 +156,9 @@ function startController(
   const actions: Record<string, Record<string, string>> = {
     fighter: { a: "Punch", b: "Kick", x: "Guard", y: "Skill" },
     platformer: { a: "Jump", b: "Dash", x: "Shield", y: "Strike" },
+    aurelia: { a: "Jump / Glide", b: "Sprint", x: "Turn left", y: "Turn right" },
+    rolling: { a: "Gas", b: "Brake", x: "Shift down", y: "Shift up" },
+    gforce: { a: "Gas", b: "Boost", x: "Brake", y: "Spin" },
     racing: { a: "Start / Gears", b: "Drift" },
   };
 
@@ -168,8 +170,7 @@ function startController(
     surface.dataset.game = display.gameId ?? "";
     surface.dataset.view = menu ? display.view ?? "library" : "ingame";
     surface.dataset.lead = String(crowned);
-    const title = arcade(display.gameId ?? "");
-    const labels: Record<string,string> | undefined = title ? {a:title.a,b:title.b} : actions[display.gameId ?? ""];
+    const labels = actions[display.gameId ?? ""];
     profileMount.querySelectorAll<HTMLButtonElement>(".ocx-btn, .oct-btn").forEach(button => {
       const key = button.dataset.btn!;
       const action = labels?.[key];
@@ -182,6 +183,25 @@ function startController(
         button.removeAttribute("aria-label");
       }
     });
+    const classic = profileMount.querySelector(".ocx-center");
+    if (display.gameId !== "gforce") classic?.querySelector(".slide-keys")?.remove();
+    else if (classic && !classic.querySelector(".slide-keys")) {
+      const buttons=document.createElement("div");
+      buttons.className="slide-keys";
+      for (const side of ["left","right"]) {
+        const key=document.createElement("button");
+        key.textContent=side==="left"?"‹ Slide":"Slide ›";
+        key.setAttribute("aria-label","Slide "+side);
+        key.onpointerdown=(e)=>{
+          e.preventDefault();
+          key.setPointerCapture(e.pointerId);
+          session.sendInput("slide",{side,down:true});
+        };
+        key.onlostpointercapture=()=>session.sendInput("slide",{side,down:false});
+        buttons.append(key);
+      }
+      classic.append(buttons);
+    }
     const center = profileMount.querySelector(".oct-center");
     if (center && display.gameId === "racing" && !center.querySelector(".paddles")) {
       const paddles = document.createElement("div");

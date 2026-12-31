@@ -1,7 +1,21 @@
-import { arcade } from "../arcade";
 import type { GameEntry } from "../registry";
 
 const controls: Record<string, string[]> = {
+  aurelia: [
+    "WASD moves. Hold Space to glide. Use Q and E to turn and Tab for the map.",
+    "Move with the stick. A jumps or glides. Hold B to sprint. X and Y turn.",
+    "Drag with the right button to look. In Mouse mode, left jumps and right sprints.",
+  ],
+  gforce: [
+    "Arrows steer, accelerate and brake. Shift boosts after lap one. Press P to pause.",
+    "Use the stick to steer. A accelerates, B boosts, X brakes and Y spins. Use two pads for VS.",
+    "Turn Mouse on to steer. Left accelerates and right boosts.",
+  ],
+  rolling: [
+    "Use arrows to steer. Z accelerates and X brakes. Press Esc to pause.",
+    "Steer with the left stick. Use the triggers for gas and brake. A second pad can join split screen.",
+    "Turn Mouse on to steer. Left accelerates and right brakes.",
+  ],
   breakwater: [
     "WASD or arrows to aim. Space and Shift control A and B. P pauses. Y returns to the event list.",
     "Use the stick or D-pad to aim, A / × and B / ○ for actions. Start pauses. Y / △ opens events.",
@@ -25,12 +39,7 @@ const controls: Record<string, string[]> = {
 };
 
 export function Controls({ game }: { game: GameEntry }) {
-  const title = arcade(game.id);
-  const rows = title ? [
-    `Move with arrows. Space to use ${title.a}, Shift for ${title.b}. Player 2 uses WASD, F and G. P pauses.`,
-    `Stick to move. A / × for ${title.a}, B / ○ for ${title.b}. Start pauses. Use B on the title screen for two players.`,
-    `Move the pointer to steer. Left click for ${title.a}, right click for ${title.b}.`
-  ] : controls[game.id];
+  const rows = controls[game.id];
   if (!rows) return null;
   return (
     <dialog id="devices" aria-labelledby="devices-title">
@@ -38,7 +47,7 @@ export function Controls({ game }: { game: GameEntry }) {
         <button className="back">Close</button>
       </form>
       <h2 id="devices-title">{game.title}</h2>
-      <p>Press Enter or A / × to play. Use Esc, Select or the Library button to return.</p>
+      <p>Press Enter or A / × to play. Use Select or the Library button to return.</p>
       {rows.map((text, i) => (
         <section key={text}>
           <h3>{["Keyboard", "Gamepad", "Mouse"][i]}</h3>

@@ -369,3 +369,13 @@ html, body {
 @media(max-aspect-ratio:1/1){.game-options{grid-template-columns:repeat(2,minmax(0,1fr));padding-inline:4%}}
 .remote[data-view=ingame]:has(.game-trigger:not(.hidden)) .role {display:none}
 .game-options button {touch-action:pan-y}
+.remote .slide-keys {
+  position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);
+  display:flex;gap:8px;width:min(31cqw,250px);
+}
+.remote .slide-keys button {
+  flex:1;padding:0;height:clamp(42px,13vmin,68px);border-radius:14px;
+  background:#143145;color:#effbff;font:700 clamp(11px,2.9vmin,16px) system-ui;
+  border:1px solid #6ac5d0;touch-action:none;
+}
+.remote .slide-keys button:active {color:#102039;background:#94ebe9}

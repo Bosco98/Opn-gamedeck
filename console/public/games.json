@@ -43,94 +43,31 @@
       "maxPlayers": 1
     },
     {
-      "id": "ink",
-      "title": "Prism Riot",
-      "tagline": "Paint control · Arena battle",
-      "cover": "covers/ink.webp",
-      "url": "games/arcade/index.html?game=ink",
+      "id": "aurelia",
+      "title": "Aurelia",
+      "tagline": "Isle of Light · Explore the island and restore the lighthouse",
+      "cover": "covers/aurelia.svg",
+      "url": "games/aurelia/index.html",
       "profile": "classic",
-      "maxPlayers": 2
+      "maxPlayers": 1
     },
     {
-      "id": "gt",
-      "title": "Marina Rush",
-      "tagline": "Coastal grand tour · Harbor sprint",
-      "cover": "covers/gt.webp",
-      "url": "games/arcade/index.html?game=gt",
+      "id": "gforce",
+      "title": "G-Force X",
+      "tagline": "Futuristic racing · 30 ships on the grid",
+      "cover": "covers/gforce.svg",
+      "url": "games/gforce/index.html",
       "profile": "classic",
-      "maxPlayers": 2
+      "maxPlayers": 1
     },
     {
-      "id": "court",
-      "title": "Rooftop Five",
-      "tagline": "Street basketball · First to five",
-      "cover": "covers/court.webp",
-      "url": "games/arcade/index.html?game=court",
+      "id": "rolling",
+      "title": "Circuit Series",
+      "tagline": "Stock car racing · Five circuits from Rolling Start",
+      "cover": "covers/rolling.svg",
+      "url": "games/rolling/index.html",
       "profile": "classic",
-      "maxPlayers": 2
-    },
-    {
-      "id": "kart",
-      "title": "Brasswheel Bay",
-      "tagline": "Toy karts · Gadget race",
-      "cover": "covers/kart.webp",
-      "url": "games/arcade/index.html?game=kart",
-      "profile": "classic",
-      "maxPlayers": 2
-    },
-    {
-      "id": "isle",
-      "title": "Moonseed",
-      "tagline": "Island exploration · Shared quest",
-      "cover": "covers/isle.webp",
-      "url": "games/arcade/index.html?game=isle",
-      "profile": "classic",
-      "maxPlayers": 2
-    },
-    {
-      "id": "ski",
-      "title": "Glacier Line",
-      "tagline": "Alpine skiing · Slalom",
-      "cover": "covers/ski.webp",
-      "url": "games/arcade/index.html?game=ski",
-      "profile": "classic",
-      "maxPlayers": 2
-    },
-    {
-      "id": "bike",
-      "title": "Timber Drop",
-      "tagline": "Forest downhill · Bike tricks",
-      "cover": "covers/bike.webp",
-      "url": "games/arcade/index.html?game=bike",
-      "profile": "classic",
-      "maxPlayers": 2
-    },
-    {
-      "id": "jet",
-      "title": "Ion Divide",
-      "tagline": "Magnetic racers · Energy sprint",
-      "cover": "covers/jet.webp",
-      "url": "games/arcade/index.html?game=jet",
-      "profile": "classic",
-      "maxPlayers": 2
-    },
-    {
-      "id": "deck",
-      "title": "Peachslide",
-      "tagline": "Sunset skate · Street freestyle",
-      "cover": "covers/deck.webp",
-      "url": "games/arcade/index.html?game=deck",
-      "profile": "classic",
-      "maxPlayers": 2
-    },
-    {
-      "id": "wall",
-      "title": "Citadel Run",
-      "tagline": "Mountain ramparts · Bike trial",
-      "cover": "covers/wall.webp",
-      "url": "games/arcade/index.html?game=wall",
-      "profile": "classic",
-      "maxPlayers": 2
+      "maxPlayers": 1
     }
   ]
 }

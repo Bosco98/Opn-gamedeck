@@ -18,6 +18,8 @@ export function localControls(game, { onInput, onJoin, onLeave }, playing) {
     }
   }
   window.addEventListener("deck-pad", ({ detail: { index, now, last, left } }) => {
+    // These games poll native pads, including the second split-screen seat.
+    if (game === "rolling" || game === "gforce") return;
     let slot = pads.get(index);
     if (left) {
       if (slot === undefined) return;
@@ -94,7 +96,7 @@ export function localControls(game, { onInput, onJoin, onLeave }, playing) {
     else
       send(0, "move", {
         x,
-        y: axis((e.clientY / innerHeight) * 2 - 1),
+        y: fight || game === "aurelia" || game === "breakwater" ? axis((e.clientY / innerHeight) * 2 - 1) : 0,
       });
   });
   document.addEventListener("mousedown", (e) => {

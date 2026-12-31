@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port 5176 --strictPort",
-    "build": "vite build",
+    "build": "vite build && python3 -B upstream/build.py",
     "test": "node --test"
   },
   "dependencies": {
