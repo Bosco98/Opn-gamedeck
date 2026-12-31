@@ -201,3 +201,28 @@ test("Wet bends lose grip earlier and recover on a straight", () => {
     assert.ok(p.slip < 0.01);
   }
 });
+
+test("A held carve builds yaw, opens the tuck and then straightens", () => {
+  const p = skater(0);
+  p.path = { bend: () => 0, slope: () => 0 };
+  p.v = 24;
+  p.x = 0;
+  for (let i = 0; i < 30; i++) tick(p);
+  assert.ok(p.tuck > 0.95);
+  tick(p, { x: 1 });
+  assert.ok(p.load > p.turn && p.turn > p.heading && p.heading > 0);
+  for (let i = 1; i < 18; i++) tick(p, { x: 1 });
+  assert.ok(p.heading > 0.18 && p.tuck < 0.2);
+  for (let i = 0; i < 15; i++) tick(p);
+  assert.ok(Math.abs(p.heading) < 0.01 && p.tuck > 0.8);
+});
+
+test("Midair steering cannot reverse the takeoff line instantly", () => {
+  const p = skater(0);
+  p.path = { bend: () => 0, slope: () => 0 };
+  p.v = 22;
+  for (let i = 0; i < 14; i++) tick(p, { x: -1 });
+  tick(p, { x: -1, press: { b: true } });
+  for (let i = 0; i < 12; i++) tick(p, { x: 1 });
+  assert.ok(p.h > 0 && p.heading < 0 && p.vx < 0);
+});

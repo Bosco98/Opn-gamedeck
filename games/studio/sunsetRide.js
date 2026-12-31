@@ -52,6 +52,8 @@ export function skater(i, mode = "rain") {
     v: 7,
     turn: 0,
     load: 0,
+    heading: 0,
+    tuck: 0,
     compression: 0,
     chatter: 0,
     slip: 0,
@@ -92,7 +94,7 @@ export function ride(p, input, dt, t, notify, contact) {
     if (!p.fall) {
       p.x = 0;
       p.v = 11;
-      p.load = p.turn = p.vx = 0;
+      p.heading = p.load = p.turn = p.vx = 0;
       p.safe = 1;
     }
     return;
@@ -108,6 +110,14 @@ export function ride(p, input, dt, t, notify, contact) {
   // Weight moves first. The trucks centre faster than they load.
   p.load = approach(p.load, steer, down ? 23 : 8);
   p.turn = approach(p.turn, p.load, down ? (steer ? 14 : 26) : 5);
+  // Unfold to move weight across the deck before entering a carve.
+  p.tuck = approach(
+    p.tuck,
+    down && !sliding && !(input.y > 0.5)
+      ? clamp((p.v - 11) / 7, 0, 1) * (1 - Math.abs(p.load))
+      : 0,
+    9,
+  );
   const sky = p.mode === "sky";
   p.slide = approach(p.slide, +sliding, 12);
   const carve = sliding && k * p.turn > 0.0012;
@@ -162,22 +172,30 @@ export function ride(p, input, dt, t, notify, contact) {
     down && !sliding ? clamp((demand - limit) / 7, 0, 1) : 0,
     12,
   );
-  const outward =
-    -k *
-    Math.min(p.v, 26) ** 2 *
-    (p.mode === "rain" ? 0.22 : 0.19) *
-    (1 - p.slide * 0.74);
-  const rolling =
-    (1 - 0.25 * p.slip) * p.v * Math.sin(p.turn * (0.43 - 0.005 * p.v));
+  // Integrate truck rotation instead of steering sideways across the lane.
+  // Follow part of the road curvature, leaving the rider to set the line.
+  const roadAngle = Math.atan(slope(p.s));
+  const curveRate = (k * p.v) / tangent ** 3;
+  const grip = 1 - 0.38 * p.slip;
+  const wheelAngle = 0.067 * p.turn * (0.45 + 0.55 * Math.abs(p.turn));
+  const yawRate = (Math.max(16, p.v) * Math.tan(wheelAngle)) / 0.71;
   if (down || sky) {
-    p.vx = approach(
-      p.vx,
-      rolling + outward,
-      sliding ? 5 : down ? 30 - 14 * p.slip : 5,
+    const recovery = Math.abs(steer) < 0.04 && !sliding;
+    const trail = recovery ? 19 : sliding ? 4 : 5.1;
+    const twist = recovery ? 0 : yawRate * grip * (sliding ? 1.16 : 1);
+    const drift = curveRate * (sliding ? 0.12 : 0.66 + 0.28 * p.slip);
+    p.heading = clamp(
+      approach(p.heading, twist / trail - drift / 5.1, trail),
+      -0.49,
+      0.49,
     );
   } else {
-    p.vx = clamp(p.vx + steer * 3 * dt, -9, 9);
+    p.heading += (0.12 * steer - curveRate) * dt;
   }
+  const direction = clamp(roadAngle + p.heading, -1.19, 1.19);
+  const forward = p.v * Math.cos(direction);
+  const rolling = p.v * Math.sin(direction) - slope(p.s) * forward;
+  p.vx = approach(p.vx, rolling, sliding ? 6 : 44);
   p.x += p.vx * dt;
   if (input.press.b) p.buffer = 0.14;
   if (p.buffer > 0 && down) {
@@ -211,7 +229,7 @@ export function ride(p, input, dt, t, notify, contact) {
     }
   }
   const prev = p.s;
-  p.s += (Math.sqrt(Math.max(0, p.v ** 2 - p.vx ** 2)) * dt) / tangent;
+  p.s += forward * dt;
   // Road UV repeats every 22 metres. Front and rear trucks hit each
   // joint separately, regardless of the render rate.
   if (!p.h && down) {
@@ -260,6 +278,8 @@ export function ride(p, input, dt, t, notify, contact) {
     }
     p.scrape = 0.24;
     p.x = side * edge;
+    const rebound = side * steer > 0 ? 0 : 0.055;
+    p.heading = side * Math.min(side * p.heading, -rebound);
     p.vx = side * Math.min(side * p.vx, -0.85);
     if (p.v > 11) p.v = approach(p.v, 11, 1.35);
   }

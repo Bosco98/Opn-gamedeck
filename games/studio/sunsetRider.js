@@ -56,7 +56,14 @@ export function rider(index = 0) {
     board = group(rig, 0, 0.118),
     body = group(rig);
   const sides = [-1, 1];
-  board.add(piece("board"));
+  // The bushings let the deck lean while both wheels stay planted.
+  // Rotate the entire assembly together only during aerial tricks.
+  const trucks = group(rig, 0, 0.118);
+  const deck = piece("board");
+  board.add(deck);
+  for (const name of ["axle", "bearing", "hanger", "hubs", "nut", "treads"]) {
+    trucks.add(deck.getObjectByName(name));
+  }
   const dye = {
     skin,
     jersey: index ? shell : 0xfff3df,
@@ -313,34 +320,42 @@ export function rider(index = 0) {
       lift = max(0, -sin(stroke)) * push;
     const apex = air * Math.max(0, sin((p.air || 0) * 4));
     const weight = p.load || turn;
+    const compact = p.tuck || 0;
     const impact = (p.landing || 0) / 0.2;
     const compression = Math.sin(pi * impact ** 2);
-    const lean = weight * (0.23 + speed * 0.26 + slide * 0.33),
-      tuck = 0.147 * speed + 0.211 * slide + 0.073 * air;
+    const lean = weight * (0.37 + speed * 0.39 + slide * 0.21),
+      tuck =
+        0.11 * speed +
+        0.155 * compact +
+        0.09 * Math.abs(weight) +
+        0.211 * slide +
+        0.073 * air;
     const crash = min(1, fall * 3, max(0, (0.83 - fall) * 5));
     rig.rotation.set(0, 0, -crash * 1.47 * (turn < 0 ? -1 : 1));
-    rig.position.y = 0.19 * crash + p.chatter * 0.012;
+    rig.position.y = 0.19 * crash + (p.chatter || 0) * 0.012;
     board.rotation.set(
       0.42 * air * cos((p.air || 0) * 5) * (1 - wing),
       0,
-      flip * 2 * pi - 0.16 * turn,
+      flip * 2 * pi - 0.216 * turn,
     );
+    trucks.rotation.set(board.rotation.x, 0, flip * 2 * pi);
     body.position.set(
-      0.36 * lean - 0.06 * push,
+      0.48 * lean - 0.06 * push,
       1.02 -
         tuck -
         0.155 * compression -
-        p.compression -
-        0.018 * p.chatter +
+        (p.compression || 0) -
+        0.018 * (p.chatter || 0) +
         0.005 * sin(4 * t) -
         0.116 * push +
         0.037 * reach +
         0.062 * lift,
-      0.034 - 0.095 * Math.abs(weight) + 0.11 * slide + 0.068 * reach,
+      0.034 - 0.15 * Math.abs(weight) + 0.11 * slide + 0.068 * reach,
     );
     body.rotation.set(
       -0.18 -
         (0.41 + 0.13 * speed) * speed -
+        0.37 * compact -
         0.13 * compression -
         0.34 * slide -
         0.09 * wing,
@@ -349,7 +364,7 @@ export function rider(index = 0) {
       "ZXY",
     );
     head.rotation.set(
-      0.13 + 0.39 * speed + 0.22 * slide,
+      0.13 + 0.35 * compact + 0.39 * speed + 0.22 * slide,
       0.515 - 0.29 * turn - 0.36 * push - 0.21 * reach,
       0.32 * lean,
       "YXZ",
@@ -400,13 +415,18 @@ export function rider(index = 0) {
         s * spread + 0.15 * lean,
         body.position.y +
           0.01 -
-          0.173 * s * lean +
+          0.51 * s * lean +
           0.315 * air -
           s * (0.14 * air + 0.113 * sin((p.air || 0) * 6) * air) +
           0.17 * wing -
           0.32 * slide +
           0.175 * s * reach,
         0.058 + 0.176 * speed + 0.337 * s - 0.52 * s * reach - 0.31 * wing,
+      );
+      // Hands fold behind the hips in the aerodynamic tuck.
+      hand.position.lerp(
+        pole.set(0.14 * s, body.position.y + 0.08, 0.36),
+        compact,
       );
       const drag = slide * max(0, s * turn);
       hand.rotation.set(-speed * (1 - drag), 0.4 * s, s * (0.4 + air));

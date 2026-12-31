@@ -112,6 +112,7 @@ export function sunset({
       bank: 0,
       camX: i ? -1.35 : 1.35,
       camV: 7,
+      follow: 0,
       camH: 0,
       queue: {},
     };
@@ -245,12 +246,9 @@ export function sunset({
   function position(p) {
     p.root.position.set(cx(p.s) + p.x, cy(p.s) + p.h + 0.014, -p.s);
     // Face the actual travel vector except when the tail breaks loose.
-    const forward =
-      Math.sqrt(Math.max(0, p.v ** 2 - p.vx ** 2)) / Math.hypot(1, slope(p.s));
     const yaw =
-      p === riders[1] && players === 1
-        ? Math.atan(slope(p.s)) + 0.15 * p.turn
-        : Math.atan2(slope(p.s) * forward + p.vx, Math.max(1, forward));
+      Math.atan(slope(p.s)) +
+      (p === riders[1] && players === 1 ? 0.15 * p.turn : p.heading);
     p.root.rotation.set(
       Math.atan((cy(p.s + 1) - cy(p.s - 1)) * 0.5 * Math.cos(yaw)),
       -yaw - (0.52 * p.slide + 0.08 * p.slip) * p.turn,
@@ -278,20 +276,20 @@ export function sunset({
   function view(i) {
     const p = riders[i],
       s = p.s,
-      d = 3.32 + p.camV * 0.022 + p.wing * 1.25,
+      d = 2.85 + p.camV * 0.014 + p.wing * 1.25,
       look = 5.6 + p.camV * 0.14;
     update(t, s, riders);
     sunlight(s);
     for (const q of riders)
       q.root.visible = q.shade.visible = q === p || q.s > s - 1.2;
     camera.position.set(
-      cx(s - d) + p.camX * 0.91,
-      cy(s - d) + 1.54 + p.camH,
+      cx(s - d) + p.camX - p.follow,
+      cy(s - d) + 1.19 + p.camH - 0.1 * p.tuck,
       -s + d,
     );
     camera.lookAt(
-      cx(s + look) + p.camX * 0.72,
-      cy(s + look) + 0.93 + p.camH,
+      cx(s + look) + p.camX + p.follow * 0.65,
+      cy(s + look) + 0.92 + p.camH,
       -s - look,
     );
     camera.rotateZ(p.bank);
@@ -310,9 +308,10 @@ export function sunset({
         ride(p, { ...inputs[i], press: p.queue }, 1 / 60, t, fx, roadSound);
         p.queue = {};
         p.camH = (p.camH || 0) * 0.8 + 0.2 * p.h * (sky ? 0.83 : 0.32);
-        p.camX += (p.x - p.camX) * 0.24;
+        p.camX += (p.x - p.camX) * 0.21;
+        p.follow += (p.heading * 1.5 - p.follow) * 0.09;
         p.camV += (p.v - p.camV) * 0.07;
-        p.bank += (-p.turn * (0.093 + 0.09 * p.slide) - p.bank) * 0.105;
+        p.bank += (-p.turn * (0.045 + 0.08 * p.slide) - p.bank) * 0.105;
         p.marks = p.marks.filter((m) => t - m[3] < 0.29);
         if ((p.slide > 0.36 || p.scrape) && !p.h && !p.fall)
           for (const side of [-1, 1])
