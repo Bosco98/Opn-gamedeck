@@ -946,7 +946,7 @@ export function athlete(body, index, jersey, trim, label, soccer = false) {
               end.rotation.x += 0.38 * swing;
             }
             if (p.cut > 0 && s < 0) {
-              const t = p.cut / 0.29;
+              const t = p.cut / (p.cutDuration ?? 0.29);
               target.lerp(
                 axis.set(0.43 * cos(t * PI), 0.35, 0.59),
                 sin(t * PI),

@@ -223,3 +223,69 @@ test("solo teammate pursues the loose ball without a manual tackle", () => {
   assert.ok(poke);
   assert.ok(recovered);
 });
+
+for (const [hz, players, starters] of [
+  [15, 2, [0, 4]],
+  [15, 1, [1, 5]],
+  [30, 1, [1, 5]],
+  [90, 1, [1, 5]],
+]) {
+  test(`Golden Goal: repeated tackles near boards resolve at ${hz} Hz with starters ${starters}`, () => {
+    const roster = Array.from({ length: 6 }, (_, identity) => ({ identity }));
+    for (const [team, id] of starters.entries()) {
+      const i = team * 3;
+      [roster[i], roster[id]] = [roster[id], roster[i]];
+    }
+    const inputs = [0, 1].map(() => ({ x: 0, y: 0, press: {} }));
+    let ends = 0;
+    const s = football({
+      players,
+      roster,
+      inputs,
+      fx() {},
+      end() {
+        ends++;
+      },
+    });
+    // Solo leaves the controller idle. The local duel reproduces the
+    // sideline loop by chasing every loose ball and shooting in range.
+    for (let frame = 0; frame < hz * 180 && !s.done; frame++) {
+      if (players === 2)
+        for (const [team, p] of inputs.entries()) {
+          const a = s.control[team],
+            dir = team ? -1 : 1;
+          p.press = {};
+          if (a === s.owner && !s.flight) {
+            p.x = dir;
+            p.y = 0;
+            p.a = s.hold < 0.55;
+            if (a.x * dir > 3.1 && !s.hold) p.press.a = true;
+          } else {
+            const dx = s.ball.x - a.x,
+              dz = s.ball.z - a.z,
+              d = Math.max(1, Math.hypot(dx, dz));
+            p.x = dx / d;
+            p.y = dz / d;
+            p.a = false;
+            if (!s.flight && d < 1.4 && !a.cool) p.press.a = true;
+          }
+        }
+      s.tick(1 / hz);
+    }
+    assert.equal(ends, 1);
+    assert.notEqual(s.score[0], s.score[1]);
+  });
+}
+test("a close manual tackle contacts the exposed ball before a full lunge would land", () => {
+  const { s, tick, other } = setup(2);
+  tick(22);
+  const q = s.control[1];
+  q.x = s.owner.x + 1.38;
+  q.z = s.owner.z;
+  other.press.a = true;
+  tick();
+  assert.equal(s.flight, null);
+  tick();
+  assert.equal(s.flight?.kind, "loose");
+  assert.ok(q.challenge.hit);
+});

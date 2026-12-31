@@ -50,6 +50,11 @@ export function football({ players, roster, inputs, fx, end }) {
     done: false,
   };
   const say = (message, ttl = 0.85) => Object.assign(s, { message, ttl });
+  // Remember repeated cuts across possessions, reset for each match.
+  const cuts = [
+    { side: 0, count: 0 },
+    { side: 0, count: 0 },
+  ];
   let age = 0,
     protectedTime = 0,
     freeze = 0;
@@ -204,7 +209,10 @@ export function football({ players, roster, inputs, fx, end }) {
     const skill = d < 4.6 ? p.profile.finish : p.profile.shot;
     const guard = nearest(sides[1 - p.team], { x: line * k, z: 0 });
     const corner = Math.abs(input.y) > 0.21 ? input.y : guard.z >= 0 ? -1 : 1;
-    const aim = corner * (cpu ? 1.32 : 1.49);
+    // Neutral shots favour accuracy over placement. Aim across the
+    // keeper for a wider finish, at the risk of missing on a poor release.
+    const aimed = Math.abs(input.y) > 0.21;
+    const aim = corner * (cpu ? 1.32 : aimed ? 1.58 : 1.41);
     const miss = cpu
       ? 0
       : Math.max(0, d - 7) * 0.074 +
@@ -360,8 +368,25 @@ export function football({ players, roster, inputs, fx, end }) {
     fx(115, 0.16);
   }
   function tackle(p, input) {
-    p.cool = 0.96;
-    commit(p, ball, 0.36, input);
+    // Aim at the next touch. A short, planted jab beats a moving ball
+    // sooner than a full lunge. Keep its sweep locked once the leg extends.
+    p.cool = input ? 0.62 : 0.96;
+    const duration = input ? (distance(p, ball) < 1.14 ? 0.22 : 0.29) : 0.36;
+    commit(p, ball, duration, input);
+    if (input) {
+      const c = p.challenge;
+      c.manual = true;
+      const lead = duration * 0.38;
+      const yaw = Math.atan2(
+        ball.x - p.x + ball.vx * lead,
+        ball.z - p.z + ball.vz * lead,
+      );
+      c.yaw += clamp(
+        Math.atan2(Math.sin(yaw - c.yaw), Math.cos(yaw - c.yaw)),
+        -0.42,
+        0.42,
+      );
+    }
   }
   function challenges(dt) {
     for (const p of roster) {
@@ -372,11 +397,11 @@ export function football({ players, roster, inputs, fx, end }) {
         ball,
         s.owner,
         dt,
-        0.91 + 0.037 * p.profile.defense,
+        (c.manual ? 1.09 : 0.91) + 0.037 * p.profile.defense,
         !s.flight &&
           s.owner.team !== p.team &&
-          protectedTime <= 0 &&
-          !s.owner.cut &&
+          (protectedTime <= 0 || (c.manual && age > 0.12)) &&
+          (!s.owner.cut || (c.manual && s.owner.cut < 0.075)) &&
           !p.stun,
       );
       if (!hit) continue;
@@ -391,6 +416,14 @@ export function football({ players, roster, inputs, fx, end }) {
         across = 3.8;
       ball.vx = ball.vx * 0.18 + sn * push + side * cs * across;
       ball.vz = ball.vz * 0.18 + cs * push - side * sn * across;
+      // At the boards, clear into the open half instead of repeatedly
+      // bouncing the same poke straight back into the scrum.
+      const endBoard = Math.abs(ball.x) > line - 1.9;
+      const sideBoard = Math.abs(ball.z) > touch - 1.25;
+      if (endBoard && ball.vx * ball.x > 0)
+        ball.vx = -Math.sign(ball.x) * (Math.abs(ball.vx) + 2.6);
+      if (sideBoard && ball.vz * ball.z > 0)
+        ball.vz = -Math.sign(ball.z) * (Math.abs(ball.vz) + 2.6);
       ball.vy = 1.85;
       s.owner.stun = 0.14;
       s.owner.lostAt = s.time;
@@ -436,16 +469,35 @@ export function football({ players, roster, inputs, fx, end }) {
       if (!s.flight && s.owner === p) {
         if (press.b) pass(p, input);
         else if (press.y && !p.cool && !s.hold) {
+          const side =
+            Math.abs(input.y) > 0.25 ? Math.sign(input.y) : p.z > 0 ? -1 : 1;
+          const read = cuts[team];
+          const anticipated = read.count > 0 && read.side === side;
           for (const q of sides[1 - team])
-            if (distance(p, q) < 2.1 && (q.pressure > 0 || q.challenge)) {
-              q.stun = 0.31;
+            if (
+              distance(p, q) < 2.1 &&
+              (q.challenge || (!anticipated && q.pressure > 0.14))
+            ) {
+              q.stun = 0.21;
               q.cool = 0.92;
               q.pressure = 0;
             }
-          p.cut = 0.29;
-          p.cool = 1.44 - p.profile.handle * 0.063;
-          p.side =
-            Math.abs(input.y) > 0.25 ? Math.sign(input.y) : p.z > 0 ? -1 : 1;
+          // A defender who has seen this exit can plant instead of biting.
+          const covered =
+            anticipated &&
+            sides[1 - team].some(
+              (q) =>
+                !q.stun &&
+                !q.challenge &&
+                distance(q, p) < 2.35 &&
+                (q.x - p.x) * sign(team) > 0 &&
+                (q.z - p.z) * side > 0,
+            );
+          p.cut = p.cutDuration = covered ? 0.17 : 0.25;
+          p.cool = 1.8 - p.profile.handle * 0.054;
+          p.side = side;
+          read.count = read.side === p.side ? Math.min(3, read.count + 1) : 1;
+          read.side = p.side;
           say("Step over", 0.48);
           fx(260);
         } else if (s.hold || press.a) {
@@ -476,7 +528,7 @@ export function football({ players, roster, inputs, fx, end }) {
         Math.max(q.stun, q.cool) * 1.35 -
         Math.min(0.45, q.pressure * 2);
       const hunter =
-        !own && !s.flight && partner
+        !own && !s.flight
           ? bots.reduce((a, b) => (pressCost(a) < pressCost(b) ? a : b))
           : nearest(bots, ball);
       const cover = nearest(
@@ -518,7 +570,19 @@ export function football({ players, roster, inputs, fx, end }) {
             !own && !s.flight
               ? jockey(p, s.owner, input, 1.13)
               : [input.x, input.y];
-          drive(p, x, z, carrier && s.hold ? 2.65 : input.xBtn ? 6.8 : 4.7, dt);
+          drive(
+            p,
+            x,
+            z,
+            carrier && s.hold
+              ? 2.65
+              : input.xBtn
+                ? carrier
+                  ? 5.86
+                  : 6.8
+                : 4.7,
+            dt,
+          );
           continue;
         }
         let x,
@@ -551,7 +615,7 @@ export function football({ players, roster, inputs, fx, end }) {
             p.profile.handle >= 8 &&
             d > 5.9
           ) {
-            p.cut = 0.29;
+            p.cut = p.cutDuration = 0.29;
             p.cool = 1.45;
             p.side = escape;
             say("Step over", 0.48);
@@ -600,11 +664,19 @@ export function football({ players, roster, inputs, fx, end }) {
           const supporting = partner && distance(partner, s.owner) < 2.15;
           // Approach from the unguarded shoulder. Only yield a tackle
           // while the human's foot is actually coming forward.
+          const history = cuts[1 - team];
           const side =
             supporting && Math.abs(partner.z - s.owner.z) > 0.35
               ? -Math.sign(partner.z - s.owner.z)
-              : flank;
-          const closing = partner && !p.cool;
+              : history.count && Math.abs(ball.z) < 2
+                ? history.side
+                : flank;
+          const closing = !p.cool;
+          const reading =
+            history.count >= 2 &&
+            s.owner.side === history.side &&
+            Math.abs(dz) < 1.4 &&
+            dz * history.side >= 0;
           x =
             s.owner.x -
             k * (supporting ? 0.94 : 1.24) +
@@ -614,20 +686,26 @@ export function football({ players, roster, inputs, fx, end }) {
             (trailing
               ? flank * 1.25
               : s.owner.vz * 0.09 + side * (supporting ? 0.93 : 0.58));
-          v = closing ? (supporting ? 5.85 : 4.55) : 3.92;
+          v = closing ? (supporting ? 5.85 : partner ? 4.55 : 5.15) : 3.92;
           const inReach =
             distance(p, ball) < 1.48 && distance(p, s.owner) < 1.86;
           if (
             !s.flight &&
             !p.cool &&
             !p.stun &&
-            !s.owner.cut &&
+            (!s.owner.cut || reading) &&
             inReach &&
             (!trailing || (partner && distance(p, ball) < 1.04)) &&
             age > (partner ? 0.28 : 0.38)
           ) {
             p.pressure += dt;
-            const delay = partner ? (s.hold ? 0.12 : 0.24) : 0.32;
+            const delay = reading
+              ? 0.09
+              : partner
+                ? s.hold
+                  ? 0.12
+                  : 0.24
+                : 0.23;
             if (
               p.pressure > delay &&
               protectedTime <= 0 &&
@@ -640,9 +718,28 @@ export function football({ players, roster, inputs, fx, end }) {
         } else if (p === cover) {
           x = -k * 9.18;
           z = clamp(ball.z * 0.38, -1.42, 1.42);
+          if (s.flight?.kind === "shot" && ball.vx * k < 0) {
+            // A keeper reacts to the flight, without knowing the chosen aim.
+            const travel = clamp((x - ball.x) / ball.vx, 0, 0.55);
+            z = clamp(ball.z + ball.vz * travel, -1.75, 1.75);
+            v = 5.5;
+          }
         } else {
-          x = (ball.x - k * 9) * 0.5;
-          z = -ball.z * 0.52;
+          // Screen the passing lane and cover a beaten first defender.
+          const runner = nearest(
+            sides[1 - team].filter((q) => q !== s.owner),
+            { x: -k * line, z: 0 },
+          );
+          x = clamp((ball.x - k * 9) * 0.5, -8.6, 8.6);
+          z = clamp(runner.z * 0.52 + ball.z * 0.32, -3.1, 3.1);
+          const read = cuts[1 - team];
+          if (!s.flight && read.count >= 2 && Math.abs(ball.z) < 3.5) {
+            // The second defender covers the familiar exit, leaving the
+            // other wing open for a change of direction or a pass.
+            x = clamp(ball.x - k * 2.85, -7.8, 7.8);
+            z = clamp(ball.z + read.side * 1.95, -4.4, 4.4);
+            v = 5.15;
+          }
         }
         drive(p, (x - p.x) * 1.7, (z - p.z) * 1.7, v, dt);
       }
