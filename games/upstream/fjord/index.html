@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Fjordrush</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        height: 100vh;
+        margin: 0;
+        color: white;
+        background:
+          radial-gradient(
+            circle at 76% 13%,
+            #fffde4 0 3vmin,
+            #ffe8c166 3.2vmin,
+            transparent 15vmin
+          ),
+          linear-gradient(#379bd6, #ffe3c6 24%, #b3dcf4 38%);
+        font: 700 2.15vmin system-ui;
+        overflow: hidden;
+      }
+      body::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(#f4fbff 11%, #85b6df 18%, #bcddf6 28%);
+        clip-path: polygon(
+          0 20%,
+          12% 9%,
+          17% 16%,
+          20% 14%,
+          23% 16%,
+          27% 11%,
+          35% 23%,
+          45% 13%,
+          49% 18%,
+          54% 12%,
+          56% 13%,
+          59% 8%,
+          66% 15%,
+          68% 14%,
+          76% 23%,
+          85% 16%,
+          88% 17%,
+          95% 11%,
+          100% 20%,
+          100% 100%,
+          0 100%
+        );
+      }
+      canvas,
+      main,
+      #hud {
+        position: absolute;
+        inset: 0;
+      }
+      main {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: center;
+        padding: 7vw;
+        background: linear-gradient(
+          90deg,
+          #092449e8,
+          #15224573 40%,
+          transparent 72%
+        );
+      }
+      h1 {
+        font: italic 1000 11vmin/0.96 system-ui;
+        letter-spacing: -0.075em;
+        text-transform: uppercase;
+        margin: 1vmin 0 2vmin;
+        text-shadow: 0 0.06em #224165;
+      }
+      b {
+        font-size: 1.9vmin;
+        text-transform: uppercase;
+        color: #ffdf74;
+        letter-spacing: 0.19em;
+      }
+      p {
+        line-height: 1.65;
+        margin: 0 0 4vmin;
+        white-space: pre-line;
+      }
+      button {
+        cursor: pointer;
+        background: #132951db;
+        border: 0;
+        color: white;
+        padding: 1.65vmin 3vmin;
+        margin: 0.55vmin 0;
+        font: inherit;
+        min-width: 32vmin;
+        text-align: left;
+        border-radius: 0.7vmin;
+      }
+      button:focus,
+      button:hover {
+        outline: none;
+        background: #ffdb65;
+        color: #092344;
+        transform: translateX(0.65vmin);
+      }
+      [hidden] {
+        display: none;
+      }
+      section {
+        position: absolute;
+        inset: 0;
+        padding: 3vmin;
+        pointer-events: none;
+        border-left: 1px solid #fff8;
+      }
+      section:first-child:not(:only-child) {
+        right: 50%;
+      }
+      section[data-effect="boost"] {
+        --flash: #1aeaba;
+      }
+      section[data-effect="crash"] {
+        --flash: #ff532a;
+      }
+      section[data-effect="boost"],
+      section[data-effect="crash"] {
+        box-shadow: inset 0 0 8vmin var(--flash);
+      }
+      section[data-effect="boost"] aside,
+      section[data-effect="crash"] aside {
+        background: #092449e8;
+        color: var(--flash);
+        border-bottom: 0.5vmin solid;
+        padding: 0.4vmin 3vmin;
+      }
+      section + section {
+        left: 50%;
+        border-left: 0.4vmin solid #142c49;
+      }
+      article {
+        display: inline-block;
+        padding: 1vmin 2vmin;
+        color: white;
+        background: #092449df;
+        line-height: 1.6;
+        border-left: 0.6vmin solid var(--color);
+        font-variant-numeric: tabular-nums;
+        border-radius: 0.5vmin;
+      }
+      strong {
+        font-size: 3.5vmin;
+        font-style: italic;
+      }
+      aside {
+        position: absolute;
+        bottom: 7%;
+        left: 50%;
+        transform: translateX(-50%);
+        font: italic 1000 4vmin system-ui;
+        text-shadow: 0 0.2vmin 0.6vmin #072554;
+        white-space: nowrap;
+      }
+    </style>
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body>
+    <canvas></canvas>
+    <div id="hud"></div>
+    <main></main>
+  </body>
+</html>

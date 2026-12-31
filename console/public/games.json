@@ -68,6 +68,69 @@
       "url": "games/rolling/index.html",
       "profile": "classic",
       "maxPlayers": 1
+    },
+    {
+      "id": "splotch",
+      "title": "Splotch",
+      "tagline": "Mix elements in an ink arena",
+      "cover": "covers/splotch.svg",
+      "url": "games/splotch/index.html",
+      "profile": "classic",
+      "maxPlayers": 4
+    },
+    {
+      "id": "fjordrush",
+      "title": "Fjordrush",
+      "tagline": "Lommehopp · Alpine time trial and split screen",
+      "cover": "covers/fjordrush.svg",
+      "url": "games/fjordrush/index.html",
+      "profile": "classic",
+      "maxPlayers": 2
+    },
+    {
+      "id": "nightshift",
+      "title": "Night Shift",
+      "tagline": "Street basketball · 3-on-3 to eleven",
+      "cover": "covers/nightshift.svg",
+      "url": "games/studio/index.html?game=nightshift",
+      "profile": "classic",
+      "maxPlayers": 2
+    },
+    {
+      "id": "rally",
+      "title": "Rocket Orchard",
+      "tagline": "Drift racing · Six karts and power-ups",
+      "cover": "covers/rally.svg",
+      "url": "games/studio/index.html?game=rally",
+      "profile": "classic",
+      "maxPlayers": 2
+    },
+    {
+      "id": "timber",
+      "title": "Copper Rush",
+      "tagline": "Downhill bikes · Stunts and speed",
+      "cover": "covers/timber.svg",
+      "url": "games/studio/index.html?game=timber",
+      "profile": "classic",
+      "maxPlayers": 2
+    },
+    {
+      "id": "terrace",
+      "title": "Sunset Lines",
+      "tagline": "Skate the waterfront · Link flips and grinds",
+      "cover": "covers/terrace.svg",
+      "url": "games/studio/index.html?game=terrace",
+      "profile": "classic",
+      "maxPlayers": 2
+    },
+    {
+      "id": "pass",
+      "title": "Cloud Passage",
+      "tagline": "Mountain bike trial · Beat the clock",
+      "cover": "covers/pass.svg",
+      "url": "games/studio/index.html?game=pass",
+      "profile": "classic",
+      "maxPlayers": 2
     }
   ]
 }

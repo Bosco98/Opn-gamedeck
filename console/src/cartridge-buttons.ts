@@ -1,0 +1,14 @@
+export const cartridgeButtons: Record<string, Record<string, string>> = {
+  splotch: { a: "Light", b: "Heavy", x: "Dash", y: "Clear" },
+  fjordrush: { a: "Jump" },
+  nightshift: {
+    a: "Shoot / Steal",
+    b: "Pass / Switch",
+    x: "Sprint",
+    y: "Trick",
+  },
+  rally: { a: "Gas", b: "Drift", x: "Gadget", y: "Brake" },
+  timber: { a: "Pedal", b: "Jump", x: "Spin", y: "Brake" },
+  terrace: { a: "Push", b: "Ollie", x: "Kickflip", y: "Grind" },
+  pass: { a: "Pedal", b: "Jump", x: "Tuck", y: "Brake" },
+};

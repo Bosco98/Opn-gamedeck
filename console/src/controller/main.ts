@@ -1,3 +1,4 @@
+import { cartridgeButtons } from "../cartridge-buttons";
 import { gameMenu } from "./game-menu";
 import { unlockAudio, sounds } from "../audio";
 import {
@@ -158,6 +159,7 @@ function startController(
     platformer: { a: "Jump", b: "Dash", x: "Shield", y: "Strike" },
     aurelia: { a: "Jump / Glide", b: "Sprint", x: "Turn left", y: "Turn right" },
     rolling: { a: "Gas", b: "Brake", x: "Shift down", y: "Shift up" },
+    ...cartridgeButtons,
     gforce: { a: "Gas", b: "Boost", x: "Brake", y: "Spin" },
     racing: { a: "Start / Gears", b: "Drift" },
   };

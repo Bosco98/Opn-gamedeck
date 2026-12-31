@@ -14,8 +14,17 @@ function install(game) {
     true,
   );
   const screen = () => window.deckScreen?.() || "loading";
-  function key(_, code, down) {
-    if (game === "rolling" && code === "Escape" && down && document.querySelector(".pit-menu[open]")) {
+  function key(i, code, down) {
+    if (game === "splotch") {
+      if (i > 0) return window.deckPad?.(i, code, down);
+      if (code.startsWith("Mouse")) return window.deckKey?.(code, down);
+    }
+    if (
+      game === "rolling" &&
+      code === "Escape" &&
+      down &&
+      document.querySelector(".pit-menu[open]")
+    ) {
       document
         .querySelector(".pit-menu[open]")
         .dispatchEvent(new Event("cancel", { cancelable: true }));
@@ -38,7 +47,12 @@ function install(game) {
     target.dispatchEvent(
       new KeyboardEvent(down ? "keydown" : "keyup", {
         code,
-        key: code === "Space" ? " " : code.startsWith("Key") ? code.slice(-1).toLowerCase() : code,
+        key:
+          code === "Space"
+            ? " "
+            : code.startsWith("Key")
+              ? code.slice(-1).toLowerCase()
+              : code,
         bubbles: true,
         cancelable: true,
       }),
@@ -51,16 +65,46 @@ function install(game) {
   const map = controls(game, key);
   const playing = () => screen() === "play";
   const pause = () => tap(game === "gforce" ? "KeyP" : "Escape");
-  const action = (name, id) => [name, () => document.getElementById(id)?.click()];
-  function menu() {
+  const action = (name, id) => [
+    name,
+    () => document.getElementById(id)?.click(),
+  ];
+  function menu(i) {
     const state = screen();
     if (state === "play") return null;
-    if (state === "loading") return { title: "Loading", actions: [["Please wait", () => {}]] };
+    if (state === "loading")
+      return { title: "Loading", actions: [["Please wait", () => {}]] };
+    if (game === "splotch") {
+      if (i > 0)
+        return {
+          title: "Player " + (i + 1),
+          actions: ["Enter", "ArrowLeft", "ArrowRight", "Escape"].map(
+            (code, j) => [
+              ["Join / Ready", "Left", "Right", "Back"][j],
+              () => {
+                key(i, code, true);
+                setTimeout(() => key(i, code, false), 100);
+              },
+            ],
+          ),
+        };
+      return window.deckMenu?.() || null;
+    }
+    if (game === "fjordrush")
+      return {
+        title: state === "pause" ? "Paused" : "Fjordrush",
+        actions: Array.from(document.querySelectorAll("main button"), (b) =>
+          action(b.textContent, b.id),
+        ),
+      };
     if (island) {
       if (state === "title")
         return {
           title: "Aurelia",
-          actions: [action("Begin journey", "begin"), action("How to play", "how")],
+          actions: [
+            action("Begin journey", "begin"),
+            action("How to play", "how"),
+          ],
         };
       if (state === "pauseMenu")
         return {
@@ -98,10 +142,18 @@ function install(game) {
       title: game === "rolling" ? "Circuit Series" : "G-Force X",
       actions:
         state === "title" || state === "pause"
-          ? [[labels[state], () => (state === "pause" ? pause() : tap("Enter"))]]
+          ? [
+              [
+                labels[state],
+                () => (state === "pause" ? pause() : tap("Enter")),
+              ],
+            ]
           : [
               ["Confirm", () => tap("Enter")],
-              ...["Left", "Right", "Up", "Down"].map((dir) => [dir, () => tap("Arrow" + dir)]),
+              ...["Left", "Right", "Up", "Down"].map((dir) => [
+                dir,
+                () => tap("Arrow" + dir),
+              ]),
               ["Back", () => tap("Escape")],
             ],
     };
@@ -109,13 +161,13 @@ function install(game) {
   connect({
     game,
     profile: "classic",
-    maxPlayers: 1,
+    maxPlayers: map.maxPlayers,
     playing,
     menu,
     pause,
     onLeave: map.onLeave,
     onInput(i, event, data) {
-      if (i !== 0) return;
+      if (i >= map.maxPlayers) return;
       map.setMenu(!playing());
       if (event === "pause") return pause();
       map.onInput(i, event, data);
@@ -132,7 +184,7 @@ function install(game) {
   document.body.append(link);
   function sync() {
     map.setMenu(!playing());
-    link.hidden = screen() !== "title";
+    link.hidden = !["title", "home"].includes(screen());
     requestAnimationFrame(sync);
   }
   sync();

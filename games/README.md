@@ -109,3 +109,17 @@ sculta eval --scene --pivot base --out night-market-throwdown/steamer.glb night-
 For the car assembly, the runner and the fighters, see the model instructions in
 [Tilt Grand Prix](tilt-grand-prix/README.md), [Emberwick](emberwick/README.md)
 and [Night Market Throwdown](night-market-throwdown/README.md).
+
+## Original local games
+
+Use `/studio/?game=nightshift`, or substitute an ID from this table. OpenDeck supplies phone and gamepad input. Enter or A starts solo play. Press 2 or B for two players. P pauses. The first keyboard player uses WASD and J K L I. The second uses the arrows and 1 2 3 4.
+
+| ID | Title | Goal | A / B / X / Y |
+|---|---|---|---|
+| nightshift | Night Shift | Get 11 points. Release in the green zone. Cyan attacks right. | Shoot or steal / pass or switch / sprint / spin |
+| rally | Rocket Orchard | Beat five karts over two laps. Hold drift while turning. Release it to boost. | Gas / drift / gadget / brake |
+| timber | Copper Rush | Win the descent. Land a full rotation for extra speed. | Pedal / jump / spin / brake |
+| terrace | Sunset Lines | Bank 3,000 points. Grind the pink rails. Land and wait for the chain to bank. | Push / ollie / kickflip / grind |
+| pass | Cloud Passage | Reach the last arch in time. Both riders can extend the clock. | Pedal / jump / tuck / brake |
+
+See [upstream builds](upstream/README.md) for Splotch, Fjordrush and the other licensed games.

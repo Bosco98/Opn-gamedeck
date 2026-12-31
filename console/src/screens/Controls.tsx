@@ -1,6 +1,41 @@
 import type { GameEntry } from "../registry";
 
 const controls: Record<string, string[]> = {
+  splotch: [
+    "WASD moves. Aim with the mouse. Use 1\u20134 for elements, Space to dash and C to clear.",
+    "Use triggers to attack, face buttons to mix and RB to dash. On the phone, tap Select then a face button to mix.",
+    "Left click for light and right click for heavy.",
+  ],
+  fjordrush: [
+    "WASD steers and tilts. Space jumps. Player two uses arrows and Enter.",
+    "Use the stick to steer and tilt. Press A to jump.",
+    "Left click for jump.",
+  ],
+  nightshift: [
+    "WASD moves. J, K, L and I control shoot / steal, pass / switch, sprint, trick. P pauses. Player two uses arrows and 1\u20134.",
+    "Use the stick to move. A, B, X and Y control shoot / steal, pass / switch, sprint, trick. Start pauses.",
+    "Left click for shoot / steal and right click for pass / switch.",
+  ],
+  rally: [
+    "WASD moves. J, K, L and I control gas, drift, gadget, brake. P pauses. Player two uses arrows and 1\u20134.",
+    "Use the stick to move. A, B, X and Y control gas, drift, gadget, brake. Start pauses.",
+    "Left click for gas and right click for drift.",
+  ],
+  timber: [
+    "WASD moves. J, K, L and I control pedal, jump, spin, brake. P pauses. Player two uses arrows and 1\u20134.",
+    "Use the stick to move. A, B, X and Y control pedal, jump, spin, brake. Start pauses.",
+    "Left click for pedal and right click for jump.",
+  ],
+  terrace: [
+    "WASD moves. J, K, L and I control push, ollie, kickflip, grind. P pauses. Player two uses arrows and 1\u20134.",
+    "Use the stick to move. A, B, X and Y control push, ollie, kickflip, grind. Start pauses.",
+    "Left click for push and right click for ollie.",
+  ],
+  pass: [
+    "WASD moves. J, K, L and I control pedal, jump, tuck, brake. P pauses. Player two uses arrows and 1\u20134.",
+    "Use the stick to move. A, B, X and Y control pedal, jump, tuck, brake. Start pauses.",
+    "Left click for pedal and right click for jump.",
+  ],
   aurelia: [
     "WASD moves. Hold Space to glide. Use Q and E to turn and Tab for the map.",
     "Move with the stick. A jumps or glides. Hold B to sprint. X and Y turn.",
@@ -19,7 +54,7 @@ const controls: Record<string, string[]> = {
   breakwater: [
     "WASD or arrows to aim. Space and Shift control A and B. P pauses. Y returns to the event list.",
     "Use the stick or D-pad to aim, A / × and B / ○ for actions. Start pauses. Y / △ opens events.",
-    "Move to aim, left click for A and right click for B. Click an event to select it."
+    "Move to aim, left click for A and right click for B. Click an event to select it.",
   ],
   platformer: [
     "← → move · Space jump · J strike · Shift dash · E shield / flare · P pause",
@@ -47,7 +82,10 @@ export function Controls({ game }: { game: GameEntry }) {
         <button className="back">Close</button>
       </form>
       <h2 id="devices-title">{game.title}</h2>
-      <p>Press Enter or A / × to play. Use Select or the Library button to return.</p>
+      <p>
+        Press Enter or A / × to play. Use Select or the Library button to
+        return.
+      </p>
       {rows.map((text, i) => (
         <section key={text}>
           <h3>{["Keyboard", "Gamepad", "Mouse"][i]}</h3>
@@ -60,8 +98,10 @@ export function Controls({ game }: { game: GameEntry }) {
       <section>
         <h3>Phone</h3>
         <p>
-          Choose Connect phone in the library and scan the QR code. Hold Home on the lead phone to
-          return. {game.id==="breakwater" && "Tap Enable motion and hold still to center. Keep a firm grip and use small wrist movements."}
+          Choose Connect phone in the library and scan the QR code. Hold Home on
+          the lead phone to return.{" "}
+          {game.id === "breakwater" &&
+            "Tap Enable motion and hold still to center. Keep a firm grip and use small wrist movements."}
         </p>
       </section>
     </dialog>

@@ -1,0 +1,337 @@
+import * as T from "three";
+import { connect } from "../runtime.js";
+import { course } from "./course.js";
+import { court } from "./court.js";
+import "./style.css";
+
+const titles = {
+  nightshift: [
+    "Night Shift",
+    "Pier 36   /   Street basketball",
+    "#ffa568",
+    "First to 11 wins. Cyan attacks right. Hold shoot and release in the green zone. Pass to find an open lane.",
+    "Shoot or steal · Pass or switch · Sprint · Trick",
+  ],
+  rally: [
+    "Rocket Orchard",
+    "Citrus cup   /   Two laps",
+    "#ffdc58",
+    "Beat the field. Charge a drift in the bends and release Drift for a burst. Collect a capsule to arm a gadget.",
+    "Gas · Drift · Gadget · Brake",
+  ],
+  timber: [
+    "Copper Rush",
+    "Redwood park   /   Downhill",
+    "#ffe485",
+    "Race to the foot of the valley. Jump off the ramps and finish a rotation before landing to earn speed.",
+    "Pedal · Jump · Spin · Brake",
+  ],
+  terrace: [
+    "Sunset Lines",
+    "Bayside   /   Skate session",
+    "#ffb7de",
+    "Link tricks for 3,000 points. Jump onto a pink rail and hold grind. Stay on the ground for 2.5 seconds to bank your chain.",
+    "Push · Ollie · Kickflip · Grind",
+  ],
+  pass: [
+    "Cloud Passage",
+    "Highlands   /   Gate trial",
+    "#83ffed",
+    "Ride the sky road before time runs out. Thread gold arches for extra seconds on the shared clock. Jump fallen beams and lean into turns.",
+    "Pedal · Jump · Tuck · Brake",
+  ],
+};
+const request = new URLSearchParams(location.search).get("game");
+const game = Object.hasOwn(titles, request) ? request : "nightshift";
+const [name, tag, color, goal, keys] = titles[game];
+document.title = name;
+document.body.style.setProperty("--accent", color);
+const $ = (s) => document.querySelector(s);
+const panel = $("section"),
+  bar = $("header");
+const renderer = new T.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+document.body.append(renderer.domElement);
+const camera = new T.PerspectiveCamera(63, 1, 0.08, 450);
+let fresh = true;
+let scene,
+  step,
+  players = 1,
+  state = "title",
+  actions = [],
+  audio;
+const blank = () => ({
+  x: 0,
+  y: 0,
+  a: false,
+  b: false,
+  xBtn: false,
+  yBtn: false,
+  press: {},
+});
+const inputs = [blank(), blank()];
+function fx(frequency, duration = 0.09) {
+  if (!audio) return;
+  const o = audio.createOscillator(),
+    g = audio.createGain(),
+    t = audio.currentTime;
+  o.frequency.value = frequency;
+  o.frequency.exponentialRampToValueAtTime(frequency * 0.48, t + duration);
+  g.gain.value = 0.065;
+  g.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+  o.connect(g).connect(audio.destination);
+  o.start();
+  o.stop(t + duration);
+}
+function hud(...parts) {
+  parts.forEach((s, i) => {
+    if (bar.children[i].textContent !== String(s))
+      bar.children[i].textContent = s;
+  });
+}
+function show(mode, title, detail, items) {
+  state = mode;
+  held.clear();
+  actions = items;
+  panel.hidden = mode === "play";
+  bar.hidden = !panel.hidden;
+  inputs.forEach((i) => Object.assign(i, blank()));
+  $("small").textContent = mode === "title" ? tag : name;
+  $("h1").textContent = title;
+  $("p").textContent = detail;
+  $("nav").replaceChildren(
+    ...items.map(([label, cb]) => {
+      const b = document.createElement("button");
+      b.textContent = label;
+      b.onclick = cb;
+      return b;
+    }),
+  );
+  $("footer").textContent =
+    "J K L I   /   A B X Y     " +
+    keys +
+    "\nWASD or arrows to move   ·   P to pause" +
+    (players === 2 || mode === "title" ? "   ·   P2 arrows + 1 2 3 4" : "") +
+    (mode === "title"
+      ? "\nEnter or A for solo   ·   2 or B for two players"
+      : "");
+}
+function end(title, detail) {
+  show("results", title, detail, [
+    ["Play again", () => start(players)],
+    ["Main menu", home],
+  ]);
+}
+function home() {
+  show("title", name, goal, [
+    ["Solo", () => start(1)],
+    ["Two players", () => start(2)],
+  ]);
+}
+function play() {
+  show("play", "", "", []);
+}
+function pause() {
+  if (state === "play")
+    show("pause", "Paused", goal, [
+      ["Resume", play],
+      ["Restart", () => start(players)],
+      ["Main menu", home],
+    ]);
+}
+function setup() {
+  const resources = new Set();
+  scene?.traverse((o) => {
+    if (o.geometry) resources.add(o.geometry);
+    for (const m of [o.material].flat())
+      if (m) {
+        resources.add(m);
+        if (m.map) resources.add(m.map);
+      }
+    if (o.isInstancedMesh) o.dispose();
+  });
+  resources.forEach((r) => r.dispose());
+  scene = new T.Scene();
+  step = (game === "nightshift" ? court : course)({
+    scene,
+    camera,
+    players,
+    inputs,
+    hud,
+    end,
+    fx,
+    game,
+  });
+  step(0);
+}
+function start(n) {
+  if (n !== players || !fresh) {
+    players = n;
+    setup();
+  }
+  fresh = false;
+  play();
+  fx(430);
+}
+function onInput(i, event, d = {}) {
+  const p = inputs[i];
+  if (!p) return;
+  if (event === "start" || event === "pause") {
+    if (state === "play") pause();
+    else actions[0]?.[1]();
+    return;
+  }
+  if (state !== "play") {
+    if (event === "buttonDown") {
+      if (d.button === "a") actions[0]?.[1]();
+      else if (d.button === "b") state === "title" ? start(2) : home();
+    }
+    return;
+  }
+  if (event === "move") {
+    p.x = d.x;
+    p.y = d.y;
+  }
+  if (event === "buttonDown" || event === "buttonUp") {
+    const k = { a: "a", b: "b", x: "xBtn", y: "yBtn" }[d.button];
+    if (!k) return;
+    const down = event === "buttonDown";
+    if (down && !p[k]) p.press[d.button] = true;
+    p[k] = down;
+  }
+}
+window.deckScreen = () => state;
+connect({
+  game,
+  profile: "classic",
+  maxPlayers: 2,
+  playing: () => state === "play",
+  menu: () =>
+    state === "play" ? null : { title: $("h1").textContent, actions },
+  pause,
+  onInput,
+  onLeave: (i) => {
+    if (inputs[i]) Object.assign(inputs[i], blank());
+    if (i < players) pause();
+  },
+});
+const held = new Set();
+function keyboard(e) {
+  const down = e.type === "keydown",
+    k = e.code;
+  if (e.repeat) return;
+  if (k === "KeyP" || k === "Escape") {
+    e.preventDefault();
+    if (down) {
+      if (state === "play") pause();
+      else if (state === "pause") play();
+      else home();
+    }
+    return;
+  }
+  if (
+    down &&
+    state !== "play" &&
+    ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(k)
+  ) {
+    e.preventDefault();
+    const buttons = [...document.querySelectorAll("nav button")];
+    const selected = Math.max(0, buttons.indexOf(document.activeElement));
+    const offset = ["ArrowLeft", "ArrowUp"].includes(k) ? -1 : 1;
+    buttons[(selected + buttons.length + offset) % buttons.length]?.focus();
+    return;
+  }
+  if (
+    down &&
+    state !== "play" &&
+    ["Enter", "Space"].includes(k) &&
+    document.activeElement?.matches("nav button")
+  )
+    return;
+  if (down && state !== "play" && ["Enter", "Space", "Digit2"].includes(k)) {
+    e.preventDefault();
+    actions[k === "Digit2" && state === "title" ? 1 : 0]?.[1]();
+    return;
+  }
+  const idx = [
+    "KeyJ",
+    "KeyK",
+    "KeyL",
+    "KeyI",
+    "Digit1",
+    "Digit2",
+    "Digit3",
+    "Digit4",
+    "Space",
+  ].indexOf(k);
+  if (idx >= 0) {
+    e.preventDefault();
+    onInput(idx >= 4 && idx < 8 ? 1 : 0, down ? "buttonDown" : "buttonUp", {
+      button: "abxy"[idx % 4],
+    });
+    return;
+  }
+  if (!/^Arrow|^Key[WASD]$/.test(k)) return;
+  e.preventDefault();
+  down ? held.add(k) : held.delete(k);
+  const arrows = k.startsWith("Arrow");
+  const [l, r, u, b] = arrows
+    ? ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]
+    : ["KeyA", "KeyD", "KeyW", "KeyS"];
+  onInput(arrows && players === 2 ? 1 : 0, "move", {
+    x: held.has(r) - held.has(l),
+    y: held.has(b) - held.has(u),
+  });
+}
+for (const type of ["keydown", "keyup"]) addEventListener(type, keyboard);
+for (const type of ["pointerdown", "keydown"])
+  addEventListener(
+    type,
+    () => {
+      audio ??= new AudioContext();
+      audio.resume();
+    },
+    { once: true, capture: true },
+  );
+addEventListener("blur", () => {
+  held.clear();
+  inputs.forEach((i) => Object.assign(i, blank()));
+});
+function resize() {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener("resize", resize);
+resize();
+setup();
+home();
+let last = performance.now();
+function render(now) {
+  const dt = Math.min(0.075, (now - last) / 1000);
+  last = now;
+  if (state === "play") {
+    step(dt);
+    inputs.forEach((p) => (p.press = {}));
+  }
+  if (step.view && players === 2) {
+    renderer.setScissorTest(true);
+    for (let i = 0; i < 2; i++) {
+      const w = innerWidth / 2;
+      renderer.setViewport(i * w, 0, w, innerHeight);
+      renderer.setScissor(i * w, 0, w, innerHeight);
+      camera.aspect = w / innerHeight;
+      camera.updateProjectionMatrix();
+      step.view(i);
+      renderer.render(scene, camera);
+    }
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, innerWidth, innerHeight);
+  } else {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.render(scene, camera);
+  }
+  requestAnimationFrame(render);
+}
+requestAnimationFrame(render);

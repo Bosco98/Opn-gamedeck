@@ -267,7 +267,26 @@ def build(root, game, repo, rev):
     )
 
 
+def build_port(key, module):
+    dest = out / key
+    module.build(dest)
+    bridge = re.search(
+        r'<script type="module"[^>]+></script>',
+        (out / "upstream/index.html").read_text(),
+    )[0]
+    page = dest / "index.html"
+    text = page.read_text().replace("<html", f'<html data-cartridge="{key}"', 1)
+    assert "<head>" in text and "data-cartridge" in text
+    page.write_text(text.replace("<head>", "<head>" + bridge, 1))
+
+
 if __name__ == "__main__":
     for game, (repo, rev) in games.items():
         with tempfile.TemporaryDirectory() as folder:
             build(Path(folder), game, repo, rev)
+
+    from fjord import port as fjord
+    from splotch import port as splotch
+
+    for key, module in (("fjordrush", fjord), ("splotch", splotch)):
+        build_port(key, module)

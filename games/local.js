@@ -14,55 +14,68 @@ export function localControls(game, { onInput, onJoin, onLeave }, playing) {
     for (const buttonName of "abxy") button(slot, buttonName, false);
     if (race) {
       send(slot, "tilt", { value: 0 });
-      for (const side of ["left", "right"]) send(slot, "trigger", { side, value: 0 });
+      for (const side of ["left", "right"])
+        send(slot, "trigger", { side, value: 0 });
     }
   }
-  window.addEventListener("deck-pad", ({ detail: { index, now, last, left } }) => {
-    // These games poll native pads, including the second split-screen seat.
-    if (game === "rolling" || game === "gforce") return;
-    let slot = pads.get(index);
-    if (left) {
-      if (slot === undefined) return;
-      pads.delete(index);
-      release(slot);
-      onLeave?.(slot);
-      return;
-    }
-    const down = (i) => now.buttons[i] > 0.5;
-    const changed = (i) => down(i) !== last.buttons[i] > 0.5;
-    const hit = (i) => down(i) && changed(i);
-    if (slot === undefined) {
-      if (!now.x && !now.y && !now.buttons.some((v, i) => v > 0.2 && v !== last.buttons[i])) return;
-      slot = [0, 1].find((i) => !phones.has(i) && ![...pads.values()].includes(i));
-      if (slot === undefined) return;
-      pads.set(index, slot);
-      onJoin?.(slot, "Pad " + (slot + 1));
-    }
-    if (race) {
-      if (now.x !== last.x) {
-        send(slot, "tilt", { value: now.x });
-        if (!playing() && Math.abs(now.x) > 0.55 && Math.abs(last.x) <= 0.55)
-          send(slot, "mode", { direction: Math.sign(now.x) });
+  window.addEventListener(
+    "deck-pad",
+    ({ detail: { index, now, last, left } }) => {
+      // These games poll native pads, including the second split-screen seat.
+      if (game === "rolling" || game === "gforce" || game === "splotch") return;
+      let slot = pads.get(index);
+      if (left) {
+        if (slot === undefined) return;
+        pads.delete(index);
+        release(slot);
+        onLeave?.(slot);
+        return;
       }
-      for (const [i, side] of [
-        [6, "left"],
-        [7, "right"],
-      ]) {
-        if (now.buttons[i] !== last.buttons[i])
-          send(slot, "trigger", { side, value: now.buttons[i] || 0 });
+      const down = (i) => now.buttons[i] > 0.5;
+      const changed = (i) => down(i) !== last.buttons[i] > 0.5;
+      const hit = (i) => down(i) && changed(i);
+      if (slot === undefined) {
+        if (
+          !now.x &&
+          !now.y &&
+          !now.buttons.some((v, i) => v > 0.2 && v !== last.buttons[i])
+        )
+          return;
+        slot = [0, 1].find(
+          (i) => !phones.has(i) && ![...pads.values()].includes(i),
+        );
+        if (slot === undefined) return;
+        pads.set(index, slot);
+        onJoin?.(slot, "Pad " + (slot + 1));
       }
-      if (hit(4) || hit(5)) send(slot, "shift", { direction: hit(5) ? 1 : -1 });
-    } else if (now.x !== last.x || now.y !== last.y) send(slot, "move", { x: now.x, y: now.y });
-    for (const [i, name] of [..."abxy"].entries()) {
-      if (changed(i)) button(slot, name, down(i));
-    }
-    if (hit(9)) {
-      if (game === "platformer" && playing()) send(slot, "pause");
-      else if (fight && playing()) send(slot, "guide");
-      else if (race && !playing()) button(slot, "a", true);
-      else send(slot, "start");
-    }
-  });
+      if (race) {
+        if (now.x !== last.x) {
+          send(slot, "tilt", { value: now.x });
+          if (!playing() && Math.abs(now.x) > 0.55 && Math.abs(last.x) <= 0.55)
+            send(slot, "mode", { direction: Math.sign(now.x) });
+        }
+        for (const [i, side] of [
+          [6, "left"],
+          [7, "right"],
+        ]) {
+          if (now.buttons[i] !== last.buttons[i])
+            send(slot, "trigger", { side, value: now.buttons[i] || 0 });
+        }
+        if (hit(4) || hit(5))
+          send(slot, "shift", { direction: hit(5) ? 1 : -1 });
+      } else if (now.x !== last.x || now.y !== last.y)
+        send(slot, "move", { x: now.x, y: now.y });
+      for (const [i, name] of [..."abxy"].entries()) {
+        if (changed(i)) button(slot, name, down(i));
+      }
+      if (hit(9)) {
+        if (game === "platformer" && playing()) send(slot, "pause");
+        else if (fight && playing()) send(slot, "guide");
+        else if (race && !playing()) button(slot, "a", true);
+        else send(slot, "start");
+      }
+    },
+  );
   // Mouse mode is opt-in so pointer movement never steers a keyboard player.
   let mouse = false;
   const held = new Set();
@@ -80,7 +93,8 @@ export function localControls(game, { onInput, onJoin, onLeave }, playing) {
       held.delete(i);
       pointerButton(i, false);
     }
-    if (mouse) send(0, race ? "tilt" : "move", race ? { value: 0 } : { x: 0, y: 0 });
+    if (mouse)
+      send(0, race ? "tilt" : "move", race ? { value: 0 } : { x: 0, y: 0 });
   }
   window.addEventListener("deck-mouse", ({ detail }) => {
     stopMouse();
@@ -90,17 +104,29 @@ export function localControls(game, { onInput, onJoin, onLeave }, playing) {
   document.addEventListener("mouseleave", stopMouse);
   document.addEventListener("mousemove", (e) => {
     if (!mouse || !playing()) return;
-    const axis = (v) => (Math.abs(v) < 0.16 ? 0 : Math.max(-1, Math.min(1, v * 1.5)));
+    const axis = (v) =>
+      Math.abs(v) < 0.16 ? 0 : Math.max(-1, Math.min(1, v * 1.5));
     const x = axis((e.clientX / innerWidth) * 2 - 1);
     if (race) send(0, "tilt", { value: x });
     else
       send(0, "move", {
         x,
-        y: fight || game === "aurelia" || game === "breakwater" ? axis((e.clientY / innerHeight) * 2 - 1) : 0,
+        y:
+          fight ||
+          [
+            "aurelia",
+            "breakwater",
+            "fjordrush",
+            "nightshift",
+            "splotch",
+          ].includes(game)
+            ? axis((e.clientY / innerHeight) * 2 - 1)
+            : 0,
       });
   });
   document.addEventListener("mousedown", (e) => {
-    if (!mouse || !playing() || e.button > 2 || e.target.closest("button,a")) return;
+    if (!mouse || !playing() || e.button > 2 || e.target.closest("button,a"))
+      return;
     e.preventDefault();
     held.add(e.button);
     pointerButton(e.button, true);
