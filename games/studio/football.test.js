@@ -289,3 +289,48 @@ test("a close manual tackle contacts the exposed ball before a full lunge would 
   assert.equal(s.flight?.kind, "loose");
   assert.ok(q.challenge.hit);
 });
+
+for (const side of [1, -1]) {
+  test(`quick repeat loses its burst even with exit direction ${side}`, () => {
+    const { s, p, tick } = setup(2);
+    const carrier = s.owner;
+    // Isolate the dribble from defensive challenges during recovery.
+    for (const defender of s.roster.slice(3)) defender.stun = 15;
+    p.y = 1;
+    p.press.y = true;
+    tick();
+    assert.equal(carrier.rushedCut, false);
+    assert.equal(carrier.cutDuration, 0.25);
+    p.y = 0;
+    tick(31);
+    assert.equal(s.owner, carrier);
+    assert.equal(carrier.cool, 0);
+    p.y = side;
+    p.press.y = true;
+    tick();
+    assert.equal(carrier.rushedCut, true);
+    assert.ok(carrier.cutDuration < 0.25);
+    assert.equal(carrier.side, side);
+  });
+}
+
+test("spacing out step-overs restores the full burst after a predictable sequence", () => {
+  const { s, p, tick } = setup(2);
+  const carrier = s.owner;
+  for (const defender of s.roster.slice(3)) defender.stun = 25;
+  for (const [side, delay, rushed] of [
+    [1, 0, false],
+    [-1, 65, false],
+    [1, 65, true],
+    [1, 245, false],
+  ]) {
+    p.y = 0;
+    tick(delay);
+    p.y = side;
+    p.press.y = true;
+    tick();
+    assert.equal(s.owner, carrier);
+    assert.ok(carrier.cut > 0);
+    assert.equal(carrier.rushedCut, rushed);
+  }
+});

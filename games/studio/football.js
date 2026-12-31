@@ -50,10 +50,10 @@ export function football({ players, roster, inputs, fx, end }) {
     done: false,
   };
   const say = (message, ttl = 0.85) => Object.assign(s, { message, ttl });
-  // Remember repeated cuts across possessions, reset for each match.
+  // Defenders remember recent exits across possessions, including alternating cuts.
   const cuts = [
-    { side: 0, count: 0 },
-    { side: 0, count: 0 },
+    { side: 0, count: 0, time: -Infinity, previous: -Infinity },
+    { side: 0, count: 0, time: -Infinity, previous: -Infinity },
   ];
   let age = 0,
     protectedTime = 0,
@@ -102,6 +102,8 @@ export function football({ players, roster, inputs, fx, end }) {
         spin: 0,
         cool: 0,
         cut: 0,
+        rushedCut: false,
+        lastCut: -Infinity,
         guardBlend: 0,
         stun: 0,
       });
@@ -367,15 +369,16 @@ export function football({ players, roster, inputs, fx, end }) {
     say(message, 0.58);
     fx(115, 0.16);
   }
-  function tackle(p, input) {
+  function tackle(p, input, quick = false) {
     // Aim at the next touch. A short, planted jab beats a moving ball
     // sooner than a full lunge. Keep its sweep locked once the leg extends.
     p.cool = input ? 0.62 : 0.96;
-    const duration = input ? (distance(p, ball) < 1.14 ? 0.22 : 0.29) : 0.36;
+    const duration =
+      input || quick ? (distance(p, ball) < 1.14 ? 0.22 : 0.29) : 0.36;
     commit(p, ball, duration, input);
-    if (input) {
+    if (input || quick) {
       const c = p.challenge;
-      c.manual = true;
+      c.manual = !!input;
       const lead = duration * 0.38;
       const yaw = Math.atan2(
         ball.x - p.x + ball.vx * lead,
@@ -401,7 +404,9 @@ export function football({ players, roster, inputs, fx, end }) {
         !s.flight &&
           s.owner.team !== p.team &&
           (protectedTime <= 0 || (c.manual && age > 0.12)) &&
-          (!s.owner.cut || (c.manual && s.owner.cut < 0.075)) &&
+          (!s.owner.cut ||
+            s.owner.rushedCut ||
+            (c.manual && s.owner.cut < 0.075)) &&
           !p.stun,
       );
       if (!hit) continue;
@@ -456,6 +461,9 @@ export function football({ players, roster, inputs, fx, end }) {
         say("Next goal wins", 2);
       }
     }
+    for (const read of cuts) {
+      if (s.time - read.time >= 12) read.count = 0;
+    }
     protectedTime -= dt;
     age += dt;
     for (const p of roster)
@@ -473,10 +481,20 @@ export function football({ players, roster, inputs, fx, end }) {
             Math.abs(input.y) > 0.25 ? Math.sign(input.y) : p.z > 0 ? -1 : 1;
           const read = cuts[team];
           const anticipated = read.count > 0 && read.side === side;
+          // Shorten a rushed touch or a predictable exit. Three cuts in
+          // ten seconds give defenders a read even when the sides alternate.
+          p.rushedCut =
+            s.time - p.lastCut < 3 ||
+            anticipated ||
+            s.time - read.previous < 10;
+          read.previous = read.time;
+          read.time = s.time;
+          p.lastCut = s.time;
           for (const q of sides[1 - team])
             if (
               distance(p, q) < 2.1 &&
-              (q.challenge || (!anticipated && q.pressure > 0.14))
+              !p.rushedCut &&
+              (q.challenge || q.pressure > 0.14)
             ) {
               q.stun = 0.21;
               q.cool = 0.92;
@@ -493,7 +511,7 @@ export function football({ players, roster, inputs, fx, end }) {
                 (q.x - p.x) * sign(team) > 0 &&
                 (q.z - p.z) * side > 0,
             );
-          p.cut = p.cutDuration = covered ? 0.17 : 0.25;
+          p.cut = p.cutDuration = covered ? 0.17 : p.rushedCut ? 0.2 : 0.25;
           p.cool = 1.8 - p.profile.handle * 0.054;
           p.side = side;
           read.count = read.side === p.side ? Math.min(3, read.count + 1) : 1;
@@ -562,7 +580,13 @@ export function football({ players, roster, inputs, fx, end }) {
           continue;
         }
         if (p.cut > 0) {
-          drive(p, k * 0.65, p.side, 8, dt);
+          drive(
+            p,
+            k * (p.rushedCut ? 0.1 : 0.65),
+            p.side,
+            p.rushedCut ? 3.8 : 8,
+            dt,
+          );
           continue;
         }
         if (user) {
@@ -570,19 +594,11 @@ export function football({ players, roster, inputs, fx, end }) {
             !own && !s.flight
               ? jockey(p, s.owner, input, 1.13)
               : [input.x, input.y];
-          drive(
-            p,
-            x,
-            z,
-            carrier && s.hold
-              ? 2.65
-              : input.xBtn
-                ? carrier
-                  ? 5.86
-                  : 6.8
-                : 4.7,
-            dt,
-          );
+          let speed = input.xBtn ? (carrier ? 5.86 : 6.8) : 4.7;
+          if (carrier && s.hold) speed = 2.65;
+          else if (carrier && p.rushedCut && s.time - p.lastCut < 0.5)
+            speed = 3.6;
+          drive(p, x, z, speed, dt);
           continue;
         }
         let x,
@@ -615,6 +631,7 @@ export function football({ players, roster, inputs, fx, end }) {
             p.profile.handle >= 8 &&
             d > 5.9
           ) {
+            p.rushedCut = false;
             p.cut = p.cutDuration = 0.29;
             p.cool = 1.45;
             p.side = escape;
@@ -672,6 +689,10 @@ export function football({ players, roster, inputs, fx, end }) {
                 ? history.side
                 : flank;
           const closing = !p.cool;
+          // A short poke can catch the exposed touch. Normal contact
+          // and shielding rules still decide who gets the ball.
+          const recovering =
+            s.owner.rushedCut && s.time - s.owner.lastCut < 0.62;
           const reading =
             history.count >= 2 &&
             s.owner.side === history.side &&
@@ -688,30 +709,35 @@ export function football({ players, roster, inputs, fx, end }) {
               : s.owner.vz * 0.09 + side * (supporting ? 0.93 : 0.58));
           v = closing ? (supporting ? 5.85 : partner ? 4.55 : 5.15) : 3.92;
           const inReach =
-            distance(p, ball) < 1.48 && distance(p, s.owner) < 1.86;
+            distance(p, ball) < (recovering ? 1.65 : 1.48) &&
+            distance(p, s.owner) < 1.86;
           if (
             !s.flight &&
             !p.cool &&
             !p.stun &&
-            (!s.owner.cut || reading) &&
+            (!s.owner.cut || s.owner.rushedCut || reading) &&
             inReach &&
-            (!trailing || (partner && distance(p, ball) < 1.04)) &&
+            (!trailing ||
+              recovering ||
+              (partner && distance(p, ball) < 1.04)) &&
             age > (partner ? 0.28 : 0.38)
           ) {
             p.pressure += dt;
-            const delay = reading
-              ? 0.09
-              : partner
-                ? s.hold
-                  ? 0.12
-                  : 0.24
-                : 0.23;
+            const delay = recovering
+              ? 0.04
+              : reading
+                ? 0.09
+                : partner
+                  ? s.hold
+                    ? 0.12
+                    : 0.24
+                  : 0.23;
             if (
               p.pressure > delay &&
               protectedTime <= 0 &&
               !(partner?.challenge && partner.challenge.age < 0.21)
             ) {
-              tackle(p);
+              tackle(p, null, recovering);
               p.pressure = 0;
             }
           } else p.pressure = 0;
@@ -748,7 +774,12 @@ export function football({ players, roster, inputs, fx, end }) {
       const p = roster[i];
       for (const q of roster.slice(i + 1)) {
         const d = distance(p, q);
-        const width = p.cut || q.cut ? 0.56 : p.team === q.team ? 1.12 : 0.87;
+        const width =
+          (p.cut && !p.rushedCut) || (q.cut && !q.rushedCut)
+            ? 0.56
+            : p.team === q.team
+              ? 1.12
+              : 0.87;
         if (d >= width) continue;
         const force = ((width - d) * 0.5) / (d || 1),
           dx = (p.x - q.x) * force,
