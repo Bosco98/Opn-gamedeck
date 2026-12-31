@@ -268,7 +268,7 @@ export function broadcast(camera, players) {
     } else {
       for (const t of [0, 1]) {
         const k = t ? 1 : -1;
-        const active = !s.tip && s.owner.team === t;
+        const active = !s.tip && flight?.kind !== "loose" && s.owner.team === t;
         const x = mid + k * 118;
         plate(x, 35, 161, 44, ink);
         plate(mid + k * 161, 35, 83, 44, teamColors[t]);
@@ -299,7 +299,7 @@ export function broadcast(camera, players) {
       const hint = s.football
         ? s.owner.team === 0
           ? "HOLD SHOOT   /   RELEASE IN GREEN"
-          : "TACKLE   /   WIN THE BALL"
+          : "TACKLE   /   CHASE THE BALL"
         : s.owner.team === 0
           ? "TRICK  +  SIDE   /   CROSSOVER"
           : "TRICK   /   BLOCK";

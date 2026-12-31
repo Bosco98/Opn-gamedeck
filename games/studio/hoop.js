@@ -718,13 +718,6 @@ export function athlete(body, index, jersey, trim, label, soccer = false) {
                 s * 0.47,
               );
               pole.set(s * 0.37, -1, 0.251);
-            } else if (p.reach > 0 && s > 0) {
-              target.set(
-                vex ? -0.02 : 0.293,
-                hips.position.y + (vex ? -0.041 : 0.099),
-                vex ? 1.12 : 0.96,
-              );
-              end.rotation.x = 0.07;
             } else if (handler && !shooting) {
               target.copy(socket);
               target.y = max(
@@ -811,6 +804,26 @@ export function athlete(body, index, jersey, trim, label, soccer = false) {
                 pole.set(1, -0.4, -0.5);
               }
             }
+            if (p.challenge) {
+              const c = p.challenge;
+              const side = c.yaw > 0 ? 1 : -1;
+              const extension = sin(PI * Math.pow(c.age / c.duration, 0.76));
+              if (!soccer && s === side) {
+                target.lerp(
+                  axis.set(
+                    s * 0.12,
+                    max(0.555, c.height + 0.084),
+                    T.MathUtils.clamp(c.distance - 0.13, 0.31, 1.04),
+                  ),
+                  extension,
+                );
+                end.rotation.x += extension * 0.52;
+              } else
+                target.lerp(
+                  axis.set(s * 0.68, origin.y - 0.21, -0.16),
+                  extension,
+                );
+            }
             if (p.cheer) {
               target.lerp(
                 axis.set(
@@ -878,6 +891,33 @@ export function athlete(body, index, jersey, trim, label, soccer = false) {
               s * (0.245 - 0.14 * drive + cut * 0.27),
               0,
             );
+            if (p.challenge) {
+              const t = p.challenge.age / p.challenge.duration;
+              const lunge = sin(PI * Math.pow(t, 0.76));
+              const lead = s === (soccer ? 1 : p.challenge.yaw > 0 ? 1 : -1);
+              target.lerp(
+                axis.set(
+                  s * 0.14,
+                  lead ? 0.174 : 0.23,
+                  lead
+                    ? soccer
+                      ? T.MathUtils.clamp(
+                          p.challenge.distance - 0.19,
+                          0.18,
+                          0.844,
+                        )
+                      : 0.52
+                    : -0.55,
+                ),
+                lunge,
+              );
+              end.rotation.x += (lead ? -0.22 : 0.45) * lunge;
+            } else if (p.trap > 0 && s > 0) {
+              target.lerp(
+                axis.set(0.13, 0.246, 0.44),
+                sin((PI * p.trap) / 0.16),
+              );
+            }
             if (p.windup && s > 0) {
               target.lerp(axis.set(0.16, 0.36, -0.63), p.windup);
               end.rotation.x += 0.81 * p.windup;
@@ -937,7 +977,8 @@ export function athlete(body, index, jersey, trim, label, soccer = false) {
     const u = p.spin > 0 ? 1 - p.spin / 0.36 : 1;
     const cut = sin(PI * u);
     const swap = p.spin > 0 && p.move !== "spin";
-    if (swap && !changing) hand = -hand;
+    if (p.hand) hand = p.hand;
+    else if (swap && !changing) hand = -hand;
     changing = swap;
     const side = swap ? -hand * cos(PI * u) : hand;
     const idle = sin(3 * time + index * 1.7);
@@ -998,6 +1039,13 @@ export function athlete(body, index, jersey, trim, label, soccer = false) {
         (p.windup || 0) * 0.42 - 0.34 * sin((PI * p.kick) / 0.32);
       chest.rotation.z += 0.16 * (p.windup || 0);
     }
+    if (p.challenge) {
+      const t = p.challenge.age / p.challenge.duration;
+      const lunge = sin(PI * Math.pow(t, 0.76));
+      hips.position.y -= 0.19 * lunge;
+      chest.rotation.x += (soccer ? -0.28 : 0.37) * lunge;
+      chest.rotation.y += (p.challenge.yaw > 0 ? -0.32 : 0.32) * lunge;
+    }
     if (p.presentation) chest.rotation.set(0.054, 0.045 * idle, 0.035 * idle);
     head.rotation.set(
       -chest.rotation.x - (shooting ? 0.291 : 0.078),
@@ -1030,6 +1078,8 @@ export function athlete(body, index, jersey, trim, label, soccer = false) {
           cut * (behind ? -1.05 : tunnel ? -0.47 : 0.272),
       );
     }
+    if (handler && p.liveY != null)
+      socket.lerp({ x: p.liveX, y: p.liveY, z: p.liveZ }, 1 - p.pickup);
     for (const move of limbs)
       move(
         p,

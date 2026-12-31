@@ -12,7 +12,7 @@ import "./football.css";
 const titles = {
   goldengoal: [
     "Golden Goal",
-    "Harbor Park   •   3 v 3 football",
+    "Rio de Janeiro   •   3 v 3 futsal",
     "#ffcf37",
     "First to 3 or lead after 2 minutes. Aim up or down and release in green.",
     "Shoot or tackle · Pass or switch · Sprint · Step over",

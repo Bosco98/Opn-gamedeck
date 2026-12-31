@@ -1,3 +1,4 @@
+import { commit, contact } from "./challenge.js";
 import { clubs } from "./palette.js";
 import { clamp, distance, sign, profiles, peak } from "./street.js";
 
@@ -60,8 +61,12 @@ export function football({ players, roster, inputs, fx, end }) {
     s.hold = 0;
     age = 0;
     protectedTime = shield;
-    ball.vx = ball.vy = ball.vz = 0;
-    ball.y = 0.22;
+    // Cushion a received pass without moving the ball to a new socket.
+    ball.vx *= 0.18;
+    ball.vz *= 0.18;
+    ball.vy = Math.min(0, ball.vy);
+    p.trap = 0.16;
+    p.challenge = null;
   }
   function kickoff(team) {
     for (const [i, p] of roster.entries()) {
@@ -78,6 +83,9 @@ export function football({ players, roster, inputs, fx, end }) {
         vz: 0,
         yaw: (k * Math.PI) / 2,
         phase: 0,
+        challenge: null,
+        trap: 0,
+        touchPhase: 0,
         kick: 0,
         spin: 0,
         cool: 0,
@@ -88,7 +96,8 @@ export function football({ players, roster, inputs, fx, end }) {
     }
     s.control = sides.map((a) => a[0]);
     possess(s.control[team], 1.02);
-    ball.x = ball.z = 0;
+    ball.x = ball.z = ball.vx = ball.vz = ball.vy = 0;
+    ball.y = 0.22;
     say(
       s.overtime
         ? "Golden goal wins"
@@ -176,6 +185,7 @@ export function football({ players, roster, inputs, fx, end }) {
     s.flight = { kind: "net", team, start: { ...ball }, age: 0 };
     freeze = 1.35;
     for (const q of roster) {
+      q.challenge = null;
       q.vx = q.vz = q.kick = q.cut = q.pressure = 0;
     }
     say(clubs[team] + "  /  GOAL!", freeze);
@@ -192,11 +202,24 @@ export function football({ players, roster, inputs, fx, end }) {
         : speed > 0.6
           ? Math.atan2(p.vx, p.vz)
           : (Math.PI / 2) * k;
-      const reach = 0.52 + 0.16 * Math.sin(p.phase * 2) ** 2;
-      ball.x = clamp(p.x + Math.sin(dir) * reach, -line + 0.04, line - 0.04);
-      ball.z = clamp(p.z + Math.cos(dir) * reach, -touch, touch);
-      ball.y =
-        0.22 + 0.048 * Math.abs(Math.sin(p.phase * 2)) * Math.min(1, speed / 4);
+      // Drive a rolling ball with short touches. Its velocity survives a turn.
+      p.touchPhase += dt * (4 + speed * 2.7);
+      const run = Math.min(1, speed / 6);
+      const reach = s.hold
+        ? 0.48
+        : 0.49 + run * (0.26 + 0.19 * Math.sin(p.touchPhase));
+      const side = run * 0.145 * Math.sin(0.5 * p.touchPhase);
+      const tx = p.x + Math.sin(dir) * reach + Math.cos(dir) * side;
+      const tz = p.z + Math.cos(dir) * reach - Math.sin(dir) * side;
+      const response = 1 - Math.exp(-23 * dt);
+      ball.vx += (p.vx + (tx - ball.x) * 12 - ball.vx) * response;
+      ball.vz += (p.vz + (tz - ball.z) * 12 - ball.vz) * response;
+      ball.x = clamp(ball.x + ball.vx * dt, -line + 0.04, line - 0.04);
+      ball.z = clamp(ball.z + ball.vz * dt, -touch, touch);
+      ball.vy -= 18 * dt;
+      ball.y = Math.max(0.22, ball.y + ball.vy * dt);
+      if (ball.y === 0.22)
+        ball.vy = run * Math.max(0, Math.cos(p.touchPhase)) * 0.78;
       return;
     }
     f.age += dt;
@@ -232,23 +255,40 @@ export function football({ players, roster, inputs, fx, end }) {
       ball.x = Math.sign(ball.x) * (line - 0.01);
       rebound();
     }
+    if (f.age < (f.kind === "loose" ? 0.17 : 0.04)) return;
+    let closest = null,
+      best = Infinity;
     for (const q of roster) {
       if (q.stun > 0 || (q === s.owner && f.age < 0.27)) continue;
-      const opponent = q.team !== s.owner.team;
-      if (!opponent && f.kind === "shot") continue;
-      if (opponent && f.kind === "shot" && f.age < 0.045) continue;
-      const radius =
-        f.kind === "shot" ? 0.43 + 0.034 * q.profile.defense : 0.84;
+      const shot = f.kind === "shot";
+      if (shot && q.team === s.owner.team) continue;
+      const d = distance(q, ball);
       if (
-        ball.y > (f.kind === "shot" ? 1.58 : 1.25) ||
-        distance(q, ball) > radius
-      )
-        continue;
-      if (opponent) {
-        say(f.kind === "shot" ? "Blocked" : "Intercepted");
+        d < best &&
+        d < (shot ? 0.43 + 0.034 * q.profile.defense : 0.78) &&
+        ball.y < (shot ? 1.58 : 0.68)
+      ) {
+        best = d;
+        closest = q;
+      }
+    }
+    if (closest) {
+      if (f.kind === "shot" && Math.hypot(ball.vx, ball.vz) > 7) {
+        const nx = (ball.x - closest.x) / (best || 1),
+          nz = (ball.z - closest.z) / (best || 1);
+        const vn = Math.min(0, ball.vx * nx + ball.vz * nz);
+        ball.vx = (ball.vx - 1.8 * vn * nx) * 0.51;
+        ball.vz = (ball.vz - 1.8 * vn * nz) * 0.51;
+        ball.vy = 1.7;
+        loose("Blocked");
+        return;
+      }
+      if (f.kind === "loose") say("Recovered · " + closest.profile.name);
+      else if (closest.team !== s.owner.team) {
+        say("Intercepted");
         fx(98);
       }
-      possess(q);
+      possess(closest, 0.45);
       return;
     }
     if (f.age > 1.15) f.kind = "loose";
@@ -262,23 +302,42 @@ export function football({ players, roster, inputs, fx, end }) {
     p.x += p.vx * dt;
     p.z += p.vz * dt;
   }
+  function loose(message) {
+    s.hold = 0;
+    s.flight = { kind: "loose", age: 0, bend: 0 };
+    say(message, 0.58);
+    fx(115, 0.16);
+  }
   function tackle(p) {
-    p.cool = 1.05;
-    p.kick = 0.26;
-    p.aim = Math.atan2(ball.x - p.x, ball.z - p.z);
-    const q = s.owner;
-    if (
-      !s.flight &&
-      q.team !== p.team &&
-      protectedTime <= 0 &&
-      q.cut <= 0 &&
-      distance(p, q) < 1.03 + 0.068 * p.profile.defense
-    ) {
-      q.stun = 0.31;
-      possess(p, 1.04);
-      say("Clean tackle");
-      fx(115, 0.18);
-    } else p.stun = 0.17;
+    p.cool = 0.96;
+    commit(p, ball, 0.36);
+  }
+  function challenges(dt) {
+    for (const p of roster) {
+      const c = p.challenge;
+      if (!c) continue;
+      const hit = contact(
+        p,
+        ball,
+        s.owner,
+        dt,
+        0.91 + 0.037 * p.profile.defense,
+      );
+      if (
+        !hit ||
+        s.flight ||
+        s.owner.team === p.team ||
+        protectedTime > 0 ||
+        s.owner.cut > 0
+      )
+        continue;
+      const side = ball.z >= s.owner.z ? 1 : -1;
+      ball.vx = ball.vx * 0.18 + Math.sin(c.yaw) * 3.1;
+      ball.vz = ball.vz * 0.18 + Math.cos(c.yaw) * 3.1 + side * 3.8;
+      ball.vy = 1.85;
+      s.owner.stun = 0.19;
+      loose("Poked loose");
+    }
   }
   function update(dt, first) {
     s.time += dt;
@@ -309,18 +368,18 @@ export function football({ players, roster, inputs, fx, end }) {
     protectedTime -= dt;
     age += dt;
     for (const p of roster)
-      for (const key of ["stun", "cool", "cut", "kick"])
+      for (const key of ["stun", "cool", "cut", "kick", "trap"])
         p[key] = Math.max(0, p[key] - dt);
     for (let team = 0; team < players; team++) {
       const input = inputs[team] || idle,
         p = s.control[team];
-      if (p.stun > 0) continue;
+      if (p.stun > 0 || p.challenge) continue;
       const press = first ? input.press : idle.press;
       if (!s.flight && s.owner === p) {
         if (press.b) pass(p, input);
         else if (press.y && !p.cool && !s.hold) {
           for (const q of sides[1 - team])
-            if (distance(p, q) < 2.1) {
+            if (distance(p, q) < 2.1 && (q.pressure > 0 || q.challenge)) {
               q.stun = 0.31;
               q.cool = 0.92;
               q.pressure = 0;
@@ -359,6 +418,17 @@ export function football({ players, roster, inputs, fx, end }) {
         const carrier = p === s.owner && !s.flight;
         if (user || p !== hunter || own) p.pressure = 0;
         p.marking = !own && distance(p, ball) < 2.5;
+        if (p.challenge) {
+          const c = p.challenge;
+          drive(
+            p,
+            Math.sin(c.yaw),
+            Math.cos(c.yaw),
+            c.hit ? 0 : clamp((c.distance - 0.65) * 6, 0, 3.7),
+            dt,
+          );
+          continue;
+        }
         if (p.cut > 0) {
           drive(p, k * 0.65, p.side, 8, dt);
           continue;
@@ -450,6 +520,7 @@ export function football({ players, roster, inputs, fx, end }) {
       p.z = clamp(p.z, -6.3, 6.3);
     }
     updateBall(dt);
+    challenges(dt);
   }
   s.tick = (dt) => {
     const steps = Math.ceil(dt * 90);

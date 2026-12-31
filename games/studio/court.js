@@ -206,16 +206,20 @@ export function court(options) {
       14,
       dt,
     );
-    const facing = p.cheer
-      ? 0
-      : soccer && p.kick
-        ? p.aim
-        : soccer && owner && (running < 0.2 || s.hold)
-          ? (sign(p.team) * Math.PI) / 2
-          : running > 0.2 && !shooting && !p.block && !p.marking
-            ? Math.atan2(p.vx, p.vz)
-            : Math.atan2(target.x - p.x, target.z - p.z);
-    const delta = facing - p.yaw;
+    const facing = p.challenge
+      ? p.challenge.yaw
+      : p.cheer
+        ? 0
+        : soccer && p.kick
+          ? p.aim
+          : soccer && owner && (running < 0.2 || s.hold)
+            ? (sign(p.team) * Math.PI) / 2
+            : running > 0.2 && !shooting && !p.block && !p.marking
+              ? Math.atan2(p.vx, p.vz)
+              : Math.atan2(target.x - p.x, target.z - p.z);
+    const tracking =
+      !soccer && owner && !shooting && !s.flight && !s.tip && !p.spin;
+    const delta = (tracking ? p.dribbleYaw : facing) - p.yaw;
     p.yaw +=
       p.spin && p.move === "spin"
         ? (dt * Math.PI * 2) / 0.36
@@ -243,6 +247,15 @@ export function court(options) {
     if (soccer) p.ring.visible = false;
     p.ring.scale.setScalar(active ? 1.12 : 0.84);
     for (const o of p.ring.children) o.visible = o === p.edge || active;
+    const handling = !soccer && owner && !s.flight && !s.tip;
+    if (handling) {
+      const dx = s.ball.x - p.x,
+        dz = s.ball.z - p.z;
+      p.liveX = dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw);
+      p.liveZ = dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw);
+      p.liveY = s.ball.y - jump;
+      p.pickup = shooting ? dt / Math.max(0.0001, dt, 0.14 - s.hold + dt) : 0;
+    } else p.liveY = null;
     const local = p.animate(
       p,
       running,
@@ -253,7 +266,7 @@ export function court(options) {
       p.team !== s.owner.team,
       s.time,
     );
-    if (!soccer && owner && !s.flight && !s.tip) {
+    if (!soccer && owner && !s.flight && !s.tip && shooting) {
       ball.position
         .copy(local)
         .applyQuaternion(p.body.quaternion)
@@ -312,9 +325,11 @@ export function court(options) {
       teams[0] + "   " + s.score[0],
       (s.ttl > 0
         ? s.message
-        : s.owner.team
-          ? "◀ " + teams[1]
-          : teams[0] + " ▶") +
+        : s.flight?.kind === "loose"
+          ? "Loose ball"
+          : s.owner.team
+            ? "◀ " + teams[1]
+            : teams[0] + " ▶") +
         "    /    " +
         Math.ceil(s.clock) +
         "s",

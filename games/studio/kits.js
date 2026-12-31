@@ -376,9 +376,8 @@ export function footballer(index, tools, sculpt) {
       block(end, boot, 0, -0.015, 0.06, 0.202, 0.126, 0.407, 0.054);
       block(end, boot, 0, 0.026, -0.045, 0.2, 0.135, 0.211, 0.046);
       block(end, navy, 0, -0.078, 0.056, 0.205, 0.03, 0.41, 0.013);
+      block(end, 0xc6773b, 0, -0.106, 0.056, 0.203, 0.03, 0.408, 0.012);
       for (const edge of sides) {
-        for (const z of [-0.093, 0.081, 0.197])
-          block(end, boot, edge * 0.066, -0.106, z, 0.036, 0.032, 0.043, 0.009);
         bar(
           end,
           white,

@@ -178,11 +178,26 @@ test("a planted defender seals a tunnel, while a mistimed swipe opens it", () =>
       assert.equal(s.message, "CUT OFF");
       inputs[1].press.a = true;
       run(1);
-      assert.equal(s.owner, defender);
+      assert.notEqual(s.owner, defender);
+      assert.ok(defender.reach > 0);
     }
   }
 });
-test("a late reach at the crossover exit can win possession", () => {
+test("a reach at the old position misses a moving crossover", () => {
+  const { s, inputs, run } = create();
+  run(30);
+  inputs[0].y = 1;
+  inputs[0].press.y = true;
+  run(13);
+  const q = s.control[1];
+  q.x = s.owner.x;
+  q.z = s.owner.z + 1;
+  inputs[1].press.a = true;
+  run(18);
+  assert.equal(s.owner.team, 0);
+  assert.equal(s.flight, null);
+});
+test("anticipating the exit pokes the ball free before a recovery", () => {
   const { s, inputs, run } = create();
   run(30);
   inputs[0].y = 1;
@@ -190,12 +205,17 @@ test("a late reach at the crossover exit can win possession", () => {
   run(13);
   assert.ok(s.owner.spin > 0);
   const q = s.control[1];
-  q.x = s.owner.x;
+  q.x = s.owner.x + 1.45;
   q.z = s.owner.z + 1;
   inputs[1].press.a = true;
   run(1);
+  assert.notEqual(s.owner, q);
+  run(7);
+  assert.equal(s.flight.kind, "loose");
+  assert.equal(s.owner.team, 0);
+  run(12);
   assert.equal(s.owner, q);
-  assert.equal(s.clock, 16);
+  assert.ok(s.clock > 15.9);
 });
 test("close finishes without sprint gather for a layup", () => {
   const { s, inputs, run } = create();
@@ -333,4 +353,38 @@ test("tip-off leaves an outlet and an advanced runner on each team", () => {
     assert.ok(wings[0].x * wings[1].x < 0);
     assert.ok(wings[0].z * wings[1].z < 0);
   }
+});
+
+test("body contact alone and a reach through the ball handler do not steal", () => {
+  for (const behind of [false, true]) {
+    const { s, inputs, run } = create();
+    run(30);
+    const handler = s.owner,
+      q = s.control[1];
+    q.x = handler.x + (behind ? -0.83 : 0.83);
+    q.z = handler.z;
+    inputs[1].press.a = behind;
+    run(14);
+    assert.equal(s.flight, null);
+    assert.equal(s.owner, handler);
+  }
+});
+test("recovering your own loose dribble preserves the shot clock", () => {
+  const { s, run } = create();
+  run(30);
+  const p = s.owner;
+  s.clock = 5;
+  s.flight = {
+    kind: "loose",
+    poke: true,
+    start: { ...s.ball },
+    target: { x: p.x, z: p.z, y: 0.21 },
+    duration: 0.48,
+    lift: 0.37,
+    t: 0,
+  };
+  run(14);
+  assert.equal(s.flight, null);
+  assert.equal(s.owner, p);
+  assert.ok(s.clock <= 5);
 });

@@ -1,5 +1,5 @@
-import { harbour } from "./harbour.js";
-import { turf } from "./pitch.js";
+import { quadra } from "./futsal.js";
+import { hardcourt } from "./pitch.js";
 import { water } from "./water.js";
 import { wear } from "./wear.js";
 import { sunlight } from "./dusk.js";
@@ -224,7 +224,7 @@ export function arena(scene, soccer = false) {
   const floor = piece(
     scene,
     new T.MeshStandardMaterial({
-      map: soccer ? turf(paint, random) : surface(random),
+      map: soccer ? hardcourt(paint, random) : surface(random),
       roughness: soccer ? 1 : 0.68,
       metalness: 0.07,
     }),
@@ -240,8 +240,7 @@ export function arena(scene, soccer = false) {
   floor.receiveShadow = true;
 
   const nets = [];
-  if (soccer)
-    harbour({ scene, block, piece, lit, paint, mapped, nets, random });
+  if (soccer) quadra({ scene, block, piece, lit, paint, mapped, nets, random });
   else rooftop();
   function rooftop() {
     // The skyline falls away into the river valley between the bridge towers.
@@ -845,12 +844,11 @@ function stands(scene, random, soccer) {
     }
   }
   const strips = [];
-  for (let row = 0; row < (soccer ? 4 : 2); row++) {
+  for (let row = 0; row < (soccer ? 3 : 2); row++) {
     for (let section = 0; section < 2; section++) {
       const map = paint(3072, 352, (c, w, h) => {
         c.scale(w / 2400, h / 275);
         for (let i = section; i < 27; i += 2) {
-          if (soccer && Math.abs(i - 13) < 5) continue;
           const label = row
             ? (soccer
                 ? { 4: "SOL", 23: "TIDE" }

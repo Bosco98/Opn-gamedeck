@@ -2,60 +2,86 @@ import * as T from "three";
 import { clubColors as colors, paper, ink } from "./palette.js";
 import { line, post, bar, touch } from "./football.js";
 
-export function turf(paint, random) {
+export function hardcourt(paint, random) {
   return paint(3072, 1792, (c, w, h) => {
     c.translate(w / 2, h / 2);
     c.scale(128, 128);
-    c.fillStyle = "#347337";
+    c.fillStyle = "#cc654a";
     c.fillRect(-12, -7, 24, 14);
-    for (let i = 0; i < 12; i++) {
-      c.fillStyle = i % 2 ? "#459d45" : "#398b3e";
-      c.fillRect(-line + (i * line) / 6, -touch, line / 6 + 0.01, 2 * touch);
-    }
-    c.lineWidth = 0.068;
-    c.strokeStyle = paper;
-    c.strokeRect(-line, -touch, line * 2, touch * 2);
-    function arc(x, z, r, fill = false) {
+    c.fillStyle = "#19798c";
+    c.fillRect(-line, -touch, line * 2, touch * 2);
+    c.lineWidth = 0.075;
+    c.strokeStyle = "#fff6d2";
+    function circle(x, z, r, color) {
       c.beginPath();
       c.arc(x, z, r, 0, Math.PI * 2);
-      if (fill) c.fill();
-      else c.stroke();
+      if (color) {
+        c.fillStyle = color;
+        c.fill();
+      } else c.stroke();
     }
-    c.fillStyle = paper;
-    c.fillRect(-0.035, -touch, 0.07, touch * 2);
-    arc(0, 0, 0.11, true);
-    arc(0, 0, 2.3);
     for (const k of [-1, 1]) {
       c.save();
       c.scale(k, 1);
-      c.strokeRect(line - 3.45, -3.9, 3.45, 7.8);
-      c.strokeRect(line - 1.38, -2.65, 1.38, 5.3);
-      c.fillStyle = paper;
-      arc(line - 2.7, 0, 0.095, true);
       c.beginPath();
-      c.arc(line - 2.7, 0, 1.85, 1.99, 4.29);
+      c.moveTo(line, -post - 3.1);
+      c.arc(line, -post, 3.1, -Math.PI / 2, -Math.PI, true);
+      c.lineTo(line - 3.1, post);
+      c.arc(line, post, 3.1, Math.PI, Math.PI / 2, true);
+      c.fillStyle = "#174984";
+      c.fill();
       c.stroke();
-      for (const side of [-1, 1]) {
+      circle(line - 3.1, 0, 0.125, "#fff9d7");
+      circle(line - 5.5, 0, 0.08, "#fff9d7");
+      for (const edge of [-1, 1]) {
         c.beginPath();
         c.arc(
           line,
-          side * touch,
-          0.46,
-          side > 0 ? Math.PI : Math.PI / 2,
-          side > 0 ? Math.PI * 1.5 : Math.PI,
+          edge * touch,
+          0.44,
+          edge > 0 ? Math.PI : Math.PI / 2,
+          edge > 0 ? 1.5 * Math.PI : Math.PI,
         );
         c.stroke();
       }
       c.restore();
     }
-    for (let i = 0; i < 225000; i++) {
-      c.fillStyle = i % 2 ? "#b0efba25" : "#0f142d2f";
+    c.strokeRect(-line, -touch, line * 2, touch * 2);
+    circle(0, 0, 2.05, "#058969");
+    circle(0, 0, 2.05);
+    c.fillStyle = "#ffcc35";
+    c.beginPath();
+    c.moveTo(-1.89, 0);
+    c.lineTo(0, -1.32);
+    c.lineTo(1.89, 0);
+    c.lineTo(0, 1.32);
+    c.fill();
+    circle(0, 0, 0.83, "#154589");
+    c.fillStyle = "#fff6d2";
+    c.fillRect(-0.034, -touch, 0.068, touch * 2);
+    circle(0, 0, 0.125, "#fff6d2");
+    for (let i = 0; i < 65000; i++) {
+      c.fillStyle = i % 2 ? "#ffe4cb19" : "#1511441c";
       c.fillRect(
         random() * 24 - 12,
         random() * 14 - 7,
-        0.011 + random() * 0.014,
-        0.019 + random() * 0.054,
+        0.026 + random() * 0.045,
+        0.024,
       );
+    }
+    c.strokeStyle = "#f2d6bd37";
+    c.lineWidth = 0.015;
+    for (let i = 0; i < 420; i++) {
+      c.beginPath();
+      const a = random() * 6.28;
+      c.arc(
+        random() * 21 - 10.5,
+        random() * 12 - 6,
+        0.26 + random() * 0.42,
+        a,
+        a + 0.1 + random() * 0.55,
+      );
+      c.stroke();
     }
   });
 }

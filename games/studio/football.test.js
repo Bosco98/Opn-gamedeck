@@ -108,3 +108,37 @@ test("Golden Goal: time limit and score limit both end matches", () => {
   assert.equal(match.s.score[1], 3);
   assert.equal(match.results.length, 1);
 });
+
+for (const front of [true, false]) {
+  test(
+    "Golden Goal: " +
+      (front
+        ? "a timed toe poke leaves a loose ball"
+        : "the carrier shields a tackle from behind"),
+    () => {
+      const { s, tick, other } = setup(2);
+      tick(22);
+      const start = s.owner,
+        q = s.control[1];
+      q.x = start.x + (front ? 1.38 : -1.38);
+      q.z = start.z;
+      other.press.a = true;
+      tick();
+      assert.equal(s.owner, start);
+      assert.equal(s.flight, null);
+      tick(2);
+      assert.equal(s.flight?.kind, front ? "loose" : undefined);
+      tick(2);
+      assert.equal(s.owner, start);
+      assert.equal(s.flight?.kind, front ? "loose" : undefined);
+    },
+  );
+}
+test("Golden Goal: a hard shot rebounds off a defender", () => {
+  const { s, tick } = setup(2);
+  s.flight = { kind: "shot", age: 0.1, bend: 0 };
+  Object.assign(s.ball, { x: 2.22, y: 0.4, z: 0, vx: 15, vy: 0, vz: 0 });
+  tick();
+  assert.equal(s.flight?.kind, "loose");
+  assert.ok(s.ball.vx < 0);
+});

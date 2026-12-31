@@ -1,3 +1,4 @@
+import { commit, contact } from "./challenge.js";
 // Court coordinates are in metres. The rim has 19 cm of radial clearance.
 export const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -168,9 +169,14 @@ export function match({
     s.ttl = ttl;
     fx(hz, 0.13);
   }
-  function receive(p, reset = true) {
+  function receive(p, reset = true, resetClock = reset) {
     const passer = reset ? null : s.owner;
     s.owner = p;
+    p.challenge = null;
+    p.catchTime = s.flight?.kind === "net" ? 0 : 0.155;
+    p.dribbleYaw = (sign(p.team) * Math.PI) / 2;
+    p.hand = 1;
+    p.beat = 0.5;
     // Keep each runner in their existing lane after a pass. Give the
     // passer the first cut, so a return pass can reward a give-and-go.
     const wings = attack(p.team)
@@ -193,7 +199,7 @@ export function match({
     s.plan = (passer ? 0.24 : 0.48) + random() * 0.55;
     s.gather = 0;
     if (reset) {
-      s.clock = 16;
+      if (resetClock) s.clock = 16;
       s.control[1 - p.team] = nearest(attack(1 - p.team), p);
     }
   }
@@ -211,6 +217,10 @@ export function match({
         phase: 0,
         spin: 0,
         block: 0,
+        challenge: null,
+        catchTime: 0,
+        hand: 1,
+        beat: 0.5,
         reach: 0,
         cool: 0,
         dunk: false,
@@ -379,11 +389,14 @@ export function match({
       const q = attack(1 - p.team).find(
         (q) =>
           distance(q, b) <
-          (q.reach > 0 ? (q.profile.name === "VEX" ? 1.15 : 1) : 0.42),
+          (q.challenge?.age >= 0.09 && q.challenge.age < 0.2
+            ? q.profile.name === "VEX"
+              ? 1.15
+              : 1
+            : 0.36),
       );
-      if (u > 0.1 && q) {
-        receive(q);
-        say("INTERCEPTED", 175);
+      if (u > 0.1 && q && b.y < 1.8) {
+        deflect(q, "TIPPED PASS");
         return;
       }
       if (u === 1) receive(f.target, false);
@@ -409,16 +422,58 @@ export function match({
       }
       inbound(1 - p.team);
     } else if (f.kind === "loose") {
-      const cost = (q) => distance(q, b) - (q.hop > 0 ? 0.75 : 0);
+      const cost = (q) => distance(q, b) - (q.hop > 0 && !f.poke ? 0.75 : 0);
       const q = roster.reduce((a, c) => (cost(a) < cost(c) ? a : c));
       if (u === 1) {
-        f.ground = (f.ground || 0) + dt;
-        b.y +=
-          Math.abs(Math.sin(f.ground * 10)) * 0.74 * Math.exp(-f.ground * 2.6);
+        // Reflect the incoming vertical speed, retaining horizontal momentum
+        // until floor friction or a player stops the ball.
+        if (!f.roll)
+          f.roll = {
+            vx: ((f.target.x - f.start.x) / f.duration) * 0.56,
+            vz: ((f.target.z - f.start.z) / f.duration) * 0.56,
+            vy: Math.min(
+              4.8,
+              ((f.start.y - f.target.y + 4 * f.lift) / f.duration) * 0.58,
+            ),
+            y: Math.max(0.202, b.y),
+          };
+        const r = f.roll;
+        r.vy -= 15 * dt;
+        r.y += r.vy * dt;
+        if (r.y < 0.202) {
+          r.y = 0.202;
+          r.vy = r.vy < -0.72 ? -r.vy * 0.57 : 0;
+        }
+        for (const axis of ["x", "z"]) {
+          const limit = axis === "x" ? 10.55 : 5.65;
+          const v = "v" + axis;
+          f.target[axis] += r[v] * dt;
+          if (Math.abs(f.target[axis]) > limit) {
+            f.target[axis] = clamp(f.target[axis], -limit, limit);
+            r[v] *= -0.47;
+          }
+          r[v] *= Math.exp(-dt * 2.15);
+          b[axis] = f.target[axis];
+        }
+        b.y = r.y;
       }
-      if (u > 0.38 && b.y < 1.9 + (q.hop > 0 ? 0.85 : 0) && cost(q) < 1.05) {
-        receive(q);
-        say(p.team === q.team ? "SECOND CHANCE" : "REBOUND", 255, 0.68);
+      if (
+        u > 0.38 &&
+        b.y < 1.9 + (q.hop > 0 ? 0.85 : 0) &&
+        cost(q) < (f.poke ? 0.77 : 1.05)
+      ) {
+        receive(q, true, !f.poke || q.team !== p.team);
+        say(
+          f.poke
+            ? p.team === q.team
+              ? "RECOVERED"
+              : "STEAL"
+            : p.team === q.team
+              ? "SECOND CHANCE"
+              : "REBOUND",
+          255,
+          0.68,
+        );
       }
     }
   }
@@ -468,6 +523,7 @@ export function match({
       q.fakeSide = -p.side;
       q.cool = Math.max(q.cool, q.bite);
     }
+    if (p.move !== "spin") p.hand = -p.hand;
     p.spin = 0.36;
     p.cool = 1.1 - 0.045 * p.profile.handle;
     if (p.move === "cross" && p.profile.name === "JET") p.cool -= 0.15;
@@ -488,16 +544,88 @@ export function match({
     );
   }
   function swipe(p) {
-    const pick = p.profile.name === "VEX";
-    p.reach = 0.26;
-    p.cool = pick ? 0.62 : 0.84;
-    const q = s.owner;
-    const range =
-      1.32 + (p.profile.defense - q.profile.handle) * 0.045 + (pick ? 0.22 : 0);
-    if (!s.flight && !s.hold && s.guard <= 0 && distance(p, q) < range) {
-      q.spin = 0;
-      receive(p);
-      say("STEAL", 190);
+    p.reach = 0.31;
+    p.cool = p.profile.name === "VEX" ? 0.74 : 0.94;
+    commit(p, s.ball, p.reach);
+  }
+  // Keep the dribble in simulation space. The hand follows the ball, even
+  // while catching it, instead of overwriting the result of a collision.
+  function dribbleBall(dt) {
+    const p = s.owner,
+      b = s.ball,
+      k = sign(p.team);
+    const speed = Math.min(1, Math.hypot(p.vx, p.vz) / 6.5);
+    p.beat = (p.beat + dt * (2.18 + speed * 0.76)) % 1;
+    const u = 1 - p.spin / 0.36,
+      cut = Math.sin(Math.PI * u);
+    const side =
+      p.spin && p.move !== "spin" ? -p.hand * Math.cos(Math.PI * u) : p.hand;
+    const forward =
+      0.41 +
+      speed * 0.19 +
+      cut * (p.move === "behind" ? -1.07 : p.move === "tunnel" ? -0.46 : 0.21);
+    const lateral = (0.49 + 0.135 * cut) * side;
+    const t = p.beat;
+    const height =
+      0.203 + (0.95 - 0.21 * speed) * (4 * t * (1 - t)) * (1 - 0.93 * cut);
+    const blend =
+      p.catchTime > 0 ? Math.min(1, dt / p.catchTime) : 1 - Math.exp(-dt * 32);
+    const yaw =
+      speed > 0.13 && !p.spin ? Math.atan2(p.vx, p.vz) : (k * Math.PI) / 2;
+    const turn = yaw - p.dribbleYaw;
+    p.dribbleYaw +=
+      Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 13));
+    const sn = Math.sin(p.dribbleYaw),
+      cs = Math.cos(p.dribbleYaw);
+    const x = clamp(p.x + sn * forward + cs * lateral + p.vx * 0.036, -11, 11);
+    const z = clamp(
+      p.z + cs * forward - sn * lateral + p.vz * 0.036,
+      -6.15,
+      6.15,
+    );
+    b.x += (x - b.x) * blend;
+    b.z += (z - b.z) * blend;
+    b.y += (height - b.y) * (p.catchTime ? blend : 1);
+    p.catchTime = Math.max(0, p.catchTime - dt);
+  }
+  function deflect(q, label) {
+    const b = s.ball,
+      p = s.owner;
+    const dx = b.x - q.x,
+      dz = b.z - q.z,
+      d = Math.hypot(dx, dz) || 1;
+    const side = Math.sign(b.z - p.z) || 1;
+    const vx = p.vx * 0.23 + (1.9 * dx) / d,
+      vz = p.vz * 0.23 + 2.8 * side + dz / d;
+    const target = {
+      x: clamp(b.x + vx * 0.48, -10.5, 10.5),
+      z: clamp(b.z + vz * 0.48, -5.7, 5.7),
+      y: 0.21,
+    };
+    p.spin = 0;
+    fly("loose", target, 0.48, 0.37, { poke: true });
+    say(label, 152, 0.56);
+  }
+  function challenges(dt) {
+    for (const p of roster) {
+      if (!p.challenge) continue;
+      const hit = contact(
+        p,
+        s.ball,
+        s.owner,
+        dt,
+        1.05 + 0.026 * p.profile.defense,
+      );
+      if (
+        !hit ||
+        p.team === s.owner.team ||
+        s.flight ||
+        s.guard > 0 ||
+        s.hold ||
+        s.ball.y < 0.42
+      )
+        continue;
+      deflect(p, "POKED LOOSE");
     }
   }
   function command(p, input) {
@@ -711,8 +839,12 @@ export function match({
             s.guard <= 0 &&
             !s.hold &&
             owner.spin <= 0 &&
-            random() < dt * 0.23
+            !p.bite &&
+            distance(p, s.ball) < 1.05 &&
+            s.ball.y > 0.84 &&
+            s.time - (p.lastSwipe ?? -10) > 2.6
           ) {
+            p.lastSwipe = s.time;
             swipe(p);
           }
         }
@@ -831,6 +963,8 @@ export function match({
       p.z = clamp(p.z, -5.65, 5.65);
     }
     if (s.flight) advance(dt);
+    else if (!s.hold) dribbleBall(dt);
+    challenges(dt);
     s.window = shotWindow(
       s.owner,
       distance(s.owner, hoop(s.owner.team)),
