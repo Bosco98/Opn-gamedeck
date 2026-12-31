@@ -1,4 +1,4 @@
-import { commit, contact } from "./challenge.js";
+import { commit, contact, jockey } from "./challenge.js";
 // Court coordinates are in metres. The rim has 19 cm of radial clearance.
 export const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -172,6 +172,7 @@ export function match({
   function receive(p, reset = true, resetClock = reset) {
     const passer = reset ? null : s.owner;
     s.owner = p;
+    s.possessionStart = s.time;
     p.challenge = null;
     p.catchTime = s.flight?.kind === "net" ? 0 : 0.155;
     p.dribbleYaw = (sign(p.team) * Math.PI) / 2;
@@ -625,16 +626,13 @@ export function match({
         s.owner,
         dt,
         1.05 + 0.026 * p.profile.defense,
+        p.team !== s.owner.team &&
+          !s.flight &&
+          s.guard <= 0 &&
+          !s.hold &&
+          s.ball.y >= 0.42,
       );
-      if (
-        !hit ||
-        p.team === s.owner.team ||
-        s.flight ||
-        s.guard > 0 ||
-        s.hold ||
-        s.ball.y < 0.42
-      )
-        continue;
+      if (!hit) continue;
       deflect(p, "POKED LOOSE");
     }
   }
@@ -731,11 +729,7 @@ export function match({
   function cutting(p) {
     const advance = s.owner.x * sign(p.team);
     return (
-      s.cutter === p &&
-      s.time >= s.cutStart &&
-      s.time < s.cutEnd &&
-      advance > 0 &&
-      advance < 7
+      s.cutter === p && s.time >= s.cutStart && s.time < s.cutEnd && advance < 7
     );
   }
   function drive(p, dt) {
@@ -748,8 +742,8 @@ export function match({
       speed = 4.35;
     if (manual) {
       const input = inputs[p.team];
-      dx = input.x;
-      dz = input.y;
+      [dx, dz] =
+        !own && !s.flight ? jockey(p, owner, input, 1.34) : [input.x, input.y];
       speed = input.xBtn ? 6.45 : 4.85;
     } else {
       let target;
@@ -804,11 +798,30 @@ export function match({
         const cut = cutting(p);
         const advance = owner.x * dir;
         const spacing = p.profile.shot >= 9 ? 4.35 : 7.35;
+        // In the backcourt, flash to the ball and then clear the lane.
+        const show = cut && advance <= 0;
+        const flash = show
+          ? Math.sin(
+              (Math.PI * (s.time - s.cutStart)) / (s.cutEnd - s.cutStart),
+            )
+          : 0;
         target = {
           x:
             dir *
-            (cut ? 8.15 : clamp(advance + (p.lane > 0 ? 3.6 : 5), -3, spacing)),
-          z: p.lane * (cut ? (owner.z * p.lane > 1.1 ? 0.4 : 1.65) : 4.6),
+            (cut && !show
+              ? 8.15
+              : clamp(
+                  advance + (p.lane > 0 ? 3.6 : 5) - flash * 1.55,
+                  -3,
+                  spacing,
+                )),
+          z:
+            p.lane *
+            (cut && !show
+              ? owner.z * p.lane > 1.1
+                ? 0.4
+                : 1.65
+              : 4.6 - flash * 2.1),
         };
         // Clear the driving lane when the handler attacks this wing.
         if (!cut && distance(target, owner) < 2.85) target.x -= dir * 3;
@@ -836,6 +849,21 @@ export function match({
         if (onBall) {
           // Anticipate a drive, then close out on a shot.
           target.x += mark.vx * 0.16;
+          target.z += mark.vz * 0.14;
+          // Close on the dribbling hand when a stationary handler stalls.
+          // Retreat between attempts so there is room to beat the press.
+          if (
+            !s.flight &&
+            !s.hold &&
+            !owner.spin &&
+            !p.cool &&
+            Math.hypot(owner.vx, owner.vz) < 1.35
+          ) {
+            const press = clamp((s.time - s.possessionStart - 2.05) * 2, 0, 1);
+            const shade = Math.sin((s.time - s.possessionStart) * 3.2) * 0.28;
+            target.x += dir * 0.52 * press;
+            target.z += shade + (s.ball.z - owner.z) * press * 0.86;
+          }
           speed = s.hold ? 5.5 : 5.05;
           if (p.bite > 0) {
             target.x = p.x - dir * 0.45;
@@ -858,7 +886,8 @@ export function match({
             owner.spin <= 0 &&
             !p.bite &&
             distance(p, s.ball) < 1.05 &&
-            s.ball.y > 0.84 &&
+            s.ball.y > 0.62 &&
+            owner.beat < 0.55 &&
             s.time - (p.lastSwipe ?? -10) > 2.6
           ) {
             p.lastSwipe = s.time;

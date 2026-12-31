@@ -170,3 +170,12 @@ test("a reversal rolls the ball around the carrier", () => {
   assert.ok(lateral > 0.25);
   assert.ok(s.ball.x < s.owner.x);
 });
+
+test("winger stays clear of the stationary carrier on a central kickoff", () => {
+  const { s, tick } = setup(2);
+  const { x, z } = s.owner;
+  tick(24);
+  assert.equal(s.owner.x, x);
+  assert.equal(s.owner.z, z);
+  assert.ok(Math.abs(s.roster[1].z) > 2);
+});

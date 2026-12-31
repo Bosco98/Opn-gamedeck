@@ -408,3 +408,26 @@ test("a directional swipe chooses the loose ball lane and chasing stays grounded
     assert.equal(s.owner.hop, 0);
   }
 });
+
+test("CPU closes after an idle possession and stays active after a new inbound", () => {
+  const { s, run } = create(1);
+  for (let n = 0; n < 2; n++) {
+    const start = s.owner;
+    run(100);
+    assert.equal(s.owner, start);
+    let sawPoke = false;
+    for (let i = 0; i < 170; i++) {
+      run(1);
+      if (s.flight?.poke) {
+        sawPoke = true;
+        break;
+      }
+    }
+    assert.ok(sawPoke);
+    run(40);
+    assert.equal(s.owner.team, 1);
+    s.clock = 0;
+    run(1);
+    assert.equal(s.owner.team, 0);
+  }
+});

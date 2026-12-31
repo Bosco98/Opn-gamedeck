@@ -1,4 +1,4 @@
-import { commit, contact } from "./challenge.js";
+import { commit, contact, jockey } from "./challenge.js";
 import { clubs } from "./palette.js";
 import { clamp, distance, sign, profiles, peak } from "./street.js";
 
@@ -337,15 +337,13 @@ export function football({ players, roster, inputs, fx, end }) {
         s.owner,
         dt,
         0.91 + 0.037 * p.profile.defense,
+        !s.flight &&
+          s.owner.team !== p.team &&
+          protectedTime <= 0 &&
+          !s.owner.cut &&
+          !p.stun,
       );
-      if (
-        !hit ||
-        s.flight ||
-        s.owner.team === p.team ||
-        protectedTime > 0 ||
-        s.owner.cut > 0
-      )
-        continue;
+      if (!hit) continue;
       const sn = Math.sin(c.yaw),
         cs = Math.cos(c.yaw);
       const offset = (ball.x - s.owner.x) * cs - (ball.z - s.owner.z) * sn;
@@ -443,7 +441,9 @@ export function football({ players, roster, inputs, fx, end }) {
             p,
             Math.sin(c.yaw),
             Math.cos(c.yaw),
-            c.hit ? 0 : clamp((c.distance - 0.65) * 6, 0, 3.7),
+            c.age >= c.duration * 0.4
+              ? 0
+              : clamp((c.distance - 0.65) * 6, 0, 3.7),
             dt,
           );
           continue;
@@ -453,13 +453,11 @@ export function football({ players, roster, inputs, fx, end }) {
           continue;
         }
         if (user) {
-          drive(
-            p,
-            input.x,
-            input.y,
-            carrier && s.hold ? 2.65 : input.xBtn ? 6.8 : 4.7,
-            dt,
-          );
+          const [x, z] =
+            !own && !s.flight
+              ? jockey(p, s.owner, input, 1.13)
+              : [input.x, input.y];
+          drive(p, x, z, carrier && s.hold ? 2.65 : input.xBtn ? 6.8 : 4.7, dt);
           continue;
         }
         let x,
@@ -493,7 +491,18 @@ export function football({ players, roster, inputs, fx, end }) {
         } else if (own) {
           const wing = p.slot === 1 || (s.owner.slot === 1 && p.slot === 0);
           x = k * clamp(ball.x * k + (wing ? 4 : -4), -8.7, 8.4);
-          z = wing ? (ball.z > 1 ? -4.4 : 4.4) : -ball.z * 0.46;
+          z = wing
+            ? Math.abs(ball.z) > 2
+              ? -Math.sign(ball.z) * 4.4
+              : p.z < 0
+                ? -4.4
+                : 4.4
+            : -ball.z * 0.46;
+          if (!s.flight && age > 0.65) {
+            const run = Math.sin((age - 0.65) * 2.3);
+            x = clamp(x + k * run * (wing ? 1.7 : -1), -8.8, 8.8);
+            z += (wing ? -Math.sign(z) : 1) * 0.86 * Math.abs(run);
+          }
         } else if (p === hunter) {
           // Contain the carrier before committing a foot. Leave the lane
           // free when the human defender is already marking.
@@ -501,15 +510,29 @@ export function football({ players, roster, inputs, fx, end }) {
             team < players && distance(s.control[team], s.owner) < 1.85;
           const gap = help ? 2.2 : 1.24;
           const dx = p.x - s.owner.x,
-            dz = p.z - s.owner.z,
-            d = Math.hypot(dx, dz) || 1;
-          x = s.owner.x + (help ? -k : dx / d) * gap;
-          z = s.owner.z + (help ? (s.owner.z > 0 ? -1 : 1) : dz / d) * gap;
+            dz = p.z - s.owner.z;
+          // Cut off the lane to goal. Circle a shield rather than poking
+          // repeatedly through the carrier's back.
+          const flank =
+            Math.abs(dz) > 0.18 ? Math.sign(dz) : p.slot === 1 ? -1 : 1;
+          const trailing = dx * k > 0;
+          x = s.owner.x - k * gap + (help ? 0 : s.owner.vx * 0.07);
+          z =
+            s.owner.z +
+            (help
+              ? s.owner.z > 0
+                ? -1
+                : 1
+              : trailing
+                ? flank * 1.25
+                : s.owner.vz * 0.09 + flank * 0.58);
           v = team < players ? 4.35 : 3.92;
           if (
             !s.flight &&
             !p.cool &&
             !help &&
+            !trailing &&
+            distance(p, ball) < 1.48 &&
             distance(p, s.owner) < 1.86 &&
             age > 0.38
           ) {

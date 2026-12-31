@@ -117,11 +117,16 @@ function show(mode, title, detail, items) {
   state = mode;
   panel.dataset.mode = mode;
   panel.querySelector(".ratings")?.remove();
-  held.clear();
+  // A held direction may produce no new events after restart. Preserve axes
+  // through pause/results, but never replay a shot or menu button.
+  const keepDirection = rooftop && mode !== "title" && mode !== "lineup";
+  if (!keepDirection) held.clear();
   actions = items;
   panel.hidden = mode === "play";
   bar.hidden = !panel.hidden;
-  inputs.forEach((i) => Object.assign(i, blank()));
+  inputs.forEach((i) =>
+    Object.assign(i, blank(), keepDirection ? { x: i.x, y: i.y } : {}),
+  );
   $("small").textContent = mode === "title" ? tag : name;
   $("h1").textContent = title;
   $("p").textContent = detail;
@@ -288,6 +293,15 @@ function onInput(i, event, d = {}) {
   if (event === "start" || event === "pause") {
     if (state === "play") pause();
     else actions[0]?.[1]();
+    return;
+  }
+  if (
+    event === "move" &&
+    rooftop &&
+    (state === "pause" || state === "results")
+  ) {
+    p.x = d.x;
+    p.y = d.y;
     return;
   }
   if (state !== "play") {
