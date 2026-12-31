@@ -81,3 +81,24 @@ test("Finish order uses crossing time even when a later kart travels further", (
     [1, 2, 3],
   );
 });
+
+test("one item press uses one slot even when the frame has several physics steps", () => {
+  const p = { ...driver(), gadget: "Shield", reserve: ["Vault", "Turbo"] };
+  const press = { press: { x: true } };
+  for (let i = 0; i < 5; i++)
+    driveKart(p, [p], press, 0, false, 1 / 90, () => {}, i === 0);
+  assert.ok(p.immunity > 4);
+  assert.equal(p.gadget, "Vault");
+  assert.deepEqual(p.reserve, ["Turbo"]);
+  driveKart(p, [p], press, 0, false, 1 / 90, () => {});
+  assert.ok(p.vy > 0);
+  assert.equal(p.gadget, "Turbo");
+});
+test("all three tracks join continuously and driver choices remain unique", async () => {
+  const { order, ribbon, grade } = await import("./festival.js");
+  for (const circuit of [0, 1, 2])
+    for (const fn of [ribbon, grade])
+      for (const s of [0, 3, 421, 791])
+        assert.ok(Math.abs(fn(circuit, s) - fn(circuit, s + 792)) < 1e-9);
+  assert.equal(new Set(order({ driver: [4, 3] })).size, 8);
+});

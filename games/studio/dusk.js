@@ -2,7 +2,9 @@ import * as T from "three";
 
 // Horizon, afterglow, upper sky, cloud underside, cloud edge, fog.
 const palettes = {
-  rally: [0xffe59e, 0xffbb96, 0x368dd1, 0xa66088, 0xffe7a6, 0xffca94],
+  rally: [0xffe090, 0xff9679, 0x57499f, 0xb54a75, 0xffdd94, 0xffb488],
+  lagoon: [0xfff1cc, 0x91dbff, 0x2356ad, 0x648bd4, 0xfffcf1, 0xa3defa],
+  harvest: [0xfff6af, 0xffcb96, 0x259bd4, 0xd593a4, 0xffefce, 0xffd4a6],
   timber: [0xffdc88, 0xf68054, 0x455a98, 0x9d4557, 0xffcd79, 0xffb677],
   terrace: [0xffac72, 0xf75598, 0x45249e, 0x81217c, 0xffb687, 0xfb8a94],
   pass: [0xffdfa6, 0xe68a83, 0x226ba0, 0x75588b, 0xffddb0, 0xffbe93],
@@ -62,29 +64,43 @@ const skyShader = /* glsl */ `
   }
 `;
 
-export function dusk(scene, game) {
+export function dusk(scene, game, circuit = 0) {
+  const rally = game === "rally",
+    sunset = rally && !circuit,
+    beach = rally && circuit === 1;
   const night = game === "nightshift";
-  const [horizon, glow, upper, shade, edge, fog] = palettes[game];
+  const [horizon, glow, upper, shade, edge, fog] =
+    palettes[rally ? ["rally", "lagoon", "harvest"][circuit] : game];
   scene.background = new T.Color(fog);
   scene.fog = new T.FogExp2(
     fog,
-    night ? 0.011 : game === "pass" ? 0.009 : 0.012,
+    beach
+      ? 0.009
+      : rally
+        ? 0.0078
+        : night
+          ? 0.011
+          : game === "pass"
+            ? 0.009
+            : 0.012,
   );
   const fill = new T.HemisphereLight(
     night ? 0xd0dcff : 0xdde5ff,
-    night ? 0xac8574 : 0xbe8297,
+    beach ? 0x779cce : night ? 0xac8574 : 0xbe8297,
     night ? 1.95 : 1.8,
   );
   const key = new T.DirectionalLight(
-    night ? 0xffe7df : 0xffcd90,
-    night ? 2 : 2.65,
+    sunset ? 0xffbc6f : beach ? 0xfff5d3 : night ? 0xffe7df : 0xffcd90,
+    rally ? 3.65 : night ? 2 : 2.65,
   );
   key.name = "key";
   if (night) key.position.set(-6, 11, 6);
+  else if (beach) key.position.set(-5, 8, -3);
+  else if (sunset) key.position.set(6, 5, -7);
   else key.position.set(5, 7, -6);
   const rim = new T.DirectionalLight(
     night ? 0x8fffce : 0xc5cdff,
-    night ? 1.4 : 0.86,
+    sunset ? 1.12 : night ? 1.4 : 0.86,
   );
   rim.position.set(-7, 2, night ? -6 : 6);
   scene.add(fill, key, rim);
@@ -99,7 +115,7 @@ export function dusk(scene, game) {
       defines: night ? { NIGHT: 1 } : {},
       uniforms: {
         density: {
-          value: game === "rally" ? 0.32 : game === "pass" ? 0.55 : 0.86,
+          value: rally ? 0.92 : game === "pass" ? 0.55 : 0.86,
         },
         horizon: tone(horizon),
         glow: tone(glow),
@@ -108,8 +124,8 @@ export function dusk(scene, game) {
         edge: tone(edge),
         sunDir: {
           value: new T.Vector3(
-            0.32,
-            game === "timber" ? 0.09 : 0.14,
+            sunset ? 0.45 : 0.32,
+            beach ? 0.43 : sunset ? 0.18 : game === "timber" ? 0.09 : 0.14,
             -1,
           ).normalize(),
         },
@@ -135,8 +151,8 @@ export function dusk(scene, game) {
 
 // Keep high-resolution shadows around the active camera even when riders
 // are hundreds of metres apart. Aim ahead to cover the next obstacle.
-export function sunlight(scene, game) {
-  const follow = dusk(scene, game),
+export function sunlight(scene, game, circuit = 0) {
+  const follow = dusk(scene, game, circuit),
     key = scene.getObjectByName("key");
   const court = game === "nightshift",
     offset = key.position.clone().normalize().multiplyScalar(49);

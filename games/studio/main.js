@@ -1,4 +1,7 @@
-import { orchardHud } from "./orchardHud.js";
+import { calendar, drivers, chassis, routes } from "./festival.js";
+const entry = calendar();
+let previewSlot = 0;
+import { orchardHud, routePreview } from "./orchardHud.js";
 import { clubs } from "./palette.js";
 
 import { squad } from "./football.js";
@@ -122,6 +125,7 @@ function show(mode, title, detail, items) {
     game === "rally" &&
     ((mode === "pause" && state === "play") ||
       (mode === "play" && state === "pause" && !fresh));
+  navigating = false;
   state = mode;
   panel.dataset.mode = mode;
   panel.querySelector(".ratings")?.remove();
@@ -143,7 +147,15 @@ function show(mode, title, detail, items) {
           : {},
     ),
   );
-  $("small").textContent = mode === "title" ? tag : name;
+  $("small").textContent =
+    mode === "title"
+      ? game === "rally"
+        ? routes[entry.circuit] +
+          "   /   " +
+          entry.laps +
+          (entry.laps === 1 ? " lap" : " laps")
+        : tag
+      : name;
   $("h1").textContent = title;
   $("p").textContent = detail;
   $("nav").replaceChildren(
@@ -246,10 +258,84 @@ function lineup(id) {
     ? "Move to aim a pass. Step over to dodge a tackle.\nPress Switch to take the nearest teammate."
     : "Trick + sideways   /   Crossover     •     Back   /   Behind the back\nForward   /   Through the legs     •     Neutral   /   Spin";
 }
+function garage(selected = 0) {
+  const rows = [
+    ["P1 driver", drivers[entry.driver[0]], () => changeDriver(0)],
+    ["P2 driver", drivers[entry.driver[1]], () => changeDriver(1)],
+    [
+      "Chassis",
+      chassis[entry.kart],
+      () => {
+        entry.kart = (entry.kart + 1) % 3;
+      },
+    ],
+    [
+      "Circuit",
+      routes[entry.circuit],
+      () => {
+        entry.circuit = (entry.circuit + 1) % 3;
+      },
+    ],
+    [
+      "Laps",
+      String(entry.laps),
+      () => {
+        entry.laps = (entry.laps % 3) + 1;
+      },
+    ],
+  ];
+  function changeDriver(slot) {
+    previewSlot = slot;
+    do entry.driver[slot] = (entry.driver[slot] + 1) % drivers.length;
+    while (entry.driver[slot] === entry.driver[1 - slot]);
+  }
+  show(
+    "garage",
+    "Garage",
+    ["Fast launch", "Tight handling", "High top speed"][entry.kart],
+    [["Back", home]],
+  );
+  const grid = document.createElement("div");
+  grid.className = "ratings garage";
+  const commands = rows.map(([label, value, change], i) => {
+    const cycle = () => {
+      change();
+      setup();
+      fresh = true;
+      garage(i);
+    };
+    const button = document.createElement("button");
+    for (const [tag, text] of [
+      ["span", label],
+      ["strong", value],
+    ]) {
+      const e = document.createElement(tag);
+      e.textContent = text;
+      button.append(e);
+    }
+    button.onclick = cycle;
+    grid.append(button);
+    return [label + " · " + value, cycle];
+  });
+  actions = [...commands, ...actions];
+  grid.append(routePreview(entry.circuit));
+  $("nav").before(grid);
+  grid.children[selected].focus({ preventScroll: true });
+  $("footer").textContent =
+    "Select a row to change it. Both players use the selected chassis.";
+}
 function home() {
+  previewSlot = 0;
+  if (game === "rally" && !fresh) {
+    players = 1;
+    fresh = true;
+    setup();
+    document.body.dataset.split = "false";
+  }
   show("title", name, goal, [
     ["Solo", () => start(1)],
     ["Two players", () => start(2)],
+    ...(game === "rally" ? [["Garage", () => garage()]] : []),
     ...(step.portrait ? [["Lineup", () => lineup(starters[0])]] : []),
   ]);
 }
@@ -283,6 +369,7 @@ function setup() {
   step = (rooftop ? court : course)({
     scene,
     starters,
+    entry,
     camera,
     players,
     inputs,
@@ -308,6 +395,7 @@ function start(n) {
   play();
   fx(430);
 }
+let navigating = false;
 function onInput(i, event, d = {}) {
   const p = inputs[i];
   if (!p) return;
@@ -333,8 +421,27 @@ function onInput(i, event, d = {}) {
     }
   }
   if (state !== "play") {
+    if (game === "rally" && event === "move") {
+      const axis = Math.abs(d.y) > Math.abs(d.x) ? d.y : d.x;
+      if (!navigating && Math.abs(axis) > 0.55) {
+        const buttons = Array.from(panel.querySelectorAll("button"));
+        const n = buttons.indexOf(document.activeElement);
+        buttons[
+          (Math.max(0, n) + Math.sign(axis) + buttons.length) % buttons.length
+        ]?.focus();
+        navigating = true;
+      } else if (Math.abs(axis) < 0.3) navigating = false;
+      return;
+    }
     if (event === "buttonDown") {
-      if (d.button === "x" && state === "title" && step.portrait)
+      if (game === "rally" && state === "title" && d.button === "x") garage();
+      else if (
+        game === "rally" &&
+        d.button === "a" &&
+        panel.contains(document.activeElement)
+      )
+        document.activeElement.click();
+      else if (d.button === "x" && state === "title" && step.portrait)
         lineup(starters[0]);
       else if (state === "lineup" && d.button === "x")
         lineup((portrait + 1) % 6);
@@ -477,7 +584,9 @@ function render(now) {
     step(dt);
     inputs.forEach((p) => (p.press = {}));
   }
-  if (step.view && players === 2) {
+  const showcase = step.preview && (state === "title" || state === "garage");
+  if (showcase) step.preview(previewSlot, now * 0.001);
+  if (step.view && players === 2 && !showcase) {
     renderer.setScissorTest(true);
     for (let i = 0; i < 2; i++) {
       const w = innerWidth / 2;

@@ -118,9 +118,13 @@ Use `/studio/?game=nightshift`, or substitute an ID from this table. OpenDeck su
 |---|---|---|---|
 | goldengoal | Golden Goal | Reach 3 goals or lead after 2 minutes. Ties go to sudden death. Aim up or down and release in green. | Shoot or tackle / pass or switch / sprint / step over |
 | nightshift | Night Shift | Get 11 points. Release in the green zone. Cyan attacks right. | Shoot or steal / pass or switch / sprint / spin |
-| rally | Rocket Orchard | Race five karts over two laps. Follow another kart for speed. Release a drift to boost, take a ramp for a landing boost, or use a gadget. | Gas / drift / gadget / brake |
+| rally | Rocket Orchard | Choose from three circuits, eight drivers and three chassis in Garage. Race one to three laps. Draft, drift and collect up to three gadgets. The fast lane reduces grip. | Gas / drift / gadget / brake |
 | timber | Copper Rush | Win the descent. Land a full rotation for extra speed. | Pedal / jump / spin / brake |
 | terrace | Sunset Lines | Bank 3,000 points. Grind the pink rails. Land and wait for the chain to bank. | Push / ollie / kickflip / grind |
 | pass | Cloud Passage | Reach the last arch in time. Both riders can extend the clock. | Pedal / jump / tuck / brake |
+
+In Rocket Orchard, open Garage with X or select Garage on the title screen. Select a row to change it. Use Back to keep your choices for this session. Both drivers use the same chassis. Hold Drift in a turn and release it to boost. Vault jumps over the pack, Pulse slows nearby rivals, Shield blocks Pulse and Turbo adds speed. A fourth pickup gives a boost when the queue is full.
+
+Run `node tests/orchard-stress.mjs` from the games directory to check 36 solo and split-screen races. Each line reports one result. The test stops if a race stalls or a kart leaves the track bounds.
 
 See [upstream builds](upstream/README.md) for Splotch, Fjordrush and the other licensed games.

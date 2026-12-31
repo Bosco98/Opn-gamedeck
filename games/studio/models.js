@@ -1,3 +1,4 @@
+import { assembleKart, kartMaterial, afterburners } from "./kart.js";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -22,9 +23,10 @@ function group(parent, x = 0, y = 0, z = 0) {
 }
 
 // Bake paint and local transforms into one draw per moving assembly.
-export function workshop() {
+export function workshop(
+  material = new T.MeshLambertMaterial({ vertexColors: true }),
+) {
   const buckets = new Map();
-  const material = new T.MeshLambertMaterial({ vertexColors: true });
   function add(node, geo, paint, x, y, z, rx = 0, ry = 0, rz = 0) {
     if (geo.index) geo = geo.toNonIndexed();
     geo.deleteAttribute("uv");
@@ -71,10 +73,17 @@ export function workshop() {
       node.add(new T.Mesh(mergeGeometries(parts), material));
     buckets.clear();
   }
-  return { block, oval, ring, bar, finish };
+  return { add, block, oval, ring, bar, finish };
 }
 
-export function buildModel({ index, game, scene, color }) {
+export function buildModel({
+  index,
+  game,
+  scene,
+  color,
+  driverId = index,
+  kartId = index % 3,
+}) {
   const kart = game === "rally",
     skate = game === "terrace",
     trail = game === "timber",
@@ -85,13 +94,14 @@ export function buildModel({ index, game, scene, color }) {
     wheels = [],
     legs = [],
     jets = [];
-  const { block, oval, ring, bar, finish } = workshop();
-  const trim = [amber, ice, 0xff6b39, 0xff93ce, 0xb2ff63, cream][index];
+  const tools = workshop(kart ? kartMaterial() : undefined);
+  const { block, oval, ring, bar, finish } = tools;
+  const trim = [amber, ice, 0xff6b39, 0xff93ce, 0xb2ff63, cream][index % 6];
   const skin = [0xa95c42, 0xe6a571, 0x744034][index % 3];
   const shadow = new T.Mesh(
-    new T.CircleGeometry(1, 24),
+    kart ? new T.PlaneGeometry(2, 2, 20, 24) : new T.CircleGeometry(1, 24),
     new T.MeshBasicMaterial({
-      color: 0x261934,
+      color: kart ? 0x090820 : 0x261934,
       transparent: true,
       vertexColors: true,
       depthWrite: false,
@@ -101,13 +111,30 @@ export function buildModel({ index, game, scene, color }) {
     new Float32Array(shadow.geometry.attributes.position.count * 4).fill(1),
     4,
   );
-  for (let i = 1; i < fade.count; i++) fade.setW(i, 0);
+  if (kart) {
+    // Bake the chassis footprint and all four contact patches into one draw.
+    const pos = shadow.geometry.attributes.position;
+    for (let i = 0; i < fade.count; i++) {
+      const x = Math.abs(pos.getX(i)),
+        z = Math.abs(pos.getY(i));
+      const belly = 1 - T.MathUtils.smoothstep(x ** 4 + z ** 4, 0.092, 0.95);
+      const contact = Math.exp(
+        -((x - 0.554) ** 2 * 35 + (z - 0.424) ** 2 * 23),
+      );
+      fade.setW(i, Math.min(1, belly * 0.78 + contact * 0.67));
+    }
+    shadow.renderOrder = 1;
+  } else for (let i = 1; i < fade.count; i++) fade.setW(i, 0);
   shadow.geometry.setAttribute("color", fade);
   root.add(shadow);
   shadow.rotation.x = -pi / 2;
   shadow.position.y = 0.012;
-  shadow.scale.set(kart ? 1.15 : skate ? 0.4 : 0.51, skate ? 0.9 : 1.26, 1);
-  const radius = kart ? 0.355 : skate ? 0.075 : 0.46;
+  shadow.scale.set(
+    kart ? 1.54 : skate ? 0.4 : 0.51,
+    kart ? 1.84 : skate ? 0.9 : 1.26,
+    1,
+  );
+  const radius = kart ? 0.38 : skate ? 0.075 : 0.46;
   function wheel(x, z) {
     const w = group(rig, x, radius, z);
     wheels.push(w);
@@ -119,45 +146,6 @@ export function buildModel({ index, game, scene, color }) {
       axle(cream, radius, 0.095);
       axle(trim, 0.043, 0.103);
       axle(ink, 0.02, 0.111);
-    } else if (kart) {
-      axle(rubber, radius, 0.32);
-      const s = Math.sign(x);
-      for (const f of sides) ring(w, ink, 0, 0, f * 0.141, 0.307, 0.048);
-      axle(silver, 0.228, 0.04, s * 0.18);
-      axle(navy, 0.188, 0.04, s * 0.19);
-      for (let i = 0; i < 3; i++)
-        block(
-          w,
-          cream,
-          0,
-          0,
-          s * 0.216,
-          0.052,
-          0.36,
-          0.022,
-          0,
-          0,
-          0,
-          (i * pi) / 3,
-        );
-      axle(trim, 0.077, 0.052, s * 0.213);
-      for (let i = 0; i < 12; i++) {
-        const a = (i * pi) / 6;
-        block(
-          w,
-          ink,
-          0.35 * Math.sin(a),
-          0.35 * Math.cos(a),
-          0,
-          0.028,
-          0.014,
-          0.25,
-          0,
-          0,
-          0,
-          -a,
-        );
-      }
     } else {
       const t = trail ? 0.066 : 0.043;
       ring(w, rubber, 0, 0, 0, radius - t, t);
@@ -201,53 +189,7 @@ export function buildModel({ index, game, scene, color }) {
     }
   }
 
-  if (kart) {
-    // Low side pods, split diffuser, exposed turbine nozzles and wing.
-    block(rig, ink, 0, 0.26, 0, 1.39, 0.19, 2.35, 0.075);
-    block(rig, color, 0, 0.48, 0, 1.18, 0.47, 2.29, 0.17);
-    block(rig, ink, 0, 0.68, 0.16, 0.93, 0.29, 1.23, 0.12);
-    block(rig, navy, 0, 0.93, 0.55, 0.77, 0.65, 0.19, 0.09, 0.19);
-    block(rig, color, 0, 0.55, -0.98, 0.96, 0.42, 0.79, 0.16, 0.26);
-    block(rig, cream, 0, 0.72, -1, 0.19, 0.094, 0.65, 0.03, 0.26);
-    block(rig, navy, 0, 0.31, -1.27, 1.86, 0.117, 0.34, 0.05);
-    block(rig, ink, 0, 0.55, 1.13, 1.26, 0.34, 0.134, 0.06);
-    block(rig, color, 0, 1.04, 1.01, 1.94, 0.113, 0.38, 0.05, 0.12);
-    block(rig, cream, 0, 1.08, 1.17, 1.9, 0.05, 0.07, 0.02);
-    ring(rig, ink, 0, 1.04, -0.39, 0.276, 0.04, -0.6);
-    bar(rig, silver, v(0, 0.61, -0.68), v(0, 1.04, -0.39), 0.062);
-    for (const s of sides) {
-      for (const z of [-0.78, 0.78]) wheel(s * 0.805, z);
-      block(rig, color, s * 0.756, 0.485, 0, 0.42, 0.476, 0.83, 0.11, -0.1);
-      block(rig, cream, s * 0.894, 0.5, 0, 0.164, 0.108, 0.78, 0.035, -0.1);
-      block(rig, trim, s * 0.574, 0.31, -1.26, 0.44, 0.19, 0.32, 0.075);
-      block(rig, ink, s * 0.475, 0.82, 0.97, 0.082, 0.44, 0.17, 0.022, 0.24);
-      block(
-        rig,
-        navy,
-        s * 0.946,
-        1.058,
-        1.01,
-        0.088,
-        0.265,
-        0.495,
-        0.043,
-        0.12,
-      );
-      block(rig, cream, s * 0.26, 1.103, 1.015, 0.122, 0.015, 0.334, 0, 0.12);
-      block(rig, 0xff244b, s * 0.39, 0.62, 1.203, 0.369, 0.106, 0.06, 0.03);
-      block(rig, 0xff9974, s * 0.39, 0.64, 1.235, 0.278, 0.028, 0.01);
-      bar(
-        rig,
-        navy,
-        v(s * 0.315, 0.375, 1.08),
-        v(s * 0.315, 0.375, 1.33),
-        0.163,
-        0.136,
-      );
-      ring(rig, silver, s * 0.315, 0.375, 1.33, 0.12, 0.023);
-      oval(rig, ink, s * 0.315, 0.375, 1.334, 0.203, 0.203, 0.012);
-    }
-  } else if (skate) {
+  if (skate) {
     block(rig, trim, 0, 0.163, 0, 0.485, 0.06, 1.35, 0.03);
     block(rig, ink, 0, 0.196, 0, 0.482, 0.016, 1.35);
     for (const s of sides) {
@@ -274,7 +216,7 @@ export function buildModel({ index, game, scene, color }) {
       );
       for (const f of sides) wheel(f * 0.215, s * 0.515);
     }
-  } else {
+  } else if (!kart) {
     const crank = v(0, 0.47, 0),
       seat = v(0, 1.09, 0.19),
       head = v(0, 1.13, -0.55);
@@ -327,7 +269,8 @@ export function buildModel({ index, game, scene, color }) {
   oval(body, color, 0, 0.562, 0, 0.772, 0.36, 0.483);
   block(body, navy, 0, 0.092, 0, 0.574, 0.111, 0.436, 0.053);
   bar(body, skate ? skin : ink, v(0, 0.6, 0), v(0, 0.84, 0), 0.146);
-  const head = group(body, 0, 0.96, -0.036);
+  const head = group(body, 0, kart ? 1.088 : 0.96, -0.036);
+  let animateKart;
   if (skate) {
     oval(head, skin, 0, 0, -0.023, 0.427, 0.499, 0.459);
     oval(head, ink, 0, 0.052, 0.073, 0.525, 0.493, 0.465);
@@ -359,89 +302,16 @@ export function buildModel({ index, game, scene, color }) {
         -s * 0.49,
       );
     if (kart) {
-      // Festival mascots wear aviator goggles and a knotted racing scarf.
-      const fur = [0xee7028, 0xffeed6, 0x995537, 0x43445c, 0x98c54a, 0xe7a9b2][
-        index
-      ];
-      const bunny = index === 1 || index === 5;
-      oval(head, fur, 0, 0, 0, 1.05, 0.92, 0.91);
-      oval(head, cream, 0, -0.17, -0.32, 0.63, 0.39, 0.44);
-      oval(head, ink, 0, -0.11, -0.53, 0.15, 0.12, 0.1);
-      oval(head, navy, 0, 0.065, 0, 1.095, 0.18, 0.94);
-      oval(head, color, 0, 0.065, 0, 1.106, 0.06, 0.95);
-      for (const f of sides) {
-        const tall = bunny ? 0.85 : index === 0 ? 0.55 : 0.37;
-        oval(
-          head,
-          index === 0 ? ink : fur,
-          f * 0.33,
-          0.39 + tall * 0.2,
-          0.02,
-          0.34,
-          tall,
-          0.28,
-          0,
-          0,
-          -f * 0.32,
-        );
-        oval(
-          head,
-          fur,
-          f * 0.324,
-          0.34 + tall * 0.16,
-          0.06,
-          0.34,
-          tall * 0.78,
-          0.31,
-          0,
-          0,
-          -f * 0.32,
-        );
-        oval(
-          head,
-          0xff9977,
-          f * 0.33,
-          0.39 + tall * 0.19,
-          -0.085,
-          0.21,
-          tall * 0.74,
-          0.14,
-          0,
-          0,
-          -f * 0.32,
-        );
-        oval(head, amber, f * 0.22, 0.065, -0.388, 0.47, 0.39, 0.23);
-        oval(head, 0x193151, f * 0.22, 0.065, -0.415, 0.41, 0.325, 0.23);
-        oval(
-          head,
-          ice,
-          f * 0.22 - 0.055,
-          0.12,
-          -0.52,
-          0.14,
-          0.052,
-          0.026,
-          0,
-          0,
-          0.45,
-        );
-        oval(head, cream, f * 0.397, -0.14, 0, 0.33, 0.33, 0.49);
-      }
-      oval(body, amber, 0, 0.641, 0.034, 0.84, 0.24, 0.7);
-      block(body, amber, -0.3, 0.56, 0.47, 0.24, 0.09, 0.58, 0.04, -0.26, -0.5);
-      block(
+      animateKart = assembleKart({
+        rig,
         body,
-        cream,
-        -0.41,
-        0.614,
-        0.68,
-        0.243,
-        0.1,
-        0.07,
-        0.015,
-        -0.26,
-        -0.5,
-      );
+        head,
+        wheels,
+        driverId,
+        kartId,
+        color,
+        tools,
+      });
     } else if (road) {
       oval(head, skin, 0, -0.028, -0.023, 0.426, 0.454, 0.473);
       oval(head, ink, 0, 0.014, 0.095, 0.451, 0.353, 0.379);
@@ -598,47 +468,21 @@ export function buildModel({ index, game, scene, color }) {
   for (const s of sides) {
     const jet = group(
       rig,
-      s * (kart ? 0.315 : 0.192),
-      kart ? 0.375 : skate ? 0.206 : 0.476,
-      kart ? 1.315 : 0.794,
+      s * (kart ? 0.246 : 0.192),
+      kart ? 0.398 : skate ? 0.206 : 0.476,
+      kart ? 1.46 : 0.794,
     );
     jets.push(jet);
     jet.visible = false;
+    if (kart) continue;
     bar(jet, ice, v(), v(0, 0, 1), 0.119, 0.001);
     bar(jet, cream, v(), v(0, 0, 0.36), 0.128, 0.007);
   }
   finish();
-  if (kart) {
-    // A soft halo at the nozzle and a tapered luminous trail along its axis.
-    const plume = new T.ShaderMaterial({
-      transparent: true,
-      blending: T.AdditiveBlending,
-      depthWrite: false,
-      side: T.DoubleSide,
-      vertexShader: `
-        varying vec2 coord;
-        void main(){
-          coord=uv;
-          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-        }`,
-      fragmentShader: `
-        varying vec2 coord;
-        void main(){
-          vec2 p=vec2(coord.x-.5,coord.y-.22);
-          float halo=exp(-20.*dot(p,p));
-          float t=clamp(p.y/.78,0.,1.);
-          float trail=exp(-abs(p.x)*(17.+37.*t))*smoothstep(-.06,.04,p.y)*(1.-t);
-          vec3 flame=vec3(.39,.36,.96)*halo+vec3(.43,1.45,1.8)*trail;
-          gl_FragColor=vec4(flame,1.);
-        }`,
-    });
-    for (const jet of jets) {
-      const glow = new T.Mesh(new T.PlaneGeometry(1.55, 2.1), plume);
-      glow.position.z = 0.52;
-      glow.rotation.x = 2.08;
-      jet.add(glow);
-    }
-  }
+  // Static chassis is batched separately from the driver and rubber.
+  if (kart)
+    rig.children.find((part) => part.isMesh).material = kartMaterial(true);
+  const ignite = kart && afterburners(jets);
   let phase = 0,
     spin = 0,
     crouch = 0;
@@ -675,6 +519,16 @@ export function buildModel({ index, game, scene, color }) {
       skate ? -1.103 : -steer * 0.28,
       0,
     );
+    if (kart) {
+      animateKart(p, dt, steer, air);
+      for (const w of wheels)
+        if (w.position.z < 0) {
+          w.rotation.y = pi / 2 - steer * 0.347;
+          w.rotation.z = spin / w.scale.x;
+        }
+      ignite(p, dt);
+      shadow.material.opacity = 0.86 - air * 0.65;
+    }
     for (const update of limbs) update(phase, steer, air);
   }
   pose({ v: 0, h: 0 }, 0, false, 0, false);

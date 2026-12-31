@@ -1,3 +1,16 @@
+import {
+  routes,
+  drivers,
+  calendar,
+  order,
+  paintwork,
+  ribbon,
+  grade,
+  gates,
+  tokens,
+  sectors,
+  guard,
+} from "./festival.js";
 import { driveKart, position } from "./orchard.js";
 import { water } from "./water.js";
 import { wear } from "./wear.js";
@@ -25,7 +38,17 @@ const themes = {
   terrace: [0x9f8797, 0x5da3be, 0xff4398],
   pass: [0x87776c, 0x56877e, 0xffcb45],
 };
-export function course({ game, scene, camera, players, inputs, hud, end, fx }) {
+export function course({
+  game,
+  scene,
+  camera,
+  players,
+  inputs,
+  hud,
+  end,
+  fx,
+  entry = calendar(),
+}) {
   const kart = game === "rally",
     skate = game === "terrace",
     wall = game === "pass",
@@ -33,21 +56,24 @@ export function course({ game, scene, camera, players, inputs, hud, end, fx }) {
   const [asphalt, grass, gold] = themes[game];
   const width = kart ? 7 : wall ? 3.7 : 5,
     length = kart ? 792 : skate ? 920 : wall ? 1380 : 1200;
-  const finish = kart ? length * 2 : length;
+  const { circuit, laps } = entry;
+  const lineup = order(entry);
+  const finish = kart ? length * laps : length;
   const cx = (s) =>
     kart
-      ? 12 * Math.sin((tau * 6 * s) / length) +
-        13 * Math.sin((tau * 2 * s) / length)
+      ? ribbon(circuit, s)
       : Math.sin(s * 0.043) * (wall ? 9 : 6) + Math.sin(s * 0.017) * 12;
   const cy = (s) =>
-    Math.sin(kart ? (tau * 5 * s) / length : s * 0.037) * 1.6 -
-    s * (bike ? 0.19 : wall ? 0.1 : skate ? 0.025 : 0);
+    kart
+      ? grade(circuit, s)
+      : Math.sin(s * 0.037) * 1.6 -
+        s * (bike ? 0.19 : wall ? 0.1 : skate ? 0.025 : 0);
   const yaw = (s) => -Math.atan((cx(s + 1) - cx(s - 1)) / 2);
   const pitch = (s) => Math.atan((cy(s + 1) - cy(s - 1)) / 2);
   let seed = 1277;
   const rand = () =>
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-  const follow = sunlight(scene, game);
+  const follow = sunlight(scene, game, circuit);
   const box = new T.BoxGeometry(),
     tube = new T.CylinderGeometry(0.5, 0.5, 1, 10),
     ring = new T.TorusGeometry(0.42, 0.08, 6, 18);
@@ -97,7 +123,7 @@ export function course({ game, scene, camera, players, inputs, hud, end, fx }) {
   for (const sign of [-1, 1]) {
     const a = sign * width;
     band(a, a + sign * 0.26, 0.015, bike ? 0x966441 : wall ? 0xe4c797 : white);
-    if (!skate || sign < 0)
+    if (!kart && (!skate || sign < 0))
       band(
         a + sign * 0.25,
         a + sign * (wall ? 0.3 : 50),
@@ -123,13 +149,20 @@ export function course({ game, scene, camera, players, inputs, hud, end, fx }) {
     width,
     rand,
     propMaterial,
+    circuit,
   });
+  const token = kart ? tokens() : null;
   function add(kind, s, x) {
     const g = new T.Group();
     scene.add(g);
     g.position.set(cx(s) + x, cy(s), -s);
     const item = { kind, s, x, g };
     items.push(item);
+    if (kind === "pod") {
+      token(g);
+      g.position.y += 1.2;
+      return;
+    }
     if (kind === "gate") {
       for (const sign of [-1, 1])
         mesh(g, box, gold, sign * 1.56, 1.82, 0, 0.24, 3.8, 0.24);
@@ -197,7 +230,7 @@ export function course({ game, scene, camera, players, inputs, hud, end, fx }) {
           );
       }
     } else if (kind === "pad") {
-      g.rotation.x = pitch(s);
+      g.rotation.set(pitch(s), yaw(s), 0, "YXZ");
       mesh(g, box, 0x06395a, 0, 0.06, 0, 3.7, 0.1, 4);
       for (const f of [-1, 1])
         for (let j = -1; j <= 1; j++)
@@ -215,6 +248,28 @@ export function course({ game, scene, camera, players, inputs, hud, end, fx }) {
             -f * 0.48,
           );
     } else if (kind === "ramp") {
+      if (kart) {
+        g.rotation.y = yaw(s);
+        mesh(g, box, 0x331f59, 0, 0.53, 1.55, 3.65, 0.22, 4.6, 0.26);
+        for (const f of [-1, 1]) {
+          mesh(g, box, 0xff3c59, f * 1.72, 0.67, 1.55, 0.24, 0.15, 4.6, 0.26);
+          for (let j = 0; j < 3; j++)
+            mesh(
+              g,
+              box,
+              0xffea47,
+              f * 0.7,
+              1.09 - j * 0.33,
+              0.4 + j * 1.25,
+              1.72,
+              0.12,
+              0.49,
+              0.26,
+              -f * 0.5,
+            );
+        }
+        return;
+      }
       mesh(g, box, 0xc38146, 0, 0.39, 1, 3.2, 0.25, 3.3, 0.35);
       for (const f of [-1, 1])
         mesh(
@@ -243,7 +298,7 @@ export function course({ game, scene, camera, players, inputs, hud, end, fx }) {
     }
   }
   for (
-    let s = 30, j = 0;
+    let s = kart ? 93 : 30, j = 0;
     s < finish - 12;
     s += kart ? 44 : skate ? 30 : bike ? 39 : 36, j++
   ) {
@@ -256,23 +311,38 @@ export function course({ game, scene, camera, players, inputs, hud, end, fx }) {
     if (bike) add(j % 3 === 2 ? "log" : "ramp", s, lane);
     if (wall) add(j % 4 === 3 ? "log" : "gate", s, lane);
   }
-  for (const s of kart ? [length, finish] : [finish]) {
-    for (const sign of [-1, 1])
-      mesh(null, box, dark, cx(s) + sign * width, cy(s) + 3, -s, 0.35, 6, 0.35);
-    for (let j = 0; j < width * 2; j++)
-      for (let k = 0; k < 2; k++)
+  const zone = kart
+    ? sectors({ scene, finish, cx, cy, circuit, mesh, box })
+    : null;
+  if (kart) gates({ scene, cx, cy, length, finish, mesh, box });
+  else
+    for (const s of [finish]) {
+      for (const sign of [-1, 1])
         mesh(
           null,
           box,
-          (j + k) % 2 ? dark : white,
-          cx(s) - width + j + 0.5,
-          cy(s) + 5 + k,
+          dark,
+          cx(s) + sign * width,
+          cy(s) + 3,
           -s,
-          1,
-          1,
-          0.3,
+          0.35,
+          6,
+          0.35,
         );
-  }
+      for (let j = 0; j < width * 2; j++)
+        for (let k = 0; k < 2; k++)
+          mesh(
+            null,
+            box,
+            (j + k) % 2 ? dark : white,
+            cx(s) - width + j + 0.5,
+            cy(s) + 5 + k,
+            -s,
+            1,
+            1,
+            0.3,
+          );
+    }
   for (const batch of batches.values()) {
     const m = new T.InstancedMesh(
       batch[0].geometry,
@@ -286,14 +356,17 @@ export function course({ game, scene, camera, players, inputs, hud, end, fx }) {
   }
   batches.clear();
   const all = [];
-  for (let i = 0; i < (kart ? 6 : bike ? 3 : players); i++) {
+  for (let i = 0; i < (kart ? 8 : bike ? 3 : players); i++) {
     all.push({
       ...buildModel({
         index: i,
+        driverId: lineup[i],
+        kartId: i < players ? entry.kart : i % 3,
         game,
         scene,
-        color:
-          i === 0
+        color: kart
+          ? paintwork[lineup[i]]
+          : i === 0
             ? wall
               ? "#22dfcf"
               : skate
@@ -305,10 +378,15 @@ export function course({ game, scene, camera, players, inputs, hud, end, fx }) {
               ? "#ff7134"
               : paint[i],
       }),
+      driverId: lineup[i],
+      kartId: i < players ? entry.kart : i % 3,
+      reserve: [],
+      name: drivers[lineup[i]],
+      kick: 0,
       turn: 0,
       draft: 0,
       immunity: 0,
-      s: kart ? Math.floor(i / 2) * 3.9 : -Math.floor(i / 2) * 3,
+      s: kart ? Math.floor(i / 2) * 3.6 : -Math.floor(i / 2) * 3,
       x: (i % 2 ? 1 : -1) * (kart ? 1.65 : players === 1 && i === 0 ? 0 : 1.3),
       v: 0,
       h: 0,
@@ -327,6 +405,7 @@ export function course({ game, scene, camera, players, inputs, hud, end, fx }) {
       ttl: 0,
     });
   }
+  if (kart) for (const p of all) p.shield = guard(p.rig);
   for (const p of all)
     p.rig.traverse((m) => {
       if (m.isMesh && !m.material.isShaderMaterial) {
@@ -342,7 +421,7 @@ export function course({ game, scene, camera, players, inputs, hud, end, fx }) {
     p.ttl = 1.4;
     if (all.indexOf(p) < players) fx(tone, 0.14);
   }
-  function update(p, i, dt) {
+  function update(p, i, dt, first) {
     if (kart && p.finished) return;
     const human = i < players,
       pad = inputs[i],
@@ -364,13 +443,24 @@ export function course({ game, scene, camera, players, inputs, hud, end, fx }) {
     p.ttl -= dt;
     p.boost -= dt;
     p.stun -= dt;
+    if (kart) zone(p, time);
     const drift =
-      kart && driveKart(p, all, human ? pad : null, steer, brake, dt, tell);
+      kart &&
+      driveKart(p, all, human ? pad : null, steer, brake, dt, tell, first);
     const tuck = wall && human && pad.xBtn;
+    // Tyre scrub costs speed in tight bends. Counter-steer or drift into
+    // the corner to carry momentum instead of riding the outside barrier.
+    const scrub = kart
+      ? clamp((Math.abs(bend) * p.v - 0.26) * 0.28, 0, 0.23) *
+        clamp(1 + Math.sign(bend) * p.turn * 1.7, 0, 1.15) *
+        (drift ? 0.37 : 1)
+      : 0;
     const cap =
-      (kart ? 31 : skate ? 16 : bike ? 25 : 23) *
-        (human ? 1 : bike ? 0.96 + i * 0.027 : 0.837 + i * 0.013) +
-      (p.boost > 0 ? 10 : 0) +
+      (kart ? [55, 53, 58][p.kartId] : skate ? 16 : bike ? 25 : 23) *
+        (human ? 1 : bike ? 0.96 + i * 0.027 : 0.86 + i * 0.011) *
+        (1 - scrub) +
+      (p.boost > 0 ? (kart ? 14 : 10) : 0) +
+      (p.slick ? 9 : 0) +
       (tuck ? 8 : 0) +
       p.draft * 4.8;
     const target =
@@ -390,19 +480,37 @@ export function course({ game, scene, camera, players, inputs, hud, end, fx }) {
                 ? 0
                 : 12;
     p.v +=
-      (target - p.v) * (1 - Math.exp(-dt * (brake ? 3 : gas ? 1.3 : 0.79)));
-    const force = bend * p.v * p.v * (kart ? 0.22 : wall ? 0.134 : 0.085);
+      (target - p.v) *
+      (1 -
+        Math.exp(
+          -dt *
+            (brake
+              ? 3
+              : gas
+                ? kart
+                  ? [1.93, 1.7, 1.36][p.kartId]
+                  : 1.3
+                : 0.79),
+        ));
+    const force =
+      bend *
+      p.v *
+      p.v *
+      (kart ? (p.slick ? 0.158 : 0.151) : wall ? 0.134 : 0.085);
     p.x +=
       dt *
       ((kart ? p.turn * Math.min(1, p.v / 6) : steer) *
-        (tuck ? 4.8 : kart ? 10 : 7) *
+        (tuck ? 4.8 : kart ? (p.kartId === 1 ? 14 : 12) : 7) *
         (drift ? 1.1 : 1) +
         force);
     const edge = width - (kart ? 0.91 : 0.42);
     if (Math.abs(p.x) > edge) {
-      if (kart) p.charge = 0;
+      if (kart) {
+        p.charge = 0;
+        p.turn *= Math.exp(-dt * 12);
+      }
       p.x = clamp(p.x, -edge, edge);
-      p.v *= Math.exp(-dt * 1.6);
+      p.v *= Math.exp(-dt * (kart ? 1.25 : 1.6));
       p.combo = 0;
       p.pending = 0;
     }
@@ -461,9 +569,18 @@ export function course({ game, scene, camera, players, inputs, hud, end, fx }) {
         p.boost = Math.max(p.boost, 1.15);
         tell(p, "Launch strip", 800);
       }
-      if (kind === "pod" && dx < 1.75 && !p.gadget && p.h < 1.5) {
-        p.gadget = Math.floor(s / 44) % 2 && human ? "Pulse" : "Turbo";
-        tell(p, p.gadget + " ready", 870);
+      if (kind === "pod" && dx < 1.75 && p.h < 1.5) {
+        const pickup = ["Turbo", "Vault", "Shield", "Pulse"][
+          (Math.floor(s / 132) + i) % 4
+        ];
+        if (!p.gadget) p.gadget = pickup;
+        else if (p.reserve.length < 2) p.reserve.push(pickup);
+        else {
+          p.boost = Math.max(1, p.boost);
+          tell(p, "Overflow boost", 915);
+          continue;
+        }
+        tell(p, pickup + " ready", 870);
       }
       if (kind === "gate" && dx < 1.6) {
         p.points++;
@@ -548,6 +665,12 @@ export function course({ game, scene, camera, players, inputs, hud, end, fx }) {
         }
       }
     }
+    if (kart) {
+      p.kick +=
+        ((p.boost > 0 || p.slick ? 1 : 0) - p.kick) * (1 - Math.exp(-dt * 6));
+      p.shield.visible = p.immunity > 3 || (p.immunity > 0 && p.ward > 0);
+      p.ward = Math.max(0, (p.ward || 0) - dt);
+    }
     p.root.visible = true;
     p.root.position.set(cx(p.s) + p.x, cy(p.s) + 0.04, -p.s);
     p.root.rotation.set(
@@ -571,45 +694,63 @@ export function course({ game, scene, camera, players, inputs, hud, end, fx }) {
   function view(i) {
     const p = all[i],
       s = p.s,
-      d = (kart ? 6.35 : 5.6) + (players === 2 ? 1.1 : 0);
+      d = (kart ? 6.9 : 5.6) + (players === 2 ? 1.1 : 0);
     const dir = yaw(s + 1);
     cullScenery(s);
     for (const other of all)
       other.root.visible =
         other === p || (!other.finished && other.s >= s - 1.2);
-    for (const item of items)
-      item.g.visible = item.s > s - 24 && item.s < s + 140;
+    for (const item of items) {
+      item.g.visible = item.s > s - (kart ? 1 : 24) && item.s < s + 140;
+      if (item.g.visible && item.kind === "pod") {
+        item.g.position.y =
+          cy(item.s) + 1.5 + 0.15 * Math.sin(time * 4 + item.x);
+        item.g.children[0].rotation.y = time * 2;
+        item.g.children[1].rotation.z = time * 1.8;
+      }
+    }
     camera.position.set(
       cx(s) + p.x * (kart ? 0.87 : 0.77) + Math.sin(dir) * d,
-      cy(s) + (kart ? 3.42 : 3.87) + (players === 2 ? 1.1 : 0) + p.h * 0.48,
+      cy(s) + (kart ? 3.85 : 3.87) + (players === 2 ? 1.1 : 0) + p.h * 0.48,
       -s + Math.cos(dir) * d,
     );
     camera.lookAt(
       cx(s + 6) + p.x * (kart ? 0.7 : 0.64),
-      cy(s + 6) + (kart ? 0.98 : 1.14) + p.h * 0.36,
+      cy(s + 6) + (kart ? 0.48 : 1.14) + p.h * 0.36,
       -s - 6,
     );
-    camera.fov = (skate ? 56 : kart ? 54 : 59) + p.v * 0.34;
+    camera.fov = kart
+      ? 54 + p.v * 0.175 + p.kick * 4.5
+      : (skate ? 56 : 59) + p.v * 0.34;
     camera.updateProjectionMatrix();
     follow(camera, cx(s + 10), cy(s + 10), -s - 10);
   }
   function step(dt) {
+    if (kart && step.race.countdown > 0) {
+      const prev = step.race.countdown;
+      step.race.countdown = Math.max(0, prev - dt);
+      if (Math.ceil(prev) !== Math.ceil(step.race.countdown))
+        fx(step.race.countdown ? 385 : 810, 0.14);
+      if (step.race.countdown) dt = 0;
+      else dt = Math.max(0, dt - prev);
+    }
     remaining -= dt;
     const slices = kart ? Math.max(1, Math.ceil(dt * 60)) : 1;
     for (let slice = 0; slice < slices; slice++) {
       time += dt / slices;
-      all.forEach((p, i) => update(p, i, dt / slices));
+      all.forEach((p, i) => update(p, i, dt / slices, slice === 0));
     }
     puddles.update(dt, all);
     tracks(dt, all);
     plumes(dt, all, puddles.wetAt);
+    if (kart) step.race.elapsed = time;
     const rank = (p) => position(p, all);
     const stats = (p) =>
       [
         players === 2
           ? "P" +
             (all.indexOf(p) + 1) +
-            (kart ? " L" + (p.s >= length ? 2 : 1) : "")
+            (kart ? " L" + Math.min(laps, Math.floor(p.s / length) + 1) : "")
           : "",
         skate
           ? Math.floor(p.points) + " pts"
@@ -636,7 +777,10 @@ export function course({ game, scene, camera, players, inputs, hud, end, fx }) {
           Math.max(0, Math.ceil(remaining)) +
           " s"
         : kart
-          ? "Lap " + (lead.s >= length ? 2 : 1) + " / 2"
+          ? "Lap " +
+            Math.min(laps, Math.floor(lead.s / length) + 1) +
+            " / " +
+            laps
           : Math.ceil(finish - lead.s) + " m";
     hud(
       stats(lead),
@@ -692,7 +836,40 @@ export function course({ game, scene, camera, players, inputs, hud, end, fx }) {
       );
     }
   }
-  if (kart) step.race = { all, length, finish, cx };
+  if (kart) {
+    step.race = {
+      all,
+      length,
+      finish,
+      cx,
+      circuit,
+      laps,
+      elapsed: 0,
+      countdown: 2.4,
+      names: lineup.map((i) => drivers[i]),
+    };
+    step.preview = (i, t) => {
+      const p = all[i];
+      for (const q of all) q.root.visible = q === p;
+      const x = cx(p.s) + p.x,
+        y = cy(p.s);
+      const angle = 0.63 + 0.28 * Math.sin(t * 0.52);
+      const d = camera.aspect < 1.3 ? 7.6 : 5.45;
+      camera.fov = 40;
+      camera.position.set(
+        x + Math.sin(angle) * d,
+        y + 2.05,
+        -p.s - Math.cos(angle) * d,
+      );
+      camera.lookAt(
+        x + Math.cos(angle) * d * 0.16 * camera.aspect,
+        y + 1.07,
+        -p.s + Math.sin(angle) * d * 0.16 * camera.aspect,
+      );
+      camera.updateProjectionMatrix();
+      follow(camera, x, y, -p.s);
+    };
+  }
   step.view = view;
   return step;
 }

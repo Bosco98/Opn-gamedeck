@@ -1,7 +1,7 @@
 // The wake narrows with distance. Pull out of it with a short reserve.
-export function driveKart(p, pack, pad, steer, brake, dt, tell) {
+export function driveKart(p, pack, pad, steer, brake, dt, tell, first = true) {
   const human = !!pad;
-  p.turn += (steer - p.turn) * (1 - Math.exp(-dt * 10));
+  p.turn += (steer - p.turn) * (1 - Math.exp(-dt * (p.slick ? 4.4 : 10)));
   const wake =
     p.v > 14 &&
     !brake &&
@@ -28,7 +28,7 @@ export function driveKart(p, pack, pad, steer, brake, dt, tell) {
     }
     p.charge = 0;
   }
-  if (p.gadget && (human ? pad.press.x : p.ttl <= 0)) {
+  if (p.gadget && (human ? first && pad.press.x : p.ttl <= 0)) {
     if (p.gadget === "Pulse") {
       for (const q of pack)
         if (
@@ -40,11 +40,18 @@ export function driveKart(p, pack, pad, steer, brake, dt, tell) {
         ) {
           q.stun = 0.48;
           q.immunity = 3;
-          tell(q, "Pulse hit", 150);
+          tell(q, (p.name || "Rival") + " · Pulse", 150);
         }
+    } else if (p.gadget === "Vault") {
+      p.h = Math.max(0.05, p.h);
+      p.vy = 10.3;
+    } else if (p.gadget === "Shield") {
+      p.immunity = 5;
+      p.ward = 5;
+      p.stun = 0;
     } else p.boost = Math.max(p.boost, 1.8);
     tell(p, p.gadget, 720);
-    p.gadget = "";
+    p.gadget = p.reserve?.shift() || "";
   }
   p.immunity -= dt;
   return sliding;
