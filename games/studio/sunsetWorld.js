@@ -1,3 +1,4 @@
+import { horizon, evening, piece } from "./sunsetAssets.js";
 import * as T from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
 
@@ -12,136 +13,22 @@ function paint(w, h, draw) {
   return map;
 }
 
-// Paint the distant coast once. Each 652 pixels spans a radian.
-function panorama(rand, sky, wet) {
+// The high route sits above the cloud line. Fold the cloud layer
+// across the horizon to hide the headlands below the rider.
+function cloudSea() {
   return paint(4096, 1536, (c) => {
-    const sun = 2220,
-      y = 717;
-    const grad = c.createLinearGradient(0, 300, 0, 805);
-    const colors =
-      sky || wet
-        ? ["#293c9b", "#339dec", "#83e8ff", "#fff4dd", "#ffa4ac"]
-        : ["#363793", "#6e79c6", "#fc96a0", "#ffc583", "#fff7bd"];
-    colors.forEach((color, i) =>
-      grad.addColorStop([0, 0.45, 0.74, 0.9, 1][i], color),
-    );
-    c.fillStyle = grad;
-    c.fillRect(0, 0, 4096, 1536);
-    function glow(radius, color) {
-      const g = c.createRadialGradient(sun, y, 0, sun, y, radius);
-      g.addColorStop(0, color);
-      g.addColorStop(1, "#ffce6700");
-      c.fillStyle = g;
-      c.fillRect(sun - radius, y - radius, 2 * radius, 2 * radius);
-    }
-    glow(335, "#ffffab");
-    function oval(x, y, w, h, col) {
-      c.fillStyle = col;
-      c.beginPath();
-      c.ellipse(x, y, w, h, 0, 0, Math.PI * 2);
-      c.fill();
-    }
-    function cloud(x, y, r) {
-      const puffs = [];
-      for (let i = -6; i <= 6; i++) {
-        const h = r * (0.12 + (0.25 + rand() * 0.65) * (1 - Math.abs(i) / 7));
-        puffs.push([x + i * r * 0.45, y - h * 0.43, h * 1.35, h]);
-      }
-      for (const [dx, dy, w, h] of puffs) oval(dx, dy, w, h, "#fffad6");
-      for (const [dx, dy, w, h] of puffs)
-        oval(
-          dx,
-          dy + h * 0.15,
-          w,
-          h * 0.91,
-          sky || wet ? "#fffaff" : "#ffdaae",
-        );
-      for (const [dx, dy, w, h] of puffs)
-        oval(
-          dx,
-          dy + h * 0.52,
-          w,
-          h * 0.76,
-          sky || wet ? "#cfeaff" : "#e897a5",
-        );
-      for (let j = 0; j < 14; j++)
-        oval(
-          x + (rand() - 0.5) * r * 7,
-          y + rand() * r * 0.72,
-          r * rand() * 1.7,
-          r * 0.04,
-          "#ffe9bd",
-        );
-    }
-    for (let i = 0; i < 58; i++) {
-      const x = rand() * 4096,
-        h = 370 + rand() * 374;
-      if (Math.abs(x - sun) > 235 || h < 605) cloud(x, h, 10 + rand() * 55);
-    }
-    cloud(1930, 682, 51);
-    cloud(2490, 664, 74);
-    glow(128, "#ffff9f");
-    oval(sun, y, 35, 35, "#ffffe8");
-    const sea = c.createLinearGradient(0, 800, 0, 1140);
-    sea.addColorStop(0, sky ? "#ffdcdc" : wet ? "#95f9ff" : "#ffa994");
-    sea.addColorStop(0.32, sky ? "#a2c7ff" : wet ? "#3fb5ed" : "#717abc");
-    sea.addColorStop(1, sky ? "#414aab" : "#174d80");
-    c.fillStyle = sea;
-    c.fillRect(0, 800, 4096, 736);
-    if (sky) {
-      for (let i = 0; i < 100; i++)
-        cloud(rand() * 4096, 870 + rand() * 300, 25 + rand() * 82);
-      return;
-    }
-    for (let i = 0; i < 12000; i++) {
-      const x = rand() * 4096,
-        h = rand() ** 2 * 380;
-      const lit = Math.abs(x - sun) < (rand() ** 3 + 0.1) * (98 + h * 0.67);
-      oval(
-        x,
-        h + 801,
-        (4 + h * 0.14) * rand(),
-        0.4 + h * 0.004,
-        lit ? "#fff5a4" : rand() < 0.6 ? "#ffdada65" : "#215f9633",
-      );
-    }
-    if (wet) headlands(c, rand);
-    else
-      for (let i = 0; i < 30; i++) {
-        const x = rand() * 4096,
-          w = 40 + rand() * 200,
-          base = 801 + rand() * 43;
-        if (Math.abs(x - sun) < w + 43) continue;
-        c.fillStyle = base < 820 ? "#b17ca1" : "#716695";
-        c.beginPath();
-        for (let j = -1; j <= 1; j += 0.01) {
-          const k = x + j * w;
-          c.lineTo(
-            k,
-            base -
-              (1 - j * j) *
-                w *
-                (0.18 +
-                  0.08 * Math.cos(k * 0.051) +
-                  0.023 * Math.sin(k * 0.24) +
-                  rand() * 0.02),
-          );
-        }
-        c.fill();
-        oval(x, base, w, 1.5, "#ffd1ab");
-      }
-    for (let i = 0; i < 22; i++) {
-      const x = rand() * 4096,
-        h = 847 + rand() * 100;
-      c.fillStyle = "#fff8df";
-      c.beginPath();
-      c.moveTo(x, h);
-      c.lineTo(x + 11, h);
-      c.lineTo(x, h - 27);
-      c.fill();
-      oval(x + 3, h + 3, 12, 2, "#392f68");
-      oval(x + 7, h + 6, 21, 0.8, "#ffdfa4");
-    }
+    c.drawImage(horizon.image, 0, 0, 4096, 740, 0, 0, 4096, 800);
+    c.save();
+    c.translate(4096, 1536);
+    c.scale(-1, -1);
+    c.drawImage(horizon.image, 0, 428, 4096, 365, 0, 0, 4096, 740);
+    c.restore();
+    const glow = c.createLinearGradient(0, 592, 0, 1100);
+    glow.addColorStop(0, "#fff9e000");
+    glow.addColorStop(0.4, "#fff0cb");
+    glow.addColorStop(1, "#ffdcde44");
+    c.fillStyle = glow;
+    c.fillRect(0, 592, 4096, 944);
   });
 }
 
@@ -158,17 +45,34 @@ function pavement(rand, sky, wet) {
       c.fillRect(rand() * 512, rand() * 1024, rand() * 4, rand() * 210);
     }
     for (const x of [0, 492]) {
-      c.fillStyle = "#312d4f";
+      c.fillStyle = wet ? "#554f4c" : "#312d4f";
       c.fillRect(x, 0, 20, 1024);
-      c.fillStyle = "#fff6e2";
+      c.fillStyle = wet ? "#ced3cb" : "#fff6e2";
       c.fillRect(x === 0 ? 12 : 492, 0, 8, 1024);
+      if (wet) continue;
       for (let i = 0; i < 16; i++) {
         c.fillStyle = i % 2 ? "#ff6650" : "#fbdec1";
         c.fillRect(x === 0 ? 0 : 504, i * 64, 8, 64);
       }
     }
-    c.fillStyle = sky ? "#95fcfc" : "#ffc669";
-    for (let i = 0; i < 4; i++) c.fillRect(252, i * 256, 8, 116);
+    c.fillStyle = sky ? "#95fcfc" : wet ? "#ebbe6e" : "#ffc669";
+    for (let i = 0; i < 4; i++) c.fillRect(251, i * 256, 10, 128);
+    if (wet) {
+      for (let i = 0; i < 26000; i++) {
+        const edge = rand() < 0.5;
+        const x = edge
+          ? (rand() < 0.5 ? 0 : 512) + (rand() - 0.5) * 54
+          : rand() * 512;
+        c.fillStyle = rand() < 0.33 ? "#d2d9ca56" : "#191c296b";
+        c.fillRect(x, rand() * 1024, rand() * 1.7, rand() * 3);
+      }
+      for (const x of [0, 502]) {
+        for (let i = 0; i < 32; i++) {
+          c.fillStyle = rand() < 0.5 ? "#837e7290" : "#756e698c";
+          c.fillRect(x, 32 * i, 10, 31);
+        }
+      }
+    }
   });
   map.wrapT = T.RepeatWrapping;
   map.anisotropy = 4;
@@ -198,11 +102,11 @@ export function sunsetWorld(
   // to preserve the solar disc's aspect ratio.
   const uv = globe.attributes.uv;
   for (let i = 0; i < uv.count; i++)
-    uv.setY(i, (wet ? 0.445 : 0.5) + ((uv.getY(i) - 0.5) * 2048) / 1536);
+    uv.setY(i, (sky ? 0.5 : 0.445) + ((uv.getY(i) - 0.5) * 2048) / 1536);
   const dome = new T.Mesh(
     globe,
     new T.MeshBasicMaterial({
-      map: panorama(rand, sky, wet),
+      map: sky ? cloudSea() : (wet ? horizon : evening).clone(),
       side: T.BackSide,
       fog: false,
       depthWrite: false,
@@ -228,12 +132,14 @@ export function sunsetWorld(
     g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
     g.setIndex(indices);
     g.computeVertexNormals();
-    scene.add(new T.Mesh(g, material));
+    const mesh = new T.Mesh(g, material);
+    mesh.receiveShadow = true;
+    scene.add(mesh);
   }
   ribbon(
     [-width, 0],
     [width, 0],
-    new T.MeshBasicMaterial({ map: pavement(rand, sky, wet) }),
+    new T.MeshLambertMaterial({ map: pavement(rand, sky, wet) }),
   );
   const updateWater = wet ? reflections(scene, cx, cy, width, rand) : null;
   const stone = new T.MeshLambertMaterial({
@@ -242,17 +148,14 @@ export function sunsetWorld(
   });
   for (const side of [-1, 1])
     ribbon([side * width, 0], [side * width, -1], stone);
-  if (!sky)
-    ribbon(
-      [-65, 12],
-      [-width - 1, -1.8],
-      new T.MeshLambertMaterial({ color: 0x456653 }),
-    );
-
   const card = new T.PlaneGeometry();
-  const canopy = wet ? foliage(rand, false) : null;
-  const grass = wet ? foliage(rand, true) : null;
-  if (wet) {
+  const canopy = !sky ? foliage(rand, false) : null;
+  if (canopy && !wet) canopy.color.setHex(0xffb78f);
+  const grass = !sky ? foliage(rand, true) : null;
+  if (grass && !wet) grass.color.setHex(0xffbe8e);
+  const flowers = !sky ? hydrangeas(rand) : null;
+  const cliff = !sky ? stoneMap(rand) : null;
+  if (!sky) {
     const turf = paint(256, 1024, (c) => {
       c.fillStyle = "#648d2e";
       c.fillRect(0, 0, 256, 1024);
@@ -263,11 +166,10 @@ export function sunsetWorld(
     });
     turf.wrapT = T.RepeatWrapping;
     const verge = new T.MeshBasicMaterial({ map: turf, side: T.DoubleSide });
-    ribbon([-width - 8, 2.3], [-width, -0.05], verge);
+
     ribbon([width, -0.05], [width + 5, -0.7], verge);
   }
-  const cube = new T.BoxGeometry(),
-    crown = new T.IcosahedronGeometry(1, 0);
+  const cube = new T.BoxGeometry();
   const matte = new T.MeshLambertMaterial({ flatShading: true });
   const obj = new T.Object3D();
   const sections = [],
@@ -280,9 +182,11 @@ export function sunsetWorld(
   for (let start = -48; start < length + 164; start += 96) {
     const group = new T.Group();
     sections.push({ start, group });
+    if (!sky) hillside(group, start, cx, cy, width, cliff);
     scene.add(group);
     const boxes = [],
       leaves = [],
+      blossoms = [],
       meadow = [];
     function add(x, y, z, w, h, d, color, roll = 0, yaw = 0, batch = boxes) {
       obj.position.set(x, y, z);
@@ -332,39 +236,18 @@ export function sunsetWorld(
         0.21 * size,
         0x603f43,
       );
-      if (wet) {
-        for (let i = 0; i < 5; i++) {
-          const a = i * 2.4;
-          add(
-            x + size * 0.59 * Math.cos(a),
-            y + i * size * 0.3,
-            -s + size * 0.59 * Math.sin(a),
-            size * 2.19,
-            size * 2.25,
-            1,
-            i < 2 ? 0xaac9bf : 0xffffff,
-            (rand() - 0.5) * 0.6,
-            -side * (0.25 + rand() * 0.8),
-            leaves,
-          );
-        }
-        return;
-      }
-      for (let i = 0; i < 7; i++) {
+      for (let i = 0; i < 5; i++) {
         const a = i * 2.4;
-        const color = [
-          0x185a55, 0x216452, 0x38773b, 0x69a33f, 0x95b940, 0xcbcf45, 0xa8c649,
-        ][i];
         add(
-          x + size * 0.51 * Math.cos(a),
-          y + i * size * 0.21,
-          -s + size * 0.52 * Math.sin(a),
-          0.82 * size,
-          0.73 * size,
-          0.83 * size,
-          color,
-          a,
-          a,
+          x + size * 0.59 * Math.cos(a),
+          y + i * size * 0.3,
+          -s + size * 0.59 * Math.sin(a),
+          size * 2.19,
+          size * 2.25,
+          1,
+          i < 2 ? 0xaac9bf : 0xffffff,
+          (rand() - 0.5) * 0.6,
+          -side * (0.25 + rand() * 0.8),
           leaves,
         );
       }
@@ -404,22 +287,10 @@ export function sunsetWorld(
       for (let s = start; s < start + 96; s += 24) {
         const x = cx(s) + width + 1.48,
           y = cy(s);
-        add(x, y + 3.18, -s, 0.21, 8.64, 0.21, 0x634651);
-        if (wet)
-          for (let j = 0; j < 5; j++)
-            add(
-              x,
-              y + 0.8 + j * 0.19,
-              -s,
-              0.24,
-              0.19,
-              0.24,
-              j % 2 ? 0x2b2948 : 0xffb132,
-            );
-        add(x, y + 7, -s, 2.45, 0.14, 0.14, iron);
-        add(x, y + 5.92, -s, 0.65, 0.93, 0.65, 0x657285);
+        const pole = piece("pole");
+        pole.position.set(x, y, -s - 0.12);
+        group.add(pole);
         for (const offset of [-1, 0, 1]) {
-          add(x + offset, y + 7.23, -s, 0.14, 0.4, 0.14, rail);
           const point = (u) => [
             T.MathUtils.lerp(cx(s), cx(s + 24), u) + width + 1.48 + offset,
             T.MathUtils.lerp(y, cy(s + 24), u) +
@@ -436,97 +307,104 @@ export function sunsetWorld(
       group.add(
         new T.LineSegments(wires, new T.LineBasicMaterial({ color: iron })),
       );
-      if (wet) {
-        for (let s = start; s < start + 96; s += 0.75) {
-          for (const side of [-1, 1]) {
-            const x = cx(s) + side * (width + 0.86),
-              y = cy(s);
+      for (let s = start; s < start + 96; s += 4) {
+        const side = Math.sin(s * 0.25) > 0.2 ? 1 : -1;
+        for (let j = 0; j < 3; j++) {
+          const along = s + j * 0.47;
+          const size = 0.76 + rand() * 0.93;
+          add(
+            cx(along) + side * (width + 1.68 + rand()),
+            cy(along) + (side === 1 ? 0.28 : 0.92),
+            -along,
+            size,
+            size * 0.91,
+            1,
+            Math.sin(s * 0.51) > 0 ? 0xceb4ff : 0xffcef0,
+            0,
+            -side * (0.51 + rand()),
+            blossoms,
+          );
+        }
+      }
+      for (let s = start; s < start + 96; s += 0.75) {
+        for (const side of [-1, 1]) {
+          const x = cx(s) + side * (width + 0.86),
+            y = cy(s);
+          add(
+            x,
+            y + (side === 1 ? 0.08 : 0.43),
+            -s,
+            1.9,
+            0.72 + rand() * 0.88,
+            1,
+            rand() > 0.5 ? 0xfff8c4 : 0xd3f797,
+            0,
+            -side * (0.65 + rand()),
+            meadow,
+          );
+          if (side === -1) {
             add(
-              x,
-              y + (side === 1 ? 0.08 : 0.43),
+              x - 1.9,
+              y + 0.98,
               -s,
-              1.9,
-              0.72 + rand() * 0.88,
+              2.7,
+              1.13 + rand(),
               1,
-              rand() > 0.5 ? 0xfff8c4 : 0xd3f797,
+              0xd3f797,
               0,
-              -side * (0.65 + rand()),
+              0.7 + rand(),
               meadow,
             );
-            if (side === -1) {
-              add(
-                x - 1.9,
-                y + 0.98,
-                -s,
-                2.7,
-                1.13 + rand(),
-                1,
-                0xd3f797,
-                0,
-                0.7 + rand(),
-                meadow,
-              );
-            }
-            if (rand() < 0.56) {
-              const size = 1.7 + rand() * 2.2;
-              add(
-                x + side * 1.41,
-                y + (side === 1 ? -0.23 : 0.87),
-                -s,
-                size,
-                size * 0.83,
-                1,
-                rand() > 0.5 ? 0xedffe0 : 0xbdefbb,
-                0,
-                -side * (0.3 + rand()),
-                leaves,
-              );
-            }
+          }
+          if (rand() < 0.34) {
+            const size = 1.15 + rand() * 2.18;
+            add(
+              x + side * 1.41,
+              y + (side === 1 ? -0.23 : 0.87),
+              -s,
+              size,
+              size * 0.83,
+              1,
+              rand() > 0.5 ? 0xedffe0 : 0xbdefbb,
+              0,
+              -side * (0.3 + rand()),
+              leaves,
+            );
           }
         }
-      } else
-        for (let s = start; s < start + 96; s += 2) {
-          for (const side of [-1, 1]) {
-            const x = cx(s) + side * (width + 1.67),
-              y = cy(s) - 0.52;
+      }
+      for (let s = start; s < start + 96; s += 12) {
+        if (s % 96 === 24 || s % 96 === 60) {
+          const home = piece("house");
+          home.position.set(cx(s + 5) - width - 10, cy(s + 5) + 2.8, -s - 5);
+          home.rotation.y = s % 96 === 24 ? 0.88 : 0.49;
+          home.scale.setScalar(s % 96 === 24 ? 0.83 : 0.68);
+          group.add(home);
+          continue;
+        }
+        if (s % 96 !== 84) {
+          tree(s, -1, width + 19 + rand() * 9, 2.4 + rand() * 2);
+          for (let i = 0; i < 5; i++) {
+            const d = 5 + rand() * 11;
             add(
-              x,
-              y,
-              -s,
-              1.43,
-              0.63 + rand() * 0.8,
-              1.73,
-              0x397235,
+              cx(s) - width - d,
+              cy(s) + 2.4 + rand(),
+              -s - rand() * 10,
+              3 + rand() * 3,
+              2 + rand() * 3,
+              1,
+              0xc5e6ac,
               0,
               rand(),
               leaves,
             );
-            for (let j = 0; j < 4; j++) {
-              add(
-                x + rand() - 0.5,
-                y + 0.64 + rand() * 0.32,
-                -s + rand() * 2,
-                0.57,
-                0.38,
-                0.58,
-                j === 0 ? 0xffbb57 : rand() > 0.5 ? 0x8eaf27 : 0x62a62f,
-                rand(),
-                rand(),
-                leaves,
-              );
-            }
           }
-        }
-      for (let s = start; s < start + 96; s += 12) {
-        if (wet && s % 48 !== 36) {
-          tree(s, -1, width + 7, 3 + rand() * 2);
-          tree(s + 4, -1, width + 16, 6 + rand() * 4);
-          if (rand() < 0.24) tree(s + 6, 1, width + 6, 2 + rand());
+          if (s > 50 && s % 96 === 72) tree(s, 1, width + 8, 2.7);
           continue;
         }
         const x = cx(s) - width - 9,
           y = cy(s),
-          h = 5 + Math.floor(rand() * 4) * 3;
+          h = 5 + Math.floor(rand() * (wet ? 2 : 4)) * 3;
         const roof = [0x3d6680, 0xc7513c, 0x414970, 0x1f806d][
           Math.floor(rand() * 4)
         ];
@@ -570,16 +448,22 @@ export function sunsetWorld(
           for (let j = -4; j <= 4; j++)
             add(x + 4.3, y + floor - 0.5, -s + j, 0.055, 0.8, 0.055, iron);
         }
-        tree(s + 5, -1, width + 3.7, 1.65 + rand() * 1.17);
-        if (rand() < 0.26) tree(s, 1, width + 4.8, 1.6 + rand() * 1.7);
+        tree(s + 5, -1, width + 3.7, wet ? 1.37 : 1.65 + rand() * 1.17);
+        if (rand() < 0.26 && !wet) tree(s, 1, width + 4.8, 1.6 + rand() * 1.7);
         for (let j = 0; j < 3; j++)
-          tree(s + 4 * j, -1, width + 18 + rand() * 15, 5 + rand() * 6);
+          tree(
+            s + 4 * j,
+            -1,
+            width + 18 + rand() * 15,
+            wet ? 3 + rand() * 3 : 5 + rand() * 6,
+          );
       }
     }
     for (const [batch, geometry, material] of [
       [boxes, cube, matte],
-      [leaves, wet ? card : crown, wet ? canopy : matte],
+      [leaves, card, canopy],
       [meadow, card, grass],
+      [blossoms, card, flowers],
     ]) {
       if (!batch.length) continue;
       const mesh = new T.InstancedMesh(geometry, material, batch.length);
@@ -587,6 +471,7 @@ export function sunsetWorld(
         mesh.setMatrixAt(i, matrix);
         mesh.setColorAt(i, new T.Color(color));
       });
+      if (batch === boxes) mesh.castShadow = mesh.receiveShadow = true;
       group.add(mesh);
     }
   }
@@ -616,12 +501,12 @@ export function sunsetWorld(
       tower.add(part);
     }
   }
-  return function update(t, s) {
+  return function update(t, s, riders = []) {
     for (const b of balloons) {
       b.balloon.position.y = b.y + 1.5 * Math.sin(t * 0.65 + b.s);
       b.balloon.rotation.y = t * 0.09;
     }
-    updateWater?.(s);
+    updateWater?.(s, t, riders);
     dome.position.set(cx(s), cy(s) + 3, -s);
     for (const { start, group } of sections)
       group.visible = start < s + 245 && start > s - 120;
@@ -661,13 +546,15 @@ function reflections(scene, cx, cy, width, rand) {
   mask.wrapT = T.RepeatWrapping;
   const strip = new T.PlaneGeometry(1, 1, 1, 54);
   const mirror = new Reflector(strip, {
-    textureWidth: 384,
-    textureHeight: 216,
+    textureWidth: 512,
+    textureHeight: 288,
     multisample: 0,
     shader: {
       uniforms: {
         ...Reflector.ReflectorShader.uniforms,
         mask: { value: null },
+        trails: { value: [new T.Vector4(), new T.Vector4()] },
+        elapsed: { value: 0 },
       },
       vertexShader: `
       uniform mat4 textureMatrix;
@@ -681,14 +568,32 @@ function reflections(scene, cx, cy, width, rand) {
       fragmentShader: `
       uniform sampler2D tDiffuse;
       uniform sampler2D mask;
+      uniform vec4 trails[2];
+      uniform float elapsed;
       varying vec4 vMirror;
       varying vec2 vMask;
       void main(){
         float wet=texture2D(mask,vMask).r;
         vec2 p=vMirror.xy/vMirror.w;
-        p.y+=.009*(wet-.4);
-        float amount=(.20+.65*wet)*(1.-smoothstep(14.,45.,vMirror.w));
-        gl_FragColor=vec4(texture2D(tDiffuse,p).rgb,amount);
+        float grain=texture2D(mask, vMask*vec2(3.25,3.75)).r;
+        float ripple=0.;
+        vec2 road=vec2((vMask.x-.5)*10.1,vMask.y*22.);
+        for(int i=0;i<2;i++){
+          vec4 wheel=trails[i];
+          float back=wheel.y-road.y;
+          if(back>0. && back<3. && wheel.w>0.){
+            float x=abs(road.x-wheel.x+wheel.z*back);
+            float r=x-.115-back*.14;
+            ripple+=sin(74.*r+back*6.-elapsed*12.)*exp(-19.*abs(r)-back*1.4)*wheel.w;
+          }
+        }
+        float roughness=1.-wet;
+        p.y+=.006*(wet-.4)+.009*roughness*(grain-.4)+.012*ripple;
+        float amount=(.34+.55*wet)*(1.-smoothstep(14.,45.,vMirror.w));
+        vec2 blur=vec2(.001,.007)*roughness;
+        vec3 reflection=.5*texture2D(tDiffuse,p).rgb+
+           .25*(texture2D(tDiffuse,p+blur).rgb+texture2D(tDiffuse,p-blur).rgb);
+        gl_FragColor=vec4(reflection+vec3(.41,.68,.81)*max(0.,ripple),amount);
         #include <colorspace_fragment>
       }`,
     },
@@ -701,7 +606,20 @@ function reflections(scene, cx, cy, width, rand) {
   mirror.frustumCulled = false;
   scene.add(mirror);
   const v = new T.Vector3();
-  return (s) => {
+  return (s, t, riders) => {
+    const u = mirror.material.uniforms;
+    u.elapsed.value = t;
+    u.trails.value.forEach((track, i) => {
+      const q = riders[i];
+      if (q && q.h < 0.03 && !q.fall)
+        track.set(
+          q.x,
+          q.s - 0.32,
+          q.vx / Math.max(1, q.v),
+          Math.min(1, q.v / 27) + q.slide * 0.5,
+        );
+      else track.w = 0;
+    });
     const grade = (cy(s + 4) - cy(s - 4)) / 8;
     mirror.position.set(cx(s), cy(s), -s);
     mirror.rotation.x = -Math.PI / 2 + Math.atan(grade);
@@ -786,7 +704,9 @@ function foliage(rand, meadow) {
         c.moveTo(x, y);
         c.lineTo(x - 13, y + 180);
         c.stroke();
-        c.fillStyle = rand() < 0.5 ? "#fffef0" : "#ffacdc";
+        c.fillStyle = ["#fffef0", "#ffacdc", "#e9c2ff", "#ffe169"][
+          Math.floor(rand() * 4)
+        ];
         for (let j = 0; j < 6; j++) {
           c.beginPath();
           c.arc(x + Math.cos(j) * 6, y + Math.sin(j) * 6, 5, 0, Math.PI * 2);
@@ -817,7 +737,7 @@ function foliage(rand, meadow) {
       c.beginPath();
       c.arc(x, y, 43, 0, Math.PI * 2);
       c.fill();
-      for (let i = 0; i < 155; i++) {
+      for (let i = 0; i < 214; i++) {
         const t = rand() * Math.PI * 2,
           u = Math.sqrt(rand()) * 59;
         const dx = u * Math.cos(t),
@@ -836,8 +756,8 @@ function foliage(rand, meadow) {
         c.ellipse(
           x + dx,
           y + dy,
-          4 + rand() * 9,
-          3 + rand() * 4,
+          2 + rand() * 7,
+          1.7 + rand() * 3,
           t + 0.25,
           0,
           Math.PI * 2,
@@ -849,64 +769,127 @@ function foliage(rand, meadow) {
   return new T.MeshBasicMaterial({ map, alphaTest: 0.45, side: T.DoubleSide });
 }
 
-// A bank of sunlit cumulus above three overlapping coastal ridges.
-function headlands(c, rand) {
-  const sky = c.createLinearGradient(0, 330, 0, 800);
-  sky.addColorStop(0, "#14489b");
-  sky.addColorStop(0.6, "#268fe4");
-  sky.addColorStop(1, "#acf2fa");
-  c.fillStyle = sky;
-  c.fillRect(0, 0, 4096, 800);
-  for (let x = 0; x < 4096; x += 17) {
-    const height =
-      46 + 131 * Math.pow(Math.abs(Math.sin(x * 0.009)), 8) + rand() * 36;
-    for (let i = 0; i < height; i += 22) {
-      const px = x + rand() * 38,
-        py = 761 - i;
-      const radius = 22 + rand() * 27;
-      const light = c.createLinearGradient(px, py - radius, px, py + radius);
-      light.addColorStop(0, "#fffbeb");
-      light.addColorStop(0.42, "#ffe9e9");
-      light.addColorStop(1, "#a3bce3");
-      c.fillStyle = light;
+// Vertical outcrops, grass terraces and worn stone on the uphill shoulder.
+// Build one section per culling group with deterministic heights at seams.
+function hillside(group, start, cx, cy, width, material) {
+  const xyz = [],
+    uv = [],
+    colors = [],
+    indices = [];
+  const distances = [
+    0, 0.75, 1.8, 3.5, 5.5, 8, 12, 16, 20, 24, 27, 30, 33, 36, 40, 45, 51, 59,
+    68,
+  ];
+  const n = distances.length;
+  for (let s = start; s <= start + 96; s += 2) {
+    distances.forEach((d, j) => {
+      const relief =
+        Math.sin(s * 0.18 + d * 0.76) * 0.4 +
+        Math.sin(s * 0.37 + d * 0.5) * 0.25;
+      const shelf = 2.3 + Math.sin(0.12 * s) * 0.77;
+      const meadow = Math.min(
+        d * 0.4 + relief * Math.min(1, d * 0.32),
+        shelf + relief,
+      );
+      const rise = Math.max(0, d - 11);
+      const cliff =
+        rise *
+          (0.53 +
+            0.24 * Math.sin(s * 0.057) +
+            0.09 * Math.sin(s * 0.17 + d * 0.33)) +
+        Math.min(1, rise * 0.07) *
+          (2 * Math.sin(d * 0.49 + s * 0.14) + 1.18 * Math.cos(s * 2 + d));
+      const id = xyz.length / 3;
+      xyz.push(cx(s) - width - d, cy(s) + meadow + cliff - 0.047, -s);
+      uv.push((d + cliff * 0.48) / 10, s / 15);
+      const shade = 0.88 + relief * 0.18 + 0.11 * Math.cos(s * 0.39 + d);
+      const face = new T.Color(0x95b144)
+        .lerp(new T.Color(0x918c76), Math.min(1, rise * 0.064))
+        .multiplyScalar(shade);
+      colors.push(...face.toArray());
+      if (s > start && j)
+        indices.push(id - n, id - n - 1, id - 1, id - 1, id, id - n);
+    });
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute("position", new T.Float32BufferAttribute(xyz, 3));
+  geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+  geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const mesh = new T.Mesh(geo, material);
+  mesh.receiveShadow = true;
+  group.add(mesh);
+}
+
+function stoneMap(rand) {
+  const texture = paint(512, 512, (c) => {
+    c.fillStyle = "#dfdfdf";
+    c.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 600; i++) {
+      const x = rand() * 512,
+        y = rand() * 512,
+        w = 4 + 32 * rand();
+      c.fillStyle = rand() > 0.4 ? "#39393922" : "#ffffff55";
       c.beginPath();
-      for (let k = 0; k < 28; k++) {
-        const a = Math.PI * 2 * rand(),
-          r = rand() * radius * 0.79;
-        const dx = px + r * Math.cos(a),
-          dy = py + r * Math.sin(a);
-        c.moveTo(dx, dy);
-        c.arc(dx, dy, radius * (0.18 + rand() * 0.28), 0, Math.PI * 2);
-      }
+      c.moveTo(x, y);
+      c.lineTo(x + w * 0.33, y - 24);
+      c.lineTo(x + w, y - 43);
+      c.lineTo(x + w * 0.65, y + rand() * 55);
       c.fill();
     }
-  }
-  const haze = c.createLinearGradient(0, 615, 0, 801);
-  haze.addColorStop(0, "#aac7ef00");
-  haze.addColorStop(1, "#9cd2f7");
-  c.fillStyle = haze;
-  c.fillRect(0, 615, 4096, 188);
-  for (let layer = 0; layer < 3; layer++) {
-    const base = 800 + layer * 8;
-    const rock = c.createLinearGradient(0, 685, 0, base);
-    rock.addColorStop(0, ["#688ebd", "#4185a5", "#327f83"][layer]);
-    rock.addColorStop(1, ["#9dd4f7", "#87c8df", "#5dafc2"][layer]);
-    c.fillStyle = rock;
-    c.beginPath();
-    c.moveTo(0, base);
-    for (let x = 0; x <= 4096; x++) {
-      const t = x + 273 * layer;
-      const height =
-        (0.6 + 0.4 * Math.sin(t * 0.015)) *
-        (78 -
-          layer * 22 +
-          18 * Math.cos(t * 0.042) +
-          8 * Math.sin(t * 0.117) +
-          5 * Math.sin(t * 0.27) +
-          rand() * 6);
-      c.lineTo(x, base - height);
+    for (let i = 0; i < 47000; i++) {
+      c.fillStyle = rand() < 0.5 ? "#00000042" : "#ffffff94";
+      c.fillRect(rand() * 512, rand() * 512, rand() * 4, rand() * 7);
     }
-    c.lineTo(4096, base);
-    c.fill();
-  }
+  });
+  texture.wrapT = T.RepeatWrapping;
+  return new T.MeshLambertMaterial({
+    map: texture,
+    vertexColors: true,
+    side: T.DoubleSide,
+  });
+}
+
+// Seaside hydrangeas. Each cluster contains darker florets under the rim.
+function hydrangeas(rand) {
+  const map = paint(256, 256, (c) => {
+    for (let i = 0; i < 285; i++) {
+      const a = rand() * Math.PI * 2,
+        r = Math.sqrt(rand()) * 91;
+      c.fillStyle = ["#194f36", "#376730", "#44953f", "#76a33b"][i % 4];
+      c.beginPath();
+      c.ellipse(
+        128 + r * Math.sin(a),
+        143 + r * Math.cos(a) * 0.83,
+        24,
+        9,
+        a,
+        0,
+        Math.PI * 2,
+      );
+      c.fill();
+    }
+    for (let i = 0; i < 14; i++) {
+      const x = 40 + rand() * 175,
+        y = 51 + rand() * 98;
+      for (let j = 0; j < 87; j++) {
+        const t = rand() * Math.PI * 2,
+          r = rand() * 27,
+          dy = r * Math.sin(t);
+        c.fillStyle =
+          dy > 10
+            ? "#8a7394"
+            : dy > 0
+              ? "#c9beda"
+              : rand() > 0.5
+                ? "#f5eeff"
+                : "#ffffff";
+        c.beginPath();
+        c.ellipse(x + r * Math.cos(t), y + dy, 5, 3.8, t, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+  });
+  return new T.MeshBasicMaterial({ map, alphaTest: 0.5, side: T.DoubleSide });
 }

@@ -132,9 +132,10 @@ export function ride(p, input, dt, t, notify) {
       : sliding
         ? Math.min(cruise, carve ? 24 : 18)
         : cruise - scrub;
+  // Carve and flip boosts help carry speed. Limit the impulse at launch.
   p.v = approach(
     p.v,
-    target,
+    p.boost && !brake ? Math.min(target, p.v + 3.8) : target,
     brake
       ? 2.3
       : p.boost

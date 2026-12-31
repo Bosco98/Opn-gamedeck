@@ -1,3 +1,4 @@
+import { loadSunsetModels } from "./sunsetAssets.js";
 import { sunset } from "./sunset.js";
 import { runs } from "./sunsetRide.js";
 import "./sunset.css";
@@ -575,21 +576,6 @@ function onInput(i, event, d = {}) {
     p[k] = down;
   }
 }
-window.deckScreen = () => state;
-connect({
-  game,
-  profile: "classic",
-  maxPlayers: 2,
-  playing: () => state === "play",
-  menu: () =>
-    state === "play" ? null : { title: $("h1").textContent, actions },
-  pause,
-  onInput,
-  onLeave: (i) => {
-    if (inputs[i]) Object.assign(inputs[i], blank());
-    if (i < players) pause();
-  },
-});
 const held = new Set();
 function keyboard(e) {
   const down = e.type === "keydown",
@@ -659,7 +645,7 @@ function keyboard(e) {
     y: held.has(b) - held.has(u),
   });
 }
-for (const type of ["keydown", "keyup"]) addEventListener(type, keyboard);
+
 for (const type of ["pointerdown", "keydown"])
   addEventListener(
     type,
@@ -681,8 +667,6 @@ function resize() {
 }
 addEventListener("resize", resize);
 resize();
-setup();
-home();
 let last = performance.now();
 function render(now) {
   const dt = Math.max(0, Math.min(0.075, (now - last) / 1000));
@@ -725,4 +709,36 @@ function render(now) {
   }
   requestAnimationFrame(render);
 }
-requestAnimationFrame(render);
+
+function boot() {
+  setup();
+  home();
+  for (const type of ["keydown", "keyup"]) addEventListener(type, keyboard);
+  window.deckScreen = () => state;
+  connect({
+    game,
+    profile: "classic",
+    maxPlayers: 2,
+    playing: () => state === "play",
+    menu: () =>
+      state === "play" ? null : { title: $("h1").textContent, actions },
+    pause,
+    onInput,
+    onLeave: (i) => {
+      if (inputs[i]) Object.assign(inputs[i], blank());
+      if (i < players) pause();
+    },
+  });
+
+  requestAnimationFrame(render);
+}
+if (skating) {
+  $("h1").textContent = "Sunset Lines";
+  $("p").textContent = "Loading the coast…";
+  loadSunsetModels()
+    .then(boot)
+    .catch((error) => {
+      console.error(error);
+      $("p").textContent = "The course could not load. Reload to try again.";
+    });
+} else boot();

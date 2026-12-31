@@ -1,0 +1,23 @@
+# Tidepool longboard, pivot at the deck. Z up, +Y nose. Concave rail,
+# layered maple core and thermoformed kicktails. All dimensions in metres.
+stations=[(-.59,.014,.070),(-.586,.043,.069),(-.575,.074,.066),(-.55,.102,.056),(-.5,.127,.036),(-.435,.139,.016),(-.38,.137,.014),(-.31,.139,.014),(-.14,.132,.011),(0,.129,.01),(.14,.132,.011),(.31,.139,.014),(.38,.137,.014),(.435,.139,.016),(.5,.127,.036),(.55,.102,.056),(.575,.074,.066),(.586,.043,.069),(.59,.014,.070)]
+def rim(x,h,z)=[(x*i/10,h+z+.009*(i/10)**2) for i in range(-10,11)]
+def layer(w,h,z,t)=rim(w,h,z)+[(w*(10-j)/10,h+z+t+.009*((10-j)/10)**2) for j in range(21)]
+# rot(-90) maps the negative section y coordinate to vertical z.
+def ply(z,t)=loft([(s,[(x,-y) for (x,y) in layer(w,h,z,t)]) for (s,w,h) in stations])|rot(-90,0,0)|smooth(48)
+maple=ply(-.019,.013)|mat("maple",color=(.85,.48,.15))
+edge=ply(-.006,.005)|mat("seafoam",color=(.025,.82,.68))
+grip=ply(-.001,.003)|mat("grip",color=(.02,.025,.046),roughness=.97)
+print=ply(-.022,.003)|mat("indigo",color=(.023,.05,.24))
+stripe=loft([(s,[(x,-y) for (x,y) in layer(w*.98,h,.002,.001)]) for (s,w,h) in [(-.55,.102,.056),(-.535,.11,.05)]])|rot(-90,0,0)|mirror(y)|mat("lemon",color=(1,.59,.033))
+plate=box(.084,.112,.018)|move(0,.38,-.014)|mirror(y)|mat("carbon",color=(.025,.032,.053))
+bolt=cyl(.006,.047,segs=10)|move(.032,.416,0)|mirror(x)|mirror(y)|mat("steel",color=(.47,.52,.59),metallic=.4)
+bolt2=cyl(.006,.047,segs=10)|move(.032,.344,0)|mirror(x)|mirror(y)|mat("steel",color=(.47,.52,.59),metallic=.4)
+cushion=cyl(.026,.03,segs=18)|move(0,.38,-.038)|mirror(y)|mat("gum",color=(.93,.086,.014))
+hanger=loft([(-.08,[(-.072,-.009),(.072,-.009),(.072,.009),(-.072,.009)]),(-.062,[(-.092,-.016),(.092,-.016),(.092,.016),(-.092,.016)]),(-.043,[(-.024,-.022),(.024,-.022),(.024,.022),(-.024,.022)])])|move(0,.38,0)|mirror(y)|mat("forged",color=(.25,.32,.4),metallic=.45)
+axle=cyl(.011,.332,segs=16)|rot(0,90,0)|move(0,.38,-.066)|mirror(y)|mat("steel",color=(.47,.52,.59),metallic=.4)
+def quad(part)=part|rot(0,90,0)|move(.135,.38,-.066)|mirror(x)|mirror(y)
+treads=quad(revolve([(.024,-.031),(.043,-.031),(.05,-.027),(.052,-.02),(.052,.023),(.049,.03),(.044,.032),(.024,.032)],segs=36)|smooth(54))|mat("tangerine",color=(1,.165,.029),roughness=.62)
+hubs=quad(cyl(.026,.066,segs=24))|mat("hub",color=(.024,.033,.065))
+bearing=quad(pipe(.019,.012,.069,segs=24))|mat("nickel",color=(.59,.68,.74),metallic=.42)
+nut=quad(cyl(.011,.079,segs=6))|mat("gold",color=(.8,.49,.1),metallic=.32)

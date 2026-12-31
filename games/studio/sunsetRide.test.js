@@ -108,3 +108,13 @@ test("Two riders have a bounded finish window and rewards break equal finish tim
   assert.equal(outcome("bounty", [a, b], 2, 60)[0], "Player 2 wins");
   assert.equal(outcome("rain", [a, b], 2, 60)[0], "Draw");
 });
+test("A launch kickflip cannot skip the acceleration phase", () => {
+  const rider = skater(0);
+  for (let i = 0; i < 180; i++) {
+    const v = rider.v;
+    tick(rider, { a: true, press: { b: i === 10, y: i === 14 } }, i);
+    assert.ok(rider.v - v <= 0.1);
+  }
+  assert.equal(rider.score, 120);
+  assert.ok(rider.v < 20);
+});

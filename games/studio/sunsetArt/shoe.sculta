@@ -1,0 +1,7 @@
+# Skate sneaker, full cupsole, reinforced heel and stitched toe box.
+def outline(x,y,c)=[(x*cos(t)*(1+.064*sin(t)),y*sin(t)+c) for t in [i*6.283185/32 for i in range(32)]]
+def sneaker(rows)=loft([(z,outline(x,y,c)) for (z,x,y,c) in rows])|smooth(68)
+sole=sneaker([(-.088,.055,.132,.052),(-.085,.061,.141,.052),(-.079,.062,.143,.052),(-.064,.062,.143,.052),(-.061,.061,.142,.052)])|mat("ivory",color=(1,.94,.78))
+upper=sneaker([(-.065,.059,.141,.052),(-.046,.061,.14,.052),(-.029,.06,.137,.052),(-.017,.055,.122,.04),(.012,.055,.083,.003),(.034,.054,.066,-.008),(.043,.05,.06,-.009)])|mat("canvas",color=(.019,.019,.043))
+cuff=sneaker([(.021,.054,.073,-.004),(.034,.055,.069,-.006),(.044,.053,.063,-.009)])|mat("coral",color=(.94,.055,.014))
+laces=box(.077,.01,.008)|rot(-21,0,0)|move(0,.073,.018)|array(4,(0,.017,-.01))|mat("cotton",color=(.93,.91,.81))

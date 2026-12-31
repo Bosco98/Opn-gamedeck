@@ -1,0 +1,7 @@
+# Normalized length. Cross sections define muscle and fabric contours.
+def pleat(t,z,k)=1+k*(.039*cos(7*t-2*z)+.021*sin(12*t+z*4))
+def ring(r,z,k)=[(r*cos(t)*pleat(t,z,k),r*sin(t)*pleat(t,z,k)) for t in [i*6.283185/32 for i in range(32)]]
+def cutpiece(rows,k)=loft([(z,ring(r,z,k)) for (z,r) in rows])|smooth(64)
+calf=cutpiece([(-.105,.022),(-.061,.046),(0,.058),(.091,.055),(.164,.061),(.259,.065),(.372,.062),(.51,.052),(.65,.041),(.79,.038),(.95,.04)],0)|mat("skin",color=(.93,.44,.23))
+sock=cutpiece([(.528,.055),(.56,.054),(.581,.051),(.69,.046),(.73,.048),(.75,.044),(.82,.041),(.9,.045),(1.04,.043)],.25)|mat("cotton",color=(1,.962,.873))
+band=cutpiece([(.574,.054),(.594,.053),(.624,.052)],.25)|mat("navy",color=(.031,.044,.084))

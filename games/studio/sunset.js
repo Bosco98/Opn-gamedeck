@@ -43,12 +43,46 @@ export function sunset({
     sky,
     wet: mode === "rain",
   });
+  const key = scene.children.find((o) => o.isDirectionalLight);
+  const ambient = scene.children.find((o) => o.isHemisphereLight);
+  ambient.intensity = race ? 1.48 : 1.8;
+  key.intensity = race ? 2.88 : 2.6;
+  key.castShadow = true;
+  Object.assign(key.shadow.camera, {
+    near: 1,
+    far: 72,
+    top: 13,
+    bottom: -13,
+    right: 13,
+    left: -13,
+  });
+  key.shadow.camera.updateProjectionMatrix();
+  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.normalBias = 0.012;
+  key.shadow.bias = -0.00022;
+  key.shadow.radius = 2;
+  scene.add(key.target);
+  function sunlight(s) {
+    key.target.position.set(cx(s + 6), cy(s + 6), -s - 6);
+    key.position.copy(key.target.position).add(new T.Vector3(19, 23, 10));
+  }
+  sunlight(0);
+  const pixels = new Uint8Array(64 * 64 * 4);
+  for (let j = 0; j < 4096; j++) {
+    const radius2 =
+      (((j % 64) - 31.5) ** 2 + (Math.floor(j / 64) - 31.5) ** 2) / 1024;
+    pixels.set([255, 255, 255, 255 * Math.max(0, 1 - radius2) ** 2], 4 * j);
+  }
+  const contact = new T.DataTexture(pixels, 64, 64);
+  contact.magFilter = T.LinearFilter;
+  contact.needsUpdate = true;
   const riders = (solo ? [0] : [0, 1]).map((i) => {
     const model = rider(i);
     const shade = new T.Mesh(
       new T.CircleGeometry(1, 28),
       new T.MeshBasicMaterial({
-        color: 0x261537,
+        color: 0x191934,
+        map: contact,
         transparent: true,
         opacity: 0.45,
         depthWrite: false,
@@ -57,7 +91,7 @@ export function sunset({
     shade.scale.set(0.38, 0.84, 1);
     scene.add(model.root, shade);
     const trail = new T.InstancedMesh(
-      new T.BoxGeometry(0.035, 0.026, mode === "rain" ? 0.068 : 0.27),
+      new T.BoxGeometry(0.024, 0.021, mode === "rain" ? 0.046 : 0.27),
       new T.MeshBasicMaterial({
         color: mode === "rain" ? 0xbffaff : 0xffd997,
         transparent: true,
@@ -208,7 +242,7 @@ export function sunset({
   let t = 0,
     carry = 0;
   function position(p) {
-    p.root.position.set(cx(p.s) + p.x, cy(p.s) + p.h + 0.035, -p.s);
+    p.root.position.set(cx(p.s) + p.x, cy(p.s) + p.h + 0.014, -p.s);
     p.root.rotation.set(
       Math.atan((cy(p.s + 1) - cy(p.s - 1)) * 0.5),
       -Math.atan(slope(p.s)) - (0.15 + 0.52 * p.slide) * p.turn,
@@ -231,14 +265,15 @@ export function sunset({
     p.shade.position.set(cx(p.s) + p.x, cy(p.s) + 0.025, -p.s);
     p.shade.rotation.x =
       -Math.PI / 2 + Math.atan((cy(p.s + 1) - cy(p.s - 1)) * 0.5);
-    p.shade.material.opacity = 0.43 / (1 + p.h);
+    p.shade.material.opacity = 0.59 / (1 + p.h * 6);
   }
   function view(i) {
     const p = riders[i],
       s = p.s,
       d = 3.32 + p.camV * 0.022 + p.wing * 1.25,
       look = 5.6 + p.camV * 0.14;
-    update(t, s);
+    update(t, s, riders);
+    sunlight(s);
     for (const q of riders)
       q.root.visible = q.shade.visible = q === p || q.s > s - 1.2;
     camera.position.set(
@@ -275,7 +310,7 @@ export function sunset({
           for (const side of [-1, 1])
             p.marks.push([
               cx(p.s) + p.x + side * (0.1 + 0.24 * Math.sin(t * 37) ** 2),
-              cy(p.s) + 0.15,
+              cy(p.s) + 0.065,
               -p.s + 0.22,
               t,
             ]);
@@ -343,7 +378,9 @@ export function sunset({
                   : p.wing > 0.1
                     ? "Glide"
                     : p.h
-                      ? "Ollie"
+                      ? p.flip
+                        ? "Kickflip"
+                        : "Ollie"
                       : near
                         ? (sky ? "Hold " : "Jump  ·  ") + key("K", "2") + " / B"
                         : coach;
@@ -373,6 +410,7 @@ export function sunset({
     if (riders[1]) riders[1].root.visible = riders[1].shade.visible = false;
     p.pose(p, now);
     update(now, 0);
+    sunlight(0);
     camera.position.set(-1.5 + Math.cos(now * 0.32) * 0.17, 1.05, 2.19);
     camera.lookAt(1.39, 0.98, -2.35);
     camera.fov = 46;

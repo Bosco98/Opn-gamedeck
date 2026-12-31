@@ -253,3 +253,51 @@ body[data-title="terrace"] {
     line-height: 1.42;
   }
 }
+body[data-title="terrace"] .run {
+  & .clock,
+  & .speed strong,
+  & .progress,
+  & .call {
+    font-family: Orchard, DM, sans-serif;
+    font-style: italic;
+    font-weight: 400;
+    letter-spacing: -0.045em;
+    color: white;
+    text-shadow:
+      0 0.075em #192241,
+      0 0.1em 0.16em #14153577;
+    -webkit-text-stroke: 0.11em #192241;
+    paint-order: stroke fill;
+  }
+  & .clock {
+    font-size: 4.5vmin;
+    background: none;
+    padding: 0;
+    letter-spacing: -0.035em;
+  }
+  & .gap {
+    font-size: 2.15vmin;
+    padding: 0.38em 0.78em;
+    top: 12%;
+  }
+  & .speed {
+    font: bold 2.4vmin DM;
+    letter-spacing: -0.02em;
+  }
+  & .speed strong {
+    font-size: 8.8vmin;
+  }
+  & .call {
+    font-size: 2.6vmin;
+    bottom: 6%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+  & .progress {
+    font-size: 3.65vmin;
+  }
+  & .rideMap {
+    height: 34%;
+    top: 6%;
+  }
+}
