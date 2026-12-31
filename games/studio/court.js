@@ -1,3 +1,7 @@
+import { athlete } from "./hoop.js";
+import { water } from "./water.js";
+import { wear } from "./wear.js";
+import { sunlight } from "./dusk.js";
 import * as T from "three";
 
 const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
@@ -113,12 +117,10 @@ function surface() {
 }
 
 export function court({ scene, camera, players, inputs, hud, end, fx }) {
-  scene.background = new T.Color("#663e99");
-  scene.fog = new T.FogExp2("#814797", 0.012);
-  scene.add(new T.HemisphereLight(0xfff6ff, 0x9293ef, 1.8));
-  const sun = new T.DirectionalLight(0xffe2cf, 2);
-  sun.position.set(-6, 11, 6);
-  scene.add(sun);
+  const follow = sunlight(scene, "nightshift");
+  const courtFloor = { scene, game: "nightshift" };
+  const puddles = water(courtFloor),
+    scuffs = wear(courtFloor);
   const cube = new T.BoxGeometry();
   const orb = new T.SphereGeometry(0.5, 14, 10);
   const materials = new Map();
@@ -154,16 +156,31 @@ export function court({ scene, camera, players, inputs, hud, end, fx }) {
       .push(new T.Matrix4().makeScale(w, h, d).setPosition(x, y, z));
   }
   block(steel, 0, -0.36, 0, 24, 0.7, 14);
-  piece(scene, mapped(surface()), 0, 0, 0, 24, 14, 1, plane).rotation.x =
-    -Math.PI / 2;
+  const floor = piece(
+    scene,
+    new T.MeshStandardMaterial({
+      map: surface(),
+      roughness: 0.49,
+      metalness: 0.07,
+    }),
+    0,
+    0,
+    0,
+    24,
+    14,
+    1,
+    plane,
+  );
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
   const skyline = mapped(
     paint(256, 512, (c) => {
-      c.fillStyle = "#171738";
+      c.fillStyle = "#13132b";
       c.fillRect(0, 0, 256, 512);
       for (let y = 4; y < 512; y += 17)
         for (let x = 6; x < 256; x += 22) {
           c.fillStyle = ["#263059", "#383467", "#feb587", "#784881", "#69abce"][
-            Math.floor(Math.random() ** 2 * 5)
+            Math.floor(Math.random() ** 4.6 * 5)
           ];
           c.fillRect(x, y, 13, 8);
         }
@@ -173,8 +190,8 @@ export function court({ scene, camera, players, inputs, hud, end, fx }) {
   for (let k = -10; k <= 10; k += 2) block(steel, k, -7.9, 7, 0.24, 15, 0.28);
   for (let row = 0; row < 3; row++)
     for (let i = -10; i <= 10; i++) {
-      const h = 8 + Math.random() * 8 + row * 3;
-      const z = -13 - row * 7 - Math.random() * 3;
+      const h = 6 + Math.random() * 6 + row * 2.2;
+      const z = -16 - row * 9 - Math.random() * 3;
       const x = i * 4.8;
       block(skyline, x, -14 + h / 2, z, 4.3, h, 4);
       block(steel, x, -14 + h, z, 3, 0.35, 3.6);
@@ -260,6 +277,35 @@ export function court({ scene, camera, players, inputs, hud, end, fx }) {
   for (let i = -12; i <= 12; i += 2) block(steel, i, 1, -6.94, 0.08, 2, 0.08);
   for (let y of [0.25, 1, 2]) block(steel, 0, y, -6.94, 24, 0.07, 0.08);
   block(chalk, 0, 2.06, -6.94, 24, 0.035, 0.04);
+  const halo = paint(128, 128, (ctx) => {
+    const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, "#ffffffee");
+    g.addColorStop(0.2, "#ffffff6c");
+    g.addColorStop(1, "#ffffff00");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+  });
+  for (const sign of [-1, 1]) {
+    const tint = colors[sign < 0 ? 0 : 1];
+    const light = new T.PointLight(tint, 75, 13, 2);
+    light.position.set(8 * sign, 4.1, -6.2);
+    scene.add(light);
+    const bloom = new T.Sprite(
+      new T.SpriteMaterial({
+        map: halo,
+        color: tint,
+        opacity: 0.63,
+        blending: T.AdditiveBlending,
+        depthWrite: false,
+      }),
+    );
+    bloom.position.set(8 * sign, 4.18, -6.64);
+    bloom.scale.set(8, 4, 1);
+    scene.add(bloom);
+    const glow = new T.PointLight(tint, 19, 7, 2);
+    glow.position.set(9.35 * sign, 2.85, 0.17);
+    scene.add(glow);
+  }
   const banner = mapped(
     paint(2048, 128, (c, w, h) => {
       c.fillStyle = "#101128";
@@ -306,15 +352,6 @@ export function court({ scene, camera, players, inputs, hud, end, fx }) {
     const team = +(i >= 3),
       slot = i % 3;
     const body = group(scene);
-    const skin = [
-      "#bc7955",
-      "#784437",
-      "#f2ad73",
-      "#874836",
-      "#f4b685",
-      "#b96e4d",
-    ][i];
-    const hair = ["#1c1324", "#251927", "#ec8841"][slot];
     const jersey = colors[team];
     const ring = piece(
       scene,
@@ -338,53 +375,9 @@ export function court({ scene, camera, players, inputs, hud, end, fx }) {
         c.fillText(num, 64, 100);
       }),
     );
-    piece(body, jersey, 0, 1, 0, 0.58, 0.66, 0.38);
-    piece(body, dark[team], 0, 0.68, 0, 0.61, 0.24, 0.41);
-    piece(body, skin, 0, 1.59, 0, 0.59, 0.58, 0.56, orb);
-    piece(
-      body,
-      hair,
-      0,
-      1.76,
-      -0.035,
-      0.62,
-      slot === 1 ? 0.48 : 0.32,
-      0.58,
-      orb,
-    );
-    piece(
-      body,
-      white,
-      0,
-      1.724,
-      0,
-      0.64,
-      0.094,
-      0.61,
-      new T.CylinderGeometry(0.5, 0.5, 1, 16),
-    );
-    const legs = [],
-      arms = [];
-    for (let s of [-1, 1]) {
-      piece(body, label, 0, 1.046, 0.195 * s, 0.42, 0.42, 1, plane).rotation.y =
-        s < 0 ? Math.PI : 0;
-      piece(body, steel, 0.115 * s, 1.604, 0.251, 0.045, 0.076, 0.04);
-      const leg = group(body, s * 0.155, 0.65, 0);
-      legs.push(leg);
-      piece(leg, dark[team], 0, -0.12, 0, 0.26, 0.25, 0.33);
-      piece(leg, skin, 0, -0.353, 0, 0.176, 0.234, 0.2);
-      piece(leg, white, 0, -0.49, 0, 0.184, 0.145, 0.21);
-      piece(leg, jersey, 0, -0.58, 0.048, 0.215, 0.141, 0.354);
-      const arm = group(body, s * 0.35, 1.23, 0);
-      arms.push(arm);
-      piece(arm, skin, 0, -0.18, 0, 0.17, 0.46, 0.179);
-      piece(arm, skin, 0, -0.41, 0.113, 0.17, 0.17, 0.37);
-      piece(arm, white, 0, -0.41, 0.166, 0.18, 0.18, 0.08);
-    }
     return {
       body,
-      legs,
-      arms,
+      animate: athlete(body, i, jersey, dark[team], label),
       ring,
       shade: shadow(0.57),
       slot,
@@ -407,6 +400,10 @@ export function court({ scene, camera, players, inputs, hud, end, fx }) {
     if (i === 1) line.rotation.y = Math.PI / 2;
     if (i === 2) line.rotation.x = Math.PI / 2;
   }
+  for (const parent of [...roster.map((p) => p.body), ball])
+    parent.traverse((o) => {
+      if (o.isMesh) o.castShadow = true;
+    });
   const ballShade = shadow(0.29);
   const meter = group(scene);
   piece(meter, lit("#13152f"), 0, 0, 0, 2, 0.26, 0.05);
@@ -640,8 +637,7 @@ export function court({ scene, camera, players, inputs, hud, end, fx }) {
         ? Math.max(0, Math.sin(Math.min(1, flight.t * 2) * Math.PI)) * 0.67
         : 0;
     p.phase += dt * 13 * running;
-    const swing = Math.sin(p.phase) * running * 0.69;
-    p.body.position.set(p.x, jump + Math.abs(swing) * 0.15, p.z);
+    p.body.position.set(p.x, jump, p.z);
     p.shade.position.set(p.x, 0.016, p.z);
     p.ring.position.set(p.x, 0.035, p.z);
     p.ring.visible = control[p.team] === p && p.team < players;
@@ -655,16 +651,16 @@ export function court({ scene, camera, players, inputs, hud, end, fx }) {
       p.spin > 0
         ? (dt * TAU) / 0.4
         : Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 15);
-    p.legs[0].rotation.x = swing;
-    p.legs[1].rotation.x = -swing;
-    p.arms[0].rotation.x = shooting ? -2.4 : -swing;
-    p.arms[1].rotation.x = shooting
-      ? -2.4
-      : p.reach > 0
-        ? -1.23
-        : p === owner
-          ? -0.47 + Math.sin(time * 20) * 0.35
-          : swing;
+    p.animate(
+      p,
+      running,
+      jump,
+      p === owner && !flight,
+      shooting,
+      flight && !flight.to ? Math.min(1, flight.t * 6) : 0,
+      p.team !== owner.team,
+      time,
+    );
   }
   return function step(dt) {
     if (finished) return;
@@ -704,6 +700,8 @@ export function court({ scene, camera, players, inputs, hud, end, fx }) {
     for (const p of roster) move(p, dt);
     for (const p of roster) pose(p, dt);
     animateBall(dt);
+    puddles.update(dt, roster);
+    scuffs(dt, roster);
     meter.visible = charge > 0;
     meter.position.set(owner.x, 2.58, owner.z);
     meter.rotation.x = -0.62;
@@ -713,13 +711,14 @@ export function court({ scene, camera, players, inputs, hud, end, fx }) {
     camera.position.set(owner.x * 0.085, range * 0.65, range * 0.76);
     camera.lookAt(owner.x * 0.085, 0.53, 0);
     camera.updateProjectionMatrix();
+    follow(camera);
     hud(
       "VOLT   " + scores[0],
       (ttl > 0 ? notice + "  ·  " : "") +
-        (owner.team ? "◀  " : "") +
+        (owner.team ? "◀︎  " : "") +
         Math.ceil(clock) +
         "s  /  FIRST TO 11" +
-        (owner.team ? "" : "  ▶"),
+        (owner.team ? "" : "  ▶︎"),
       scores[1] + "   BLAZE",
     );
   };

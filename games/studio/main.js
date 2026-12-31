@@ -45,12 +45,21 @@ const request = new URLSearchParams(location.search).get("game");
 const game = Object.hasOwn(titles, request) ? request : "nightshift";
 const [name, tag, color, goal, keys] = titles[game];
 document.title = name;
+document.body.dataset.title = game;
 document.body.style.setProperty("--accent", color);
 const $ = (s) => document.querySelector(s);
 const panel = $("section"),
   bar = $("header");
 const renderer = new T.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = T.PCFShadowMap;
+renderer.setPixelRatio(
+  Math.min(
+    devicePixelRatio,
+    1.5,
+    Math.sqrt(2304000 / (innerWidth * innerHeight)),
+  ),
+);
 document.body.append(renderer.domElement);
 const camera = new T.PerspectiveCamera(63, 1, 0.08, 450);
 let fresh = true;
@@ -142,11 +151,13 @@ function pause() {
 function setup() {
   const resources = new Set();
   scene?.traverse((o) => {
+    if (o.shadow) o.shadow.dispose();
     if (o.geometry) resources.add(o.geometry);
     for (const m of [o.material].flat())
       if (m) {
         resources.add(m);
-        if (m.map) resources.add(m.map);
+        for (const map of [m.map, m.normalMap, m.roughnessMap])
+          if (map) resources.add(map);
       }
     if (o.isInstancedMesh) o.dispose();
   });
@@ -169,6 +180,7 @@ function start(n) {
     players = n;
     setup();
   }
+  document.body.dataset.split = String(n === 2 && game !== "nightshift");
   fresh = false;
   play();
   fx(430);
@@ -308,7 +320,7 @@ setup();
 home();
 let last = performance.now();
 function render(now) {
-  const dt = Math.min(0.075, (now - last) / 1000);
+  const dt = Math.max(0, Math.min(0.075, (now - last) / 1000));
   last = now;
   if (state === "play") {
     step(dt);

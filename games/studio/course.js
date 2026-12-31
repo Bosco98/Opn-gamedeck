@@ -1,3 +1,10 @@
+import { water } from "./water.js";
+import { wear } from "./wear.js";
+import { dust } from "./dust.js";
+import { buildModel } from "./models.js";
+import { sunlight } from "./dusk.js";
+import { roadMaterial, propMaterial } from "./materials.js";
+import { scenery } from "./scenery.js";
 import * as T from "three";
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const tau = Math.PI * 2;
@@ -12,17 +19,17 @@ const paint = [
 const dark = 0x1e2236,
   white = 0xfff9dc;
 const themes = {
-  rally: [0x7bd5f2, 0xfff3be, 0x657187, 0x95c65c, 0xffbd2d],
-  timber: [0x78aabb, 0xffdb94, 0xb96a43, 0x818c43, 0xffc03b],
-  terrace: [0x817fe9, 0xffbc9b, 0x9f8797, 0x5da3be, 0xff4398],
-  pass: [0x69adbc, 0xffe4b3, 0x87776c, 0x56877e, 0xffcb45],
+  rally: [0x657187, 0x95c65c, 0xffbd2d],
+  timber: [0xb96a43, 0x818c43, 0xffc03b],
+  terrace: [0x9f8797, 0x5da3be, 0xff4398],
+  pass: [0x87776c, 0x56877e, 0xffcb45],
 };
 export function course({ game, scene, camera, players, inputs, hud, end, fx }) {
   const kart = game === "rally",
     skate = game === "terrace",
     wall = game === "pass",
     bike = game === "timber";
-  const [sky, haze, asphalt, grass, gold] = themes[game];
+  const [asphalt, grass, gold] = themes[game];
   const width = kart ? 7 : wall ? 3.7 : 5,
     length = kart ? 792 : skate ? 920 : wall ? 1380 : 1200;
   const finish = kart ? length * 2 : length;
@@ -39,32 +46,8 @@ export function course({ game, scene, camera, players, inputs, hud, end, fx }) {
   let seed = 1277;
   const rand = () =>
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-  scene.background = new T.Color(haze);
-  scene.fog = new T.FogExp2(haze, wall ? 0.009 : 0.012);
-  scene.add(new T.HemisphereLight(0xfff8e9, 0x937599, 1.85));
-  const sun = new T.DirectionalLight(0xffdfaf, 2.2);
-  sun.position.set(-35, 50, 24);
-  scene.add(sun);
-  const dome = new T.Mesh(
-    new T.SphereGeometry(320, 32, 16),
-    new T.ShaderMaterial({
-      side: T.BackSide,
-      depthWrite: false,
-      uniforms: {
-        top: { value: new T.Color(sky) },
-        bottom: { value: new T.Color(haze) },
-      },
-      vertexShader:
-        "varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      fragmentShader: `uniform vec3 top,bottom;varying vec3 v;void main(){vec3 d=normalize(v);float h=clamp(d.y*2.1,0.,1.);float a=length(d-normalize(vec3(.36,.18,-1.)));gl_FragColor=vec4(mix(bottom,top,h)+vec3(1.,.64,.29)*(.035/max(.025,a)+1.-smoothstep(.06,.062,a)),1.);
- #include <colorspace_fragment>
- }`,
-    }),
-  );
-  scene.add(dome);
+  const follow = sunlight(scene, game);
   const box = new T.BoxGeometry(),
-    ball = new T.SphereGeometry(0.5, 10, 8),
-    cone = new T.ConeGeometry(0.5, 1, 7),
     tube = new T.CylinderGeometry(0.5, 0.5, 1, 10),
     ring = new T.TorusGeometry(0.42, 0.08, 6, 18);
   const mats = new Map(),
@@ -73,6 +56,8 @@ export function course({ game, scene, camera, players, inputs, hud, end, fx }) {
     if (!mats.has(c))
       mats.set(c, new T.MeshLambertMaterial({ color: c, flatShading: true }));
     const m = new T.Mesh(g, mats.get(c));
+    m.castShadow = true;
+    m.receiveShadow = true;
     m.position.set(x, y, z);
     m.scale.set(w, h, d);
     m.rotation.set(rx, ry, rz);
@@ -85,303 +70,59 @@ export function course({ game, scene, camera, players, inputs, hud, end, fx }) {
     }
     return m;
   }
-  function beam(gr, c, a, b, r) {
-    const dir = b.clone().sub(a),
-      v = a.clone().lerp(b, 0.5);
-    const m = mesh(gr, tube, c, v.x, v.y, v.z, r, dir.length(), r);
-    m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), dir.normalize());
-    return m;
-  }
-  const V = (...a) => new T.Vector3(...a);
   function band(l, r, y, color, drop = 0) {
     const pts = [],
+      uv = [],
       ix = [];
     for (let s = -30; s <= finish + 200; s += 1) {
       const i = pts.length / 3;
+      uv.push(l, s, r, s);
       pts.push(cx(s) + l, cy(s) + y, -s, cx(s) + r, cy(s) + y - drop, -s);
       if (i) ix.push(i - 2, i - 1, i, i, i - 1, i + 1);
     }
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.Float32BufferAttribute(pts, 3));
+    g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
     g.setIndex(ix);
     g.computeVertexNormals();
-    scene.add(
-      new T.Mesh(g, new T.MeshLambertMaterial({ color, side: T.DoubleSide })),
-    );
+    const mat =
+      color === asphalt ? roadMaterial(game, color) : propMaterial(game, color);
+    mat.side = T.DoubleSide;
+    const strip = new T.Mesh(g, mat);
+    strip.receiveShadow = true;
+    scene.add(strip);
   }
   band(-width, width, 0, asphalt);
   for (const sign of [-1, 1]) {
     const a = sign * width;
-    band(a, a + sign * 0.26, 0.015, wall ? 0xe4c797 : white);
-    band(
-      a + sign * 0.25,
-      a + sign * (wall ? 0.3 : 50),
-      -0.06,
-      grass,
-      wall ? 16 : skate ? 3 : -2,
-    );
+    band(a, a + sign * 0.26, 0.015, bike ? 0x966441 : wall ? 0xe4c797 : white);
+    if (!skate || sign < 0)
+      band(
+        a + sign * 0.25,
+        a + sign * (wall ? 0.3 : 50),
+        -0.06,
+        grass,
+        wall ? 16 : skate ? 3 : -2,
+      );
     if (kart || skate) band(a * 0.75, a * 0.75 + 0.08, 0.02, white);
   }
+  const route = { scene, game, cx, cy, width, finish };
+  const puddles = water(route),
+    tracks = wear(route),
+    plumes = dust(route);
   const items = [];
-  for (let s = -15; s < finish + 150; s += 3) {
-    const x = cx(s),
-      y = cy(s),
-      z = -s;
-    for (const side of [-1, 1]) {
-      const edge = x + side * (width + 0.36),
-        tree = x + side * (width + 2 + rand() * 16),
-        h = 3 + rand() * 8;
-      if (wall) {
-        mesh(
-          null,
-          box,
-          0x766966,
-          edge,
-          y + 0.33,
-          z,
-          0.65,
-          0.85,
-          3.35,
-          pitch(s),
-          yaw(s),
-        );
-        mesh(
-          null,
-          box,
-          0xc9aa85,
-          edge,
-          y + 0.92,
-          z,
-          0.75,
-          0.45,
-          1.45,
-          0,
-          yaw(s),
-        );
-        if (s % 99 === 0) {
-          const base = edge + side * 2.7;
-          mesh(null, box, 0x6b5350, base, y - 1, z, 5, 13, 5);
-          mesh(null, box, 0xf4b675, base, y + 6, z, 5.3, 2, 5.3);
-          for (let n = -1; n <= 1; n++)
-            mesh(
-              null,
-              box,
-              0x412e3b,
-              base + n * 1.6,
-              y + 6,
-              z + 2.68,
-              0.78,
-              1.45,
-              0.1,
-            );
-          mesh(null, cone, 0x194253, base, y + 8, z, 8.5, 2.6, 8.5, 0, 0.28);
-          mesh(null, tube, 0xffb63b, base, y + 9, z, 0.29, 1.6, 0.29);
-        }
-        if (s % 15 === 0)
-          mesh(
-            null,
-            cone,
-            rand() > 0.5 ? 0x346579 : 0x538189,
-            tree + side * 35,
-            y - 19,
-            z,
-            57,
-            24 + rand() * 59,
-            61,
-          );
-        if (s % 60 === 0) {
-          mesh(null, box, 0x654332, edge, y + 2, z, 0.14, 4, 0.14);
-          mesh(
-            null,
-            box,
-            0xcc3c28,
-            edge + side * 0.6,
-            y + 3.5,
-            z,
-            1.2,
-            0.9,
-            0.08,
-          );
-        }
-      } else if (skate) {
-        if (side < 0) {
-          if (s % 9 === 0) {
-            mesh(null, box, 0xfec483, tree, y + h * 2, z, 6.8, 0.25, 6);
-            mesh(null, box, 0x4c4a69, tree, y + h * 2 + 0.5, z, 2, 1.5, 2);
-          }
-          const ht = h * 2;
-          mesh(
-            null,
-            box,
-            [0x536187, 0x965e83, 0xcd7985][
-              s % 9 === 0 ? 1 : s % 6 === 0 ? 2 : 0
-            ],
-            tree,
-            y + ht / 2 - 1,
-            z,
-            7,
-            ht,
-            6,
-          );
-          for (let n = 2; n < ht - 1; n += 3)
-            mesh(
-              null,
-              box,
-              n % 2 ? 0xffdb94 : 0x51516e,
-              tree + 3.52,
-              y + n,
-              z,
-              0.08,
-              1.3,
-              4,
-            );
-        } else {
-          mesh(null, box, 0x423553, edge, y + 0.7, z, 0.09, 1.4, 0.09);
-          mesh(
-            null,
-            box,
-            0x635982,
-            edge,
-            y + 1.28,
-            z,
-            0.13,
-            0.14,
-            3.4,
-            pitch(s),
-            yaw(s),
-          );
-          if (s % 12 === 0) {
-            mesh(null, box, 0x5c4f70, edge, y + 2.6, z, 0.14, 5.2, 0.14);
-            mesh(null, ball, white, edge, y + 5.1, z, 0.6, 0.6, 0.6);
-          }
-          if (s % 18 === 0) {
-            mesh(null, box, 0x6567a0, tree + 31, y - 2, z, 6, h * 2, 9);
-            for (let v = 0; v < h - 2; v += 1.4)
-              mesh(null, box, 0xffcc9a, tree + 27.98, y + v, z, 0.1, 0.45, 8);
-          }
-          mesh(
-            null,
-            box,
-            0x9ee7e2,
-            tree + 10,
-            y - 0.58,
-            z,
-            rand() * 8,
-            0.06,
-            0.18,
-          );
-          if (s % 54 === 0) {
-            mesh(null, box, 0x493d67, tree, y - 0.4, z, 5, 0.86, 1.7);
-            mesh(null, box, white, tree, y + 2.4, z, 0.1, 5, 0.1);
-            mesh(null, cone, 0xffebbb, tree + 0.6, y + 2.3, z, 2.6, 4, 0.65);
-          }
-        }
-      } else {
-        mesh(null, tube, 0x653e38, tree, y + h * 0.35, z, 0.53, h, 0.53);
-        if (bike) {
-          if (s % 18 === 0)
-            mesh(
-              null,
-              ball,
-              0x665756,
-              edge + side * 3,
-              y + 0.2,
-              z,
-              3 + rand() * 3,
-              3,
-              4,
-            );
-          if (s % 90 === 0)
-            mesh(null, box, gold, edge, y + 2, z, 0.22, 4, 0.24);
-          for (let n = 0; n < 3; n++)
-            mesh(
-              null,
-              cone,
-              [0x183e3a, 0x25614a, 0x40855d][n],
-              tree,
-              y + h * (0.52 + n * 0.23),
-              z,
-              h * (0.58 - n * 0.1),
-              h * 0.66,
-              h * (0.58 - n * 0.1),
-            );
-          mesh(
-            null,
-            cone,
-            0xe2aa45,
-            edge + side * rand() * 2,
-            y + 0.3,
-            z,
-            0.58,
-            0.97,
-            0.62,
-          );
-        } else {
-          if (s % 147 === 0 && side === 1) {
-            mesh(null, tube, white, edge + 7, y + 5, z, 5, 10, 5);
-            mesh(null, ball, gold, edge + 7, y + 12, z, 10, 10, 10);
-            mesh(
-              null,
-              ball,
-              0x27843d,
-              edge + 8,
-              y + 17,
-              z,
-              5,
-              0.9,
-              2,
-              0,
-              0,
-              0.38,
-            );
-          }
-          mesh(null, ball, 0x60a748, tree, y + h * 0.66, z, 5, 5, 5);
-          for (let j = 0; j < 3; j++)
-            mesh(
-              null,
-              ball,
-              0xff8822,
-              tree - side * 2,
-              y + h * 0.65 + rand(),
-              z + rand() * 1.5,
-              0.69,
-              0.69,
-              0.69,
-            );
-          mesh(
-            null,
-            box,
-            s % 6 ? 0xff4237 : white,
-            edge,
-            y + 0.39,
-            z,
-            0.68,
-            0.76,
-            3.55,
-            pitch(s),
-            yaw(s),
-          );
-        }
-      }
-    }
-    if (kart && s % 9 === 0)
-      mesh(null, box, white, x, y + 0.025, z, 0.15, 0.035, 3, pitch(s), yaw(s));
-    if (bike || wall)
-      for (let j = 0; j < 5; j++)
-        mesh(
-          null,
-          box,
-          j % 2 ? 0x966143 : 0xd4a079,
-          x + (rand() - 0.5) * width * 1.8,
-          y + 0.013,
-          z - rand(),
-          rand() * 0.18,
-          0.025,
-          rand() * 0.56,
-          pitch(s),
-          yaw(s),
-        );
-  }
+  const cullScenery = scenery({
+    scene,
+    game,
+    cx,
+    cy,
+    pitch,
+    yaw,
+    finish,
+    width,
+    rand,
+    propMaterial,
+  });
   function add(kind, s, x) {
     const g = new T.Group();
     scene.add(g);
@@ -517,168 +258,29 @@ export function course({ game, scene, camera, players, inputs, hud, end, fx }) {
       batch.length,
     );
     batch.forEach((o, i) => m.setMatrixAt(i, o.matrix));
+    m.castShadow = true;
+    m.receiveShadow = true;
     scene.add(m);
   }
   batches.clear();
   const all = [];
-  function model(index) {
-    const c = paint[index],
-      root = new T.Group(),
-      rig = new T.Group(),
-      body = new T.Group(),
-      wheels = [];
-    root.add(rig);
-    scene.add(root);
-    rig.add(body);
-    const shadow = mesh(
-      root,
-      ball,
-      0x403645,
-      0,
-      0.045,
-      0,
-      kart ? 1.9 : 0.93,
-      0.045,
-      2.1,
-    );
-    const wheel = (x, y, z, size) => {
-      const m = mesh(
-        rig,
-        ring,
-        dark,
-        x,
-        y,
-        z,
-        size,
-        size,
-        size,
-        0,
-        Math.PI / 2,
-      );
-      wheels.push(m);
-      for (let j = 0; j < 4; j++)
-        mesh(m, box, white, 0, 0, 0, 0.035, 0.8, 0.03, 0, 0, j * 0.79);
-      mesh(m, tube, c, 0, 0, 0, 0.23, 0.24, 0.23, Math.PI / 2);
-    };
-    if (kart) {
-      for (const side of [-1, 1])
-        for (const end of [-1, 1]) wheel(side * 0.79, 0.36, end * 0.79, 0.72);
-      mesh(rig, box, c, 0, 0.51, 0, 1.54, 0.55, 2.22);
-      mesh(rig, box, white, 0, 0.42, 1.08, 1.64, 0.17, 0.16);
-      mesh(rig, box, dark, 0, 0.81, 0.75, 0.82, 0.66, 0.3);
-      mesh(rig, box, c, 0, 1.18, 0.87, 1.95, 0.14, 0.48);
-      for (const side of [-1, 1]) {
-        mesh(rig, box, 0xff4923, side * 0.58, 0.64, 1.12, 0.32, 0.16, 0.09);
-        mesh(
-          rig,
-          tube,
-          dark,
-          side * 0.31,
-          0.35,
-          1.2,
-          0.27,
-          0.49,
-          0.27,
-          Math.PI / 2,
-        );
-      }
-      body.position.y = 0.63;
-    } else if (skate) {
-      mesh(rig, box, c, 0, 0.16, 0, 0.51, 0.13, 1.63);
-      for (const x of [-0.23, 0.23])
-        for (const z of [-0.54, 0.54]) wheel(x, 0.09, z, 0.2);
-      body.position.y = 0.21;
-    } else {
-      for (const z of [-0.76, 0.76]) wheel(0, 0.46, z, 0.94);
-      const chain = [
-        V(0, 0.46, 0.76),
-        V(0, 1.13, 0.26),
-        V(0, 0.53, 0),
-        V(0, 0.46, 0.76),
-        V(0, 1.13, 0.26),
-        V(0, 1.17, -0.51),
-        V(0, 0.53, 0),
-      ];
-      for (let j = 1; j < chain.length; j++)
-        beam(rig, c, chain[j - 1], chain[j], 0.115);
-      beam(rig, dark, V(0, 0.46, -0.76), V(0, 1.48, -0.44), 0.115);
-      beam(rig, dark, V(-0.52, 1.49, -0.44), V(0.52, 1.49, -0.44), 0.08);
-      body.position.set(0, 0.35, 0.18);
-    }
-    const hip = kart ? 0.2 : 0.91;
-    if (skate) {
-      body.rotation.y = 0.95;
-      mesh(body, box, 0x45334c, 0, hip + 0.33, 0.31, 0.62, 0.65, 0.24);
-      mesh(body, box, 0xff95cb, 0, hip + 0.35, 0.45, 0.42, 0.15, 0.05);
-    }
-    mesh(body, ball, c, 0, hip + 0.35, 0, 0.78, 0.92, 0.59);
-    mesh(body, box, white, 0, hip + 0.36, 0.275, 0.35, 0.095, 0.064);
-    mesh(body, ball, 0xb56f51, 0, hip + 0.93, -0.14, 0.57, 0.62, 0.54);
-    mesh(
-      body,
-      ball,
-      kart ? 0xffac31 : white,
-      0,
-      hip + 1.06,
-      -0.12,
-      0.67,
-      0.51,
-      0.71,
-    );
-    mesh(body, box, c, 0, hip + 1.22, -0.11, 0.19, 0.2, 0.56);
-    const legs = [];
-    for (const f of [-1, 1]) {
-      const elbow = V(f * 0.49, hip + 0.28, 0.04),
-        hand = V(f * 0.4, hip + 0.18, skate ? 0.39 : -0.61);
-      beam(body, c, V(f * 0.27, hip + 0.57, 0), elbow, 0.24);
-      beam(body, 0xbb7353, elbow, hand, 0.17);
-      mesh(body, ball, dark, hand.x, hand.y, hand.z, 0.21, 0.21, 0.21);
-      if (kart) {
-        mesh(
-          body,
-          cone,
-          0xffaa35,
-          f * 0.24,
-          hip + 1.32,
-          -0.07,
-          0.31,
-          0.45,
-          0.31,
-          0,
-          0,
-          -f * 0.3,
-        );
-        continue;
-      }
-      const leg = new T.Group();
-      body.add(leg);
-      legs.push(leg);
-      leg.position.set(f * 0.14, hip, 0);
-      const knee = V(f * 0.07, -0.38, -0.23),
-        foot = V(f * (skate ? 0.19 : 0.06), -0.78, skate ? -f * 0.23 : 0);
-      beam(leg, dark, V(0, 0, 0), knee, 0.255);
-      beam(leg, dark, knee, foot, 0.199);
-      mesh(leg, box, white, foot.x, foot.y - 0.05, foot.z, 0.22, 0.16, 0.4);
-    }
-    const jets = [-1, 1].map((f) =>
-      mesh(
-        rig,
-        cone,
-        0x65ffff,
-        f * 0.25,
-        0.48,
-        1.63,
-        0.24,
-        1.35,
-        0.22,
-        -Math.PI / 2,
-      ),
-    );
-    return { root, rig, body, shadow, wheels, legs, jets };
-  }
   for (let i = 0; i < (kart ? 6 : bike ? 3 : players); i++) {
     all.push({
-      ...model(i),
+      ...buildModel({
+        index: i,
+        game,
+        scene,
+        color:
+          i === 0
+            ? wall
+              ? "#22dfcf"
+              : skate
+                ? "#f7477a"
+                : bike
+                  ? "#ff6e12"
+                  : paint[0]
+            : wall ? "#ff7134" : paint[i],
+      }),
       s: -Math.floor(i / 2) * 3,
       x: (i % 2 ? 1 : -1) * (players === 1 && i === 0 ? 0 : 1.3),
       v: 0,
@@ -698,6 +300,13 @@ export function course({ game, scene, camera, players, inputs, hud, end, fx }) {
       ttl: 0,
     });
   }
+  for (const p of all)
+    p.rig.traverse((m) => {
+      if (m.isMesh) {
+        m.castShadow = true;
+        m.receiveShadow = true;
+      }
+    });
   let closing = false,
     time = 0,
     remaining = wall ? 48 : skate ? 75 : 120;
@@ -906,13 +515,7 @@ export function course({ game, scene, camera, players, inputs, hud, end, fx }) {
       bike ? p.spin : 0,
       (skate ? p.spin : 0) - steer * (kart ? 0.035 : 0.19),
     );
-    p.body.rotation.x = kart ? 0 : skate ? -0.1 : tuck ? -0.77 : -0.37;
-    p.wheels.forEach((w) => (w.rotation.z -= dt * p.v * 2));
-    p.legs.forEach(
-      (l, j) =>
-        (l.rotation.x =
-          skate || !gas ? 0 : Math.sin(p.s * 1.2 + j * Math.PI) * 0.52),
-    );
+    p.pose(p, dt, gas, steer, tuck);
     p.jets.forEach((m) => (m.visible = p.boost > 0 || drift));
   }
   function view(i) {
@@ -920,6 +523,7 @@ export function course({ game, scene, camera, players, inputs, hud, end, fx }) {
       s = p.s,
       d = (kart ? 6.9 : 5.6) + (players === 2 ? 1.1 : 0);
     const dir = yaw(s + 1);
+    cullScenery(s);
     for (const other of all)
       other.root.visible = other === p || other.s >= s - 1.2;
     for (const item of items)
@@ -934,14 +538,17 @@ export function course({ game, scene, camera, players, inputs, hud, end, fx }) {
       cy(s + 6) + 1.14 + p.h * 0.36,
       -s - 6,
     );
-    camera.fov = 60 + p.v * 0.36;
+    camera.fov = (skate ? 56 : 59) + p.v * 0.34;
     camera.updateProjectionMatrix();
-    dome.position.copy(camera.position);
+    follow(camera, cx(s + 10), cy(s + 10), -s - 10);
   }
   function step(dt) {
     time += dt;
     remaining -= dt;
     all.forEach((p, i) => update(p, i, dt));
+    puddles.update(dt, all);
+    tracks(dt, all);
+    plumes(dt, all, puddles.wetAt);
     const rank = (p) => 1 + all.filter((q) => q.s > p.s).length;
     const stats = (p) =>
       [

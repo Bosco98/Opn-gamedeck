@@ -111,3 +111,85 @@ footer {
     padding: 4px;
   }
 }
+/* Keep the action clear in the centre of either split view. */
+header {
+  padding: 3.4vmin 3.2vw;
+  gap: 1vw;
+  background: linear-gradient(#0a0e2052, transparent 18%);
+}
+header b {
+  background: linear-gradient(110deg, #0c1024eb, #0c1024b5);
+  border: 0;
+  line-height: 1.3;
+  border-radius: 0;
+  box-shadow: 0 5px 18px #10132d24;
+  padding: 0.62em 1.2em;
+  border-left: 0.3em solid var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+header b:nth-child(2) {
+  border: 0;
+  border-top: 0.16em solid var(--accent);
+  padding: 0.4em 1.2em;
+  font: italic 2.85vmin Anton;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+header b:nth-child(3) {
+  border: 0;
+  border-right: 0.3em solid var(--accent);
+}
+body[data-title="rally"] header b {
+  transform: skew(-9deg);
+  border-radius: 0.24em;
+}
+body[data-title="terrace"] header b {
+  border-radius: 0.86em 0.12em;
+  background: #291f47d9;
+}
+body[data-title="pass"] header b {
+  background: #142d37d9;
+  border-color: #ffdd9e;
+}
+body[data-title="nightshift"] header {
+  justify-content: center;
+  gap: 0.16em;
+}
+body[data-title="nightshift"] header b {
+  font: 2.7vmin Anton;
+  letter-spacing: 0.04em;
+  min-width: 15%;
+  padding: 0.5em 1.1em;
+  border-bottom: 0.19em solid #34edff;
+  border-left: 0;
+  border-right: 0;
+}
+body[data-title="nightshift"] header b:nth-child(2) {
+  font: 700 1.95vmin DM;
+  min-width: 22%;
+  padding: 1.05em 1.2em;
+  border: 0;
+}
+body[data-title="nightshift"] header b:nth-child(3) {
+  border-color: #ff507a;
+}
+body[data-split="true"] header:after {
+  content: "";
+  position: absolute;
+  inset: 0 50% 0 auto;
+  width: 2px;
+  background: #131326bb;
+  z-index: -1;
+}
+body[data-split="true"] header {
+  isolation: isolate;
+}
+@media (max-width: 700px) {
+  header b {
+    font-size: 1.72vmin;
+    padding: 0.6em;
+  }
+  header b:nth-child(2) {
+    font-size: 2.45vmin;
+  }
+}
