@@ -267,9 +267,27 @@ def build(root, game, repo, rev):
     )
 
 
-def build_port(key, module):
+def fjordrush_credits():
+    game = here.parent / "fjordrush"
+    dest = out / "fjordrush"
+    with ZipFile(dest / "source.zip", "w", ZIP_DEFLATED) as archive:
+        for glob in ["src/**/*", "docs/*", "test/*", "tools/*", "*.ts", "*.json", "index.html", "KIT-LICENSE.txt", "README.md"]:
+            for file in game.glob(glob):
+                if file.is_file():
+                    archive.write(file, file.relative_to(game))
+    licenses = [game / "KIT-LICENSE.txt", *sorted((game / "docs").glob("*.txt"))]
+    notices = html.escape("\n".join(file.read_text() for file in licenses))
+    (dest / "credits.html").write_text(
+        '<!doctype html><html lang="en"><meta charset="utf-8"><title>Fjordrush credits</title>'
+        '<style>body{font:18px system-ui;max-width:70ch;margin:auto}pre{white-space:pre-wrap}</style>'
+        '<h1>Fjordrush</h1><p>Original OpenDeck game. Sky by Poly Haven, Qwantani Dusk 2, CC0. '
+        'Rendering starter and baking tools by Margin Systems.</p>'
+        '<a href="source.zip">Standalone source</a><pre>' + notices + '</pre></html>'
+    )
+
+
+def attach_bridge(key):
     dest = out / key
-    module.build(dest)
     bridge = re.search(
         r'<script type="module"[^>]+></script>',
         (out / "upstream/index.html").read_text(),
@@ -285,8 +303,9 @@ if __name__ == "__main__":
         with tempfile.TemporaryDirectory() as folder:
             build(Path(folder), game, repo, rev)
 
-    from fjord import port as fjord
     from splotch import port as splotch
 
-    for key, module in (("fjordrush", fjord), ("splotch", splotch)):
-        build_port(key, module)
+    splotch.build(out / "splotch")
+    fjordrush_credits()
+    for key in ("fjordrush", "splotch"):
+        attach_bridge(key)

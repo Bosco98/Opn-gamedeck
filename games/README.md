@@ -145,4 +145,4 @@ In Rocket Orchard, open Garage with X or select Garage on the title screen. Sele
 
 Run `node tests/orchard-stress.mjs` from the games directory to check 36 solo and split-screen races. Each line reports one result. The test stops if a race stalls or a kart leaves the track bounds.
 
-See [upstream builds](upstream/README.md) for Splotch, Fjordrush and the other licensed games.
+See [Fjordrush](fjordrush/README.md) for the Nordvik descent and [upstream builds](upstream/README.md) for Splotch and the other licensed games.

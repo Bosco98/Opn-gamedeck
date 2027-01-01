@@ -8,7 +8,7 @@
     "test": "node --test",
     "game:new": "node tools/cartridge.mjs new",
     "game:check": "node tools/cartridge.mjs check",
-    "typecheck": "tsc -p studio/cloud && tsc -p upstream/fjord"
+    "typecheck": "tsc -p studio/cloud && npm --prefix fjordrush run types"
   },
   "dependencies": {
     "@bosco98/opencontrol-sdk": "file:../sdk",

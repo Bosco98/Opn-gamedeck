@@ -9,7 +9,7 @@ The game also controls movement, rendering, and sound.
 
 ## Add a game
 
-Use Node 24. Install dependencies with `npm ci` in `sdk`, `games` and `console`. Build the SDK before starting Vite. Run these commands from the repo root. Replace the sample ID and title.
+Use Node 24. Install dependencies with `npm ci` in `sdk`, `games`, `games/fjordrush` and `console`. Build the SDK before starting Vite. Run these commands from the repo root. Replace the sample ID and title.
 
 ```sh
 npm --prefix sdk run build

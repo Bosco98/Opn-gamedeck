@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 
 export default defineConfig({
   base: "./",
+  resolve: { dedupe: ["three"] },
   server: { fs: { allow: [".."] } },
   build: {
     // The console serves this directory in dev and copies it into its Pages build.
@@ -23,6 +24,7 @@ export default defineConfig({
         "tilt-grand-prix",
         "night-market-throwdown",
         "breakwater",
+        "fjordrush",
         "studio",
         "upstream",
         ...readdirSync(".").filter((name) =>

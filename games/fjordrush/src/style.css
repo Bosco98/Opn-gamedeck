@@ -1,0 +1,28 @@
+@font-face{font-family:Condensed;src:url('./art/barlow.woff2')}
+@font-face{font-family:Grotesk;src:url('./art/space.woff2')}
+*{box-sizing:border-box}
+body{margin:0;background:#101b29;color:ivory;font:2.23vmin Grotesk,sans-serif;overflow:hidden}
+canvas,main,header{position:fixed;inset:0}
+main{padding:0 6vw;display:flex;flex-flow:column;align-items:start;justify-content:center;background:linear-gradient(90deg,#071625fa,#091c30d9 30%,transparent 70%)}
+[hidden]{display:none}
+b,small{text-transform:uppercase;letter-spacing:.16em;font-size:1.86vmin}
+b{color:#eaff55;display:flex;align-items:center;gap:1em}
+b:before{content:"";width:3.3em;height:1.3em;transform:skew(-29deg);background:repeating-linear-gradient(90deg,currentColor 0 19%,transparent 19% 30%)}
+h1{font:16vmin/.82 Condensed,sans-serif;letter-spacing:-.038em;text-transform:uppercase;transform:skew(-9deg);margin:3vmin 0 1.8vmin}
+h1 span{color:#efff52}
+p{max-width:39ch;white-space:pre-line;line-height:1.5;margin:1.1vmin 0 3.2vmin}
+button{cursor:pointer;font:3.6vmin/1 Condensed;text-transform:uppercase;letter-spacing:.02em;min-width:37vmin;padding:1.6vmin 2.6vmin;margin:.42vmin 0;border:0;background:#0f223bd9;color:ivory;text-align:left;clip-path:polygon(4% 0,100% 0,96% 100%,0 100%)}
+button:after{content:"↗";float:right;font:2.5vmin Grotesk}
+button:hover,button:focus{color:#102035;background:#ecff51;outline:0}
+small{margin-top:3vmin;color:#fef9de;letter-spacing:.05em;white-space:pre-line;line-height:1.6}
+header{display:flex;pointer-events:none}
+section{position:relative;flex:1;background:linear-gradient(#04152a94,transparent 22%,transparent 76%,#07162ab0)}
+section+section{border-left:3px solid white}
+section>*{position:absolute}
+output,strong{top:5%;padding:.85vmin 1.64vmin;background:#091c32ee;font-size:2.34vmin}
+output{left:5%}strong{right:5%;color:#cdfffb}strong.hot{color:#ffc36a}
+aside{top:23%;width:100%;text-align:center;text-shadow:0 1px 5px #102443,0 2px 14px #102443;font:italic 5.4vmin Condensed;text-transform:uppercase}
+i{left:5%;bottom:8%;font:italic 5vmin Condensed}em{bottom:9%;right:5%;font-style:normal}
+meter{left:5%;width:90%;height:1.4vmin;bottom:4%}
+meter::-webkit-meter-bar{background:#152843;border:0}meter::-webkit-meter-optimum-value{background:#ebff4c}
+@media(max-aspect-ratio:5/4){main{background:#081831b5}h1{font-size:19vw}section:not(:only-child) strong{top:13%;left:5%;right:auto}section:not(:only-child) em{bottom:16%;left:5%}}

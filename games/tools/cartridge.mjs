@@ -17,7 +17,7 @@ const registry = (root) => join(publicDir(root), "games.json");
 const valid = (id) =>
   /^[a-z][a-z0-9-]{0,39}$/.test(id || "") &&
   !["constructor", "prototype"].includes(id);
-const ports = new Set(["splotch", "fjordrush", "rolling", "gforce", "aurelia"]);
+const ports = new Set(["splotch", "rolling", "gforce", "aurelia"]);
 
 export function check(root, built = false) {
   const { games } = JSON.parse(read(registry(root)));
