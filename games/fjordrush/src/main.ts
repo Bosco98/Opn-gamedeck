@@ -1,3 +1,4 @@
+import type { lastLight } from './light/run.ts'
 import { wake, quiet, effects } from './audio.ts'
 import './style.css'
 import { createStage } from './view/stage.ts'
@@ -19,15 +20,38 @@ let state = 'loading',
   before = run.skiers,
   dirty = true
 window.deckScreen = () => state
+let light: typeof lastLight | undefined
+let sunset = false
+async function launch(): Promise<void> {
+  state = 'loading'
+  panel.textContent = 'Loading Last Light…'
+  try {
+    light = (await import('./light/run.ts')).lastLight
+    sunset = true
+    resumeLight(true)
+  } catch (error) {
+    console.error(error)
+    menu('title', 'Last Light', 'The course could not load.', [['Main menu', home]])
+  }
+}
+function resumeLight(restart: boolean) {
+  state = 'play'
+  panel.hidden = true
+  light?.begin(restart)
+}
+function retryLight() {
+  resumeLight(true)
+}
 type Action = [string, () => void]
 function menu(which: string, heading: string, text: string, items: Action[]) {
+  if (sunset) light?.stop()
   quiet()
   state = which
   dirty = true
   keys.reset()
   panel.hidden = false
   hud.hidden = true
-  panel.innerHTML = '<b>Nordvik    /    Alpine descent</b><h1></h1><p></p>'
+  panel.innerHTML = '<b>Fjordrush    /    Alpine descent</b><h1></h1><p></p>'
   panel.querySelector('h1')!.innerHTML = heading
   panel.querySelector('p')!.textContent = text
   for (const [label, click] of items) {
@@ -57,13 +81,21 @@ function select() {
   )
 }
 function home() {
+  if (sunset) light?.stop()
+  sunset = false
   run = race(false, false)
   before = run.skiers
   menu(
     'title',
     'Fjord<span>rush</span>',
-    'Carve through blue gates for speed. Jump orange ribbons or ski around them.',
+    'Last Light · Solo sunset descent. Carve through 14 gates. Each miss adds 1.5 seconds.',
     [
+      [
+        'Last Light',
+        () => {
+          void launch()
+        },
+      ],
       ['Time trial', () => start(false, false)],
       ['Split screen', () => start(true, false)],
       ['Crown Run', select],
@@ -71,6 +103,7 @@ function home() {
   )
 }
 function resume() {
+  if (sunset) return resumeLight(false)
   wake()
   clock.reset()
   panel.hidden = true
@@ -88,15 +121,18 @@ function start(pair: boolean, crowns: boolean) {
   resume()
 }
 function retry() {
+  if (sunset) return retryLight()
   start(run.skiers.length === 2, run.crowns)
 }
 function pause() {
   menu(
     'pause',
     'Paused',
-    run.crowns
-      ? 'Chain up to four clean gates. Aim for the center to earn an extra 65 points.'
-      : 'Tuck to go faster. Brake before a tight bend. A clean landing gives you speed.',
+    sunset
+      ? 'Last Light · Release steering to hold your line. Tuck on straights and brake before tight turns.'
+      : run.crowns
+        ? 'Chain up to four clean gates. Aim for the center to earn an extra 65 points.'
+        : 'Tuck to go faster. Brake before a tight bend. A clean landing gives you speed.',
     [
       ['Resume', resume],
       ['Restart', retry],
@@ -178,6 +214,9 @@ addEventListener('keydown', (e) => {
     if (state === 'play') pause()
     else if (state === 'pause') resume()
     else home()
+  } else if (state === 'play' && sunset) {
+    if (e.code === 'KeyR') retryLight()
+    else light?.press(e.code)
   } else if (state === 'play') keys.press(e.code)
   else {
     const buttons = Array.from(panel.querySelectorAll('button'))
@@ -189,8 +228,14 @@ addEventListener('keydown', (e) => {
   if (['Escape', 'Space', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code))
     e.preventDefault()
 })
-addEventListener('keyup', (e) => keys.release(e.code))
-addEventListener('blur', () => keys.reset())
+addEventListener('keyup', (e) => {
+  keys.release(e.code)
+  light?.release(e.code)
+})
+addEventListener('blur', () => {
+  keys.reset()
+  if (sunset && state === 'play') pause()
+})
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && state === 'play') pause()
 })
@@ -204,6 +249,19 @@ async function boot() {
   })
   let last = performance.now()
   function frame(t: number) {
+    if (sunset && light) {
+      if (state === 'play') {
+        const result = light.frame(t)
+        if (result)
+          menu('results', 'Last Light', result, [
+            ['Race again', retryLight],
+            ['Main menu', home],
+          ])
+      }
+      last = t
+      requestAnimationFrame(frame)
+      return
+    }
     const active = state === 'play'
     const blend = active ? clock.advance((t - last) / 1000, tick) : 1
     last = t

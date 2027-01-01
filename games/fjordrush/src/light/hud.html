@@ -1,0 +1,155 @@
+<style>
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    touch-action: none;
+  }
+  :host {
+    position: fixed;
+    inset: 0;
+    margin: 0;
+    overflow: hidden;
+    color: white;
+    font:
+      700 14px Arial,
+      sans-serif;
+    background: #132036;
+    font-variant-numeric: tabular-nums;
+  }
+  canvas,
+  main {
+    position: absolute;
+    inset: 0;
+  }
+  main {
+    pointer-events: none;
+    background: linear-gradient(#08142780, transparent 23%, transparent 75%, #02132a66);
+    text-shadow: 0 1px 6px #00163a80;
+  }
+  header,
+  footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 3vh 4vw;
+  }
+  footer {
+    position: absolute;
+    bottom: 0;
+    width: 100%;
+    align-items: end;
+  }
+  b {
+    font-size: 25px;
+    font-style: italic;
+    letter-spacing: -1px;
+  }
+  small {
+    display: block;
+    font: 800 10px Arial;
+    letter-spacing: 2px;
+    margin: 5px 0;
+  }
+  #speed {
+    font-size: 52px;
+    letter-spacing: -3px;
+  }
+  #guide,
+  #status {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 6px 15px;
+    top: 12%;
+    background: #081931a8;
+    border-radius: 20px;
+  }
+  #status {
+    top: 84%;
+    left: 75%;
+    letter-spacing: 2px;
+  }
+  #status:empty,
+  [hidden] {
+    display: none !important;
+  }
+  #progress {
+    background: #ffbf70;
+    height: 4px;
+  }
+  button {
+    cursor: pointer;
+    pointer-events: auto;
+    font: inherit;
+    background: #0a213ab5;
+    color: white;
+    border: 0;
+    border-radius: 8px;
+    padding: 13px 17px;
+  }
+  nav {
+    display: none;
+  }
+  @media (pointer: coarse), (max-width: 750px) {
+    nav {
+      display: flex;
+      position: absolute;
+      bottom: 4%;
+      width: 100%;
+      padding: 0 4%;
+      gap: 8px;
+    }
+    nav button {
+      padding: 17px 3px;
+      flex: 1;
+    }
+    footer {
+      bottom: 13%;
+      font-size: 11px;
+    }
+    #speed {
+      font-size: 31px;
+    }
+    b {
+      font-size: 18px;
+    }
+    #keys {
+      display: none;
+    }
+    #status {
+      top: 61%;
+      left: 80%;
+    }
+    #guide {
+      top: 16%;
+    }
+    p {
+      max-width: 250px;
+    }
+    small {
+      font-size: 9px;
+    }
+    header {
+      padding: 2vh 4vw;
+    }
+  }
+</style>
+<main>
+  <div id="progress"></div>
+  <header>
+    <div><small>FJORDRUSH &nbsp; / &nbsp; SOLO</small>Last Light</div>
+    <div><small>GATES</small><b id="gates"></b></div>
+    <div><small>TIME + PENALTY</small><b id="time"></b></div>
+    <button id="pause">II</button>
+  </header>
+  <div id="guide"></div>
+  <div id="status"></div>
+  <footer>
+    <div><b id="speed"></b> km/h</div>
+    <div id="keys">← → &nbsp; Carve　 ↑ &nbsp; Tuck　 ↓ &nbsp; Brake　 Space &nbsp; Jump</div>
+  </footer>
+  <nav>
+    <button data-key="KeyA">◀</button><button data-key="KeyS">Brake</button><button data-key="Space">Jump</button
+    ><button data-key="KeyW">Tuck</button><button data-key="KeyD">▶</button>
+  </nav>
+</main>

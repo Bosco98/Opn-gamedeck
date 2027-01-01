@@ -7,8 +7,8 @@ const controls: Record<string, string[]> = {
     "Left click for light and right click for heavy.",
   ],
   fjordrush: [
-    "WASD steers and tilts. Space jumps. Player two uses arrows and Enter.",
-    "Use the stick to steer and tilt. Press A to jump.",
+    "A and D carve. W tucks, S brakes and Space jumps. Player two uses arrows and Enter.",
+    "Steer with the stick. Push up to tuck or down to brake. A jumps.",
     "Left click for jump.",
   ],
   nightshift: [

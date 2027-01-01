@@ -280,7 +280,7 @@ def fjordrush_credits():
     (dest / "credits.html").write_text(
         '<!doctype html><html lang="en"><meta charset="utf-8"><title>Fjordrush credits</title>'
         '<style>body{font:18px system-ui;max-width:70ch;margin:auto}pre{white-space:pre-wrap}</style>'
-        '<h1>Fjordrush</h1><p>Original OpenDeck game. Sky by Poly Haven, Qwantani Dusk 2, CC0. '
+        '<h1>Fjordrush</h1><p>Original OpenDeck game. Poly Haven CC0 assets include Qwantani Dusk 2, Belfast Sunset, Snow 03 and Rock Face 03. '
         'Rendering starter and baking tools by Margin Systems.</p>'
         '<a href="source.zip">Standalone source</a><pre>' + notices + '</pre></html>'
     )
