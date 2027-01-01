@@ -1,3 +1,8 @@
+import { snow, alpine } from "./light.ts";
+import { skier } from "./skier.ts";
+import { powder } from "./powder.ts";
+import { ridge } from "./ridge.ts";
+import { gold } from "./crown.ts";
 import * as T from "three";
 import { armAngle, buoyOffset } from "./src/rush/sections.js";
 import { PICNIC_FRUIT_RADIUS } from "./src/diorama-scale.js";
@@ -10,14 +15,28 @@ export function makeScene(course) {
   });
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(65, 1, 0.1, 650);
-  scene.fog = new T.FogExp2(0xc7e5ff, 0.0068);
-  scene.add(new T.HemisphereLight(0xfffaff, 0xa5bdff, 1.7));
-  const sun = new T.DirectionalLight(0xffedcc, 2.1);
-  sun.position.set(100, 150, -30);
-  scene.add(sun);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFShadowMap;
+  const gates = course.sections.filter((o) => o.kind === "gate");
+  const nearest = (s) => gates.find((g) => Math.abs(g.s - s) <= 10);
+  const horizon = ridge(scene),
+    spray = powder(scene);
+  const targets = [];
   const cube = new T.BoxGeometry(),
     ball = new T.SphereGeometry(1, 16, 12),
-    cone = new T.ConeGeometry(1, 1, 7);
+    cone = new T.ConeGeometry(1, 1, 22, 2);
+  const tip = cone.attributes.position;
+  for (let j = 0; j < tip.count; j++) {
+    const t = Math.atan2(tip.getZ(j), tip.getX(j));
+    const scale = 0.84 + 0.16 * Math.cos(t * 11) + 0.11 * Math.sin(t * 5);
+    tip.setXYZ(
+      j,
+      tip.getX(j) * scale,
+      tip.getY(j) + (0.5 - tip.getY(j)) * 0.1 * Math.cos(t * 11),
+      tip.getZ(j) * scale,
+    );
+  }
+  cone.computeVertexNormals();
   const materials = new Map();
   function mesh(parent, geometry, color, x, y, z, w, h, d) {
     if (!materials.has(color))
@@ -34,8 +53,9 @@ export function makeScene(course) {
   const blue = 0x14284c,
     white = 0xffffff,
     red = 0xf84334,
-    mint = 0x11ef98;
-  const boxes = [],
+    mint = 0x16dbb7;
+  const boulders = [],
+    boxes = [],
     trees = [];
   function staticShape(list, color, x, y, z, w, h, d, tilt = 0) {
     const m = new T.Object3D();
@@ -55,10 +75,13 @@ export function makeScene(course) {
       m.setMatrixAt(i, matrix);
       m.setColorAt(i, new T.Color(color));
     });
+    m.castShadow = m.receiveShadow = true;
     scene.add(m);
   }
   // Two-unit longitudinal samples, with extra vertices along the race line.
-  const positions = [],
+  const uv = [],
+    gateUV = [],
+    positions = [],
     colors = [],
     indices = [];
   const xs = [
@@ -82,15 +105,22 @@ export function makeScene(course) {
       const dist = Math.abs(xs[i]);
       const c = new T.Color(
         dist < 6
-          ? 0x96dcff
+          ? 0xace1fb
           : dist === 6
-            ? 0x64bde9
+            ? 0x3c97d6
             : dist > 64
               ? 0xaec3df
               : 0xf6faff,
       );
       c.multiplyScalar(0.95 + 0.045 * Math.sin(x * 0.9 + s * 0.6));
       positions.push(x, y, -s);
+      uv.push(xs[i] / 12, s / 12);
+      const g = nearest(s);
+      gateUV.push(
+        g ? T.MathUtils.clamp(0.5 + (x - g.x) / (g.width * 2.8), 0, 1) : 0.5,
+        g ? 0.5 + (s - g.s) / 20 : 0,
+      );
+
       colors.push(c.r, c.g, c.b);
       if (i && k >= n) indices.push(k - n - 1, k - n, k, k - n - 1, k, k - 1);
     }
@@ -114,39 +144,128 @@ export function makeScene(course) {
   const ground = new T.BufferGeometry();
   ground.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
   ground.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+  ground.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+  ground.setAttribute("gateUV", new T.Float32BufferAttribute(gateUV, 2));
   ground.setIndex(indices);
   ground.computeVertexNormals();
-  scene.add(
-    new T.Mesh(ground, new T.MeshLambertMaterial({ vertexColors: true })),
-  );
+  const snowfield = new T.Mesh(ground, snow());
+  snowfield.receiveShadow = true;
+  scene.add(snowfield);
   function pine(x, s, h) {
     const y = course.height(x, s);
     staticShape(boxes, 0x463947, x, y, -s, 0.08 * h, 0.88 * h, 0.08 * h);
     for (let i = 0; i < 3; i++) {
-      const w = h * (0.26 - i * 0.05),
+      const w = h * (0.28 - i * 0.055),
         at = y + h * (0.39 + 0.205 * i);
-      staticShape(trees, 0x125264, x, at, -s, w, h * 0.53, w);
+      staticShape(trees, 0x143d50, x, at, -s, w, h * 0.53, w);
       staticShape(
         trees,
         0xe4f6ff,
         x,
         at + h * 0.065,
         -s,
-        w * 0.89,
-        h * 0.48,
-        w * 0.89,
+        w * 0.82,
+        h * 0.43,
+        w * 0.82,
       );
     }
   }
-  for (let i = 0; i < 380; i++) {
+  for (let i = 0; i < 488; i++) {
     const s = (i * 37) % 1050,
-      x = (i % 2 ? -1 : 1) * (64 + Math.sin(i * 7) * 10);
-    pine(x, s, 10 + Math.cos(i) * 5);
+      x = (i % 2 ? -1 : 1) * (44 + Math.sin(i * 7) * 17);
+    pine(x, s, 13 + Math.cos(i) * 7);
   }
   for (const { type, x, s, r, h } of course.obstacles) {
     const y = course.height(x, s);
     if (type === "pine") pine(x, s, h);
-    else if (type === "cabin") {
+    else if (type === "flask" || type === "mug") {
+      const tall = type === "flask",
+        c = tall ? 0xe74628 : 0x21335f;
+      mesh(
+        scene,
+        new T.CylinderGeometry(r * 0.87, r, h * 1.3, 18),
+        c,
+        x,
+        y + h * 0.22,
+        -s,
+        1,
+        1,
+        1,
+      );
+      mesh(
+        scene,
+        new T.CylinderGeometry(r * 0.92, r * 0.92, h * 0.16, 18),
+        white,
+        x,
+        y + h * 0.91,
+        -s,
+        1,
+        1,
+        1,
+      );
+      if (tall)
+        mesh(
+          scene,
+          new T.CylinderGeometry(r * 0.61, r * 0.61, h * 0.13, 18),
+          blue,
+          x,
+          y + h,
+          -s,
+          1,
+          1,
+          1,
+        );
+      else
+        mesh(
+          scene,
+          new T.TorusGeometry(0.56, 0.12, 7, 16),
+          c,
+          x + r,
+          y + h * 0.53,
+          -s,
+          1,
+          1,
+          1,
+        );
+    } else if (type === "rock") {
+      staticShape(boulders, 0x64749b, x, y, -s, r, h, r);
+      staticShape(
+        boulders,
+        0xe3f5ff,
+        x,
+        y + 0.32 * h,
+        -s,
+        0.85 * r,
+        0.76 * h,
+        0.85 * r,
+      );
+    } else if (type === "cabin") {
+      for (const side of [-1, 1]) {
+        staticShape(
+          boxes,
+          0x46283a,
+          x,
+          y + h * 0.91,
+          -s + side * r * 0.6,
+          2.47 * r,
+          0.6,
+          r * 1.53,
+          side * 0.49,
+        );
+        staticShape(
+          boxes,
+          white,
+          x,
+          y + h * 0.91 + 0.41,
+          -s + side * r * 0.6,
+          2.51 * r,
+          0.39,
+          r * 1.55,
+          side * 0.49,
+        );
+      }
+      staticShape(boxes, 0x541c2a, x - r * 0.59, y + h, -s, 0.8, 3, 0.8);
+
       staticShape(boxes, 0xa93934, x, y, -s, r * 2, h * 1.65, r * 2);
       staticShape(
         boxes,
@@ -204,6 +323,51 @@ export function makeScene(course) {
     const { kind, x, s, width } = o,
       y = course.height(x, s);
     if (kind === "gate") {
+      const tx = gold(o, gates.indexOf(o));
+      const target = new T.Group();
+      scene.add(target);
+      targets.push(target);
+      target.position.set(tx, course.height(tx, s) + 2, -s + 0.65);
+      const ring = new T.Mesh(
+        new T.TorusGeometry(1.5, 0.137, 8, 48),
+        new T.MeshBasicMaterial({ color: 0xffb316 }),
+      );
+      target.add(ring);
+      for (const sign of [-1, 1]) {
+        mesh(
+          target,
+          cube,
+          0xffbf10,
+          sign * 0.31,
+          0,
+          0,
+          0.72,
+          0.22,
+          0.17,
+        ).rotation.z = -sign * 0.67;
+        staticShape(
+          boxes,
+          blue,
+          x + sign * (width + 0.96),
+          y + 1.45,
+          -s,
+          1.55,
+          3,
+          1,
+        );
+        for (let i = 0; i < 3; i++)
+          staticShape(
+            boxes,
+            white,
+            x + sign * (width + 0.96),
+            y + 0.65 + i * 0.73,
+            -s + 0.53,
+            1.1,
+            0.21,
+            0.04,
+          );
+      }
+
       for (const side of [-1, 1]) {
         staticShape(boxes, blue, x + side * width, y + 1, -s, 0.3, 9, 0.32);
         staticShape(
@@ -259,7 +423,8 @@ export function makeScene(course) {
     }
   }
   batch(trees, cone);
-  mesh(scene, cube, 0x198eb6, 0, -1, -1250, 650, 2, 440);
+  batch(boulders, new T.DodecahedronGeometry(1));
+
   for (let x = -90; x <= 90; x++) {
     const end = course.iceEdge(x);
     staticShape(
@@ -277,60 +442,38 @@ export function makeScene(course) {
   const fruit = Array.from({ length: 14 }, () =>
     mesh(scene, ball, 0xff8024, 0, 0, 0, ...Array(3).fill(PICNIC_FRUIT_RADIUS)),
   );
-  function skier(color) {
-    const root = new T.Group();
-    scene.add(root);
-    const jacket = mesh(root, ball, color, 0, 0.95, 0, 0.47, 0.59, 0.44);
-    mesh(root, ball, blue, 0, 1.63, -0.18, 0.52, 0.51, 0.52);
-    mesh(root, ball, color, 0, 1.83, -0.18, 0.55, 0.44, 0.55);
-    mesh(root, ball, white, 0, 2.28, -0.18, 0.17, 0.17, 0.17);
-    mesh(root, ball, white, 0, 1.18, 0, 0.49, 0.13, 0.46);
-    mesh(root, cube, 0xffdc56, 0.11, 1.16, 0.58, 0.24, 0.12, 0.73).rotation.y =
-      0.3;
-    for (const i of [-1, 1]) {
-      mesh(root, cube, blue, i * 0.225, 0.34, 0, 0.265, 0.55, 0.33).rotation.x =
-        0.32;
-      mesh(root, cube, color, i * 0.235, 0.08, 0.08, 0.228, 0.13, 2.5);
-      mesh(root, cube, blue, i * 0.235, 0.148, 1.12, 0.23, 0.04, 0.19);
-      mesh(
-        root,
-        ball,
-        color,
-        i * 0.5,
-        0.91,
-        0.18,
-        0.17,
-        0.41,
-        0.18,
-      ).rotation.x = -0.83;
-      mesh(root, ball, blue, i * 0.51, 0.68, 0.47, 0.17, 0.18, 0.17);
-      mesh(
-        root,
-        cube,
-        blue,
-        i * 0.51,
-        0.51,
-        0.82,
-        0.043,
-        0.055,
-        1.32,
-      ).rotation.x = 0.36;
-    }
-    const shadow = mesh(scene, ball, 0x7199bc, 0, 0, 0, 0.66, 0.035, 1.34);
-    return { root, jacket, shadow };
-  }
-  const models = [skier(0xff4b29), skier(0x05ceac)];
-  const resize = () => renderer.setSize(innerWidth, innerHeight);
+  const models = [skier(scene, 0xff4321), skier(scene, 0x00d6aa)];
+  const lighting = alpine(
+    scene,
+    models.map((m) => m.root),
+  );
+  const resize = () => {
+    renderer.setPixelRatio(
+      Math.min(
+        devicePixelRatio,
+        1.5,
+        Math.sqrt(2304000 / (innerWidth * innerHeight)),
+      ),
+    );
+    renderer.setSize(innerWidth, innerHeight);
+  };
   resize();
   addEventListener("resize", resize);
-  return (race, title) => {
+  let lastTime = 0;
+  const follow = [0, 0];
+  const draw = (race, title, crown = false) => {
+    const dt = race.time - lastTime;
+    lastTime = race.time;
+
+    targets.forEach((t) => (t.visible = crown));
+    spray(race.time, race.riders);
     update.forEach((f) => f(race.time));
     fruit.forEach((m, i) => {
       const f = race.fruit?.[i];
       m.visible = !!f;
       if (f) m.position.set(f.x, f.y, -f.s);
     });
-    models.forEach(({ root, shadow, jacket }, i) => {
+    models.forEach(({ root, shadow, pose }, i) => {
       const r = race.riders[i];
       root.visible = shadow.visible = !!r;
       if (!r) return;
@@ -341,12 +484,19 @@ export function makeScene(course) {
         r.roll - r.lean * 0.23,
         "YXZ",
       );
-      jacket.rotation.x = -0.22;
+      pose(r.lean, r.air, r.v, r.load);
+      const g = nearest(r.s);
+      lighting.origins[i].set(
+        (g ? g.x : r.x) - 6,
+        course.height(r.x, r.s) + 0.25,
+        g ? -g.s - 10 : -r.s,
+      );
+
       shadow.visible = r.s < course.length;
       shadow.position.set(r.x, course.height(r.x, r.s) + 0.04, -r.s);
-      shadow.rotation.x = Math.atan(
-        course.height(r.x, r.s + 1) - course.height(r.x, r.s),
-      );
+      shadow.rotation.x =
+        -Math.PI / 2 +
+        Math.atan(course.height(r.x, r.s + 1) - course.height(r.x, r.s));
     });
     const width = innerWidth / race.riders.length;
     camera.aspect = width / innerHeight;
@@ -355,15 +505,23 @@ export function makeScene(course) {
     race.riders.forEach((r, i) => {
       const s = Math.min(course.length - 10, r.s),
         grade = (course.height(r.x, s + 9) - course.height(r.x, s)) / 9;
-      const back = title ? 4 : 7;
+      const back = title ? 3.55 : 6.3;
+      const goal = Math.atan(grade);
+      follow[i] =
+        dt <= 0 || dt > 0.3 ? goal : T.MathUtils.damp(follow[i], goal, 5, dt);
+      const slope = Math.tan(follow[i]);
+      const focusY = r.y - Math.min(2, r.air * 0.47);
+      horizon(r.x, r.y, r.s, race.time);
+      lighting.view(r.x, r.y, r.s);
+
       camera.position.set(
         r.x - (title ? 3 : 0),
-        r.y + (title ? 3.55 : 5.5) - grade * back,
+        focusY + (title ? 2.58 : 3.99) - slope * back,
         -r.s + back,
       );
       camera.lookAt(
-        r.x - (title ? 1.4 : 0),
-        r.y + (title ? 1.6 : 3.15) + grade * 4,
+        r.x - (title ? 2.96 : 0),
+        focusY + (title ? 1.79 : 2.46) + slope * 4,
         -r.s - 4,
       );
       renderer.setViewport(i * width, 0, width, innerHeight);
@@ -371,4 +529,6 @@ export function makeScene(course) {
       renderer.render(scene, camera);
     });
   };
+  draw.loading = lighting.loading;
+  return draw;
 }

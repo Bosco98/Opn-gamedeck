@@ -1,3 +1,4 @@
+import { eventState, judge, medal, gold, lift } from "./crown.ts";
 import { createCourse } from "./src/rush/course.js";
 import { createRace, stepRace } from "./src/rush/race.js";
 import { KPH } from "./src/physics.js";
@@ -5,6 +6,9 @@ import { makeScene } from "./scene.js";
 
 const course = createCourse(15),
   draw = makeScene(course);
+const gates = course.sections.filter((g) => g.kind === "gate");
+let crown = false,
+  cards = [];
 const main = document.querySelector("main"),
   hud = document.querySelector("#hud");
 const keys = new Set(),
@@ -44,13 +48,26 @@ function menu(screen, title, description, ...actions) {
   main.querySelector("button").focus();
 }
 function home() {
+  crown = false;
   race = createRace(course, [players[0]]);
   menu(
     "title",
     "Fjordrush",
-    "Race to the water. Green gates give you speed.\nSteer left or right  ·  Tilt up or down  ·  A to jump\nKeyboard jump   ·   P1 Space   /   P2 Enter",
+    "Race to the fjord. Green gates boost speed.\nSteer and tilt with WASD or arrows. Jump with A, Space or P2 Enter.",
     ["solo", "Time trial", () => start(1)],
     ["duo", "Split screen", () => start(2)],
+    ["crown", "Crown Run", choose],
+  );
+}
+function choose() {
+  crown = true;
+  menu(
+    "title",
+    "Crown Run",
+    "Take a gate for 75 points or aim for gold to chain up to 3×.\nLand one jump per sector for extra points. Earn gold at 1,000.",
+    ["single", "Solo", () => start(1)],
+    ["pair", "Two players", () => start(2)],
+    back,
   );
 }
 let audio;
@@ -72,11 +89,13 @@ function start(n) {
       .slice(0, n)
       .map((p, i) => ({ ...p, start: n === 1 ? 0 : (i ? 1 : -1) * 0.18 })),
   );
+  cards = race.riders.map(() => eventState());
   hud.replaceChildren();
   for (const p of race.riders) {
     const el = document.createElement("section");
     el.style.setProperty("--color", p.color);
-    el.innerHTML = "<article></article><aside></aside>";
+    el.innerHTML =
+      "<article></article><output></output><meter max=1050></meter><aside></aside>";
     hud.append(el);
   }
   resume();
@@ -87,10 +106,12 @@ function pause() {
     "pause",
     "Paused",
     [
-      "Jump over red bars with A, P1 Space or P2 Enter.",
+      "Jump over orange bars with A, P1 Space or P2 Enter.",
       "Draft close behind a rival to reduce air resistance.",
       "Link turns and land jumps for style points.",
-      "The fastest time wins.",
+      crown
+        ? "Aim for gold rings. The highest score wins."
+        : "The fastest time wins.",
     ].join("\n"),
     ["resume", "Resume", resume],
     ["retry", "Restart", () => start(count)],
@@ -98,16 +119,34 @@ function pause() {
   );
 }
 function results() {
-  const sorted = [...race.riders].sort((a, b) => a.finish - b.finish);
+  const points = (r) => cards[r.id - 1].score;
+  const sorted = [...race.riders].sort(
+    (a, b) => (crown ? points(b) - points(a) : 0) || a.finish - b.finish,
+  );
   const lines = sorted.map(
     (r) =>
       r.name +
       "   " +
-      (r.finish / 1000).toFixed(3) +
+      (r.finish / 1000).toFixed(2) +
       " s    ·    " +
-      r.stats.style +
-      " style points",
+      (crown
+        ? points(r) + " pts  /  " + medal(points(r))
+        : r.stats.style + " style"),
   );
+  if (count === 1) {
+    const key = "fjordrush.v2." + (crown ? "crown" : "time");
+    const value = crown ? points(sorted[0]) : sorted[0].finish;
+    try {
+      const old = localStorage.getItem(key);
+      if (old === null || (crown ? value > +old : value < +old)) {
+        localStorage.setItem(key, String(value));
+        lines.push(old === null ? "First run recorded" : "Personal best");
+      } else
+        lines.push(
+          "Best  " + (crown ? old + " pts" : (+old / 1000).toFixed(2) + " s"),
+        );
+    } catch {}
+  }
   menu(
     "results",
     count === 1 ? "Finish" : sorted[0].name + " wins",
@@ -158,7 +197,11 @@ function tick() {
     });
   }
   jumps.clear();
+  const before = race.riders.map((r) => r.hopTick);
   stepRace(race, commands);
+  race.riders.forEach((r, i) => lift(r, before[i]));
+  if (crown)
+    race.riders.forEach((p, i) => judge(cards[i], p, gates, race.time));
   if (race.riders.every((r) => r.finish !== null)) results();
 }
 // One filtered noise burst per event. Audio may be blocked until local input.
@@ -206,6 +249,43 @@ function showHud(r, i) {
     "</strong> km/h &nbsp; · &nbsp; " +
     r.stats.style +
     " style";
+  const c = cards[i];
+  const g = course.sections.find((o) => o.s > r.s);
+  const distance = g ? Math.ceil(g.s - r.s) : 0;
+  const cueLabel = !g
+    ? "To water"
+    : g.kind === "gate"
+      ? "Boost gate"
+      : g.kind === "buoys"
+        ? "Moving poles"
+        : "Jump or dodge";
+  const target =
+    g && crown && g.kind === "gate" ? gold(g, gates.indexOf(g)) : g?.x;
+  const dir =
+    g && Math.abs(target - r.x) > 1.55 ? (target < r.x ? "← " : "→ ") : "";
+  const label = el.querySelector("output");
+  label.textContent =
+    r.finish !== null
+      ? ""
+      : g && g.kind === "spinner" && distance < r.v * 0.67
+        ? "Jump now"
+        : (g?.kind === "gate" ? dir : "") +
+          (crown && g?.kind === "gate" ? "Gold ring" : cueLabel) +
+          "  " +
+          (
+            (g ? distance : Math.max(0, course.length - r.s)) / Math.max(1, r.v)
+          ).toFixed(1) +
+          " s";
+  label.classList.toggle("warning", !!g && g.kind !== "gate" && distance < 50);
+  el.querySelector("meter").value = r.s;
+  if (crown)
+    el.firstChild.innerHTML =
+      r.name +
+      "  /  " +
+      c.crowns +
+      " of 5<br><strong>" +
+      c.score +
+      "</strong> pts";
   const effect =
     r.finish !== null
       ? ""
@@ -224,16 +304,23 @@ function showHud(r, i) {
       : r.fall
         ? "WIPEOUT"
         : r.event?.kind === "gate"
-          ? "BOOST"
-          : r.grind
-            ? "RAIL"
-            : r.draft
-              ? "DRAFT"
-              : "";
+          ? crown && c.until > race.time
+            ? c.notice
+            : "BOOST"
+          : crown && c.until > race.time
+            ? c.notice
+            : r.grind
+              ? "RAIL"
+              : r.draft
+                ? "DRAFT"
+                : "";
 }
 let last = performance.now(),
   dirty = true;
 home();
+draw.loading
+  .then(() => (dirty = true))
+  .catch((error) => console.warn("Using fallback daylight", error));
 addEventListener("resize", () => {
   dirty = true;
 });
@@ -247,7 +334,7 @@ function frame(t) {
     race.riders.forEach(showHud);
   }
   last = t;
-  if (state === "play" || dirty) draw(race, state === "title");
+  if (state === "play" || dirty) draw(race, state === "title", crown);
   dirty = false;
   requestAnimationFrame(frame);
 }

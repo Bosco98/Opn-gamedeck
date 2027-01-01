@@ -7,7 +7,7 @@ Each new title has an independent game page with a separate Classic input bridge
 | Library entry | Changes |
 | --- | --- |
 | Splotch | Pinned MIT TypeScript for combat, elements, stages, menus and opponents. Original robot pilots, lettering, illustrations and effects. Use Select then a face button to load an element. In Same Screen, each extra phone selects Join / Ready twice. |
-| Fjordrush | Lommehopp course and race simulation for a local time trial or two riders. Uses one course, a new renderer, original effects and simplified crash response. No accounts, network play or leaderboard submissions. |
+| Fjordrush | Lommehopp course and race simulation for Time Trial and Crown Run, with solo and split screen. Uses one course, a new renderer, original effects and simplified crash response. No accounts, network play or leaderboard submissions. |
 | Aurelia | Original island and progression. Replaced soundtrack and audio layer with local effects. Select opens the map. X and Y turn the camera. |
 | G-Force X | Original ships, courses and race simulation. Uses procedural lettering, system fonts and CC0 field recordings. Removed online racing from the menu and disabled pack loading. Phone controls cover steering, pitch, acceleration, boost, braking and spin. Double-tap a slide button for a side attack. |
 | Circuit Series | Rolling Start code with OpenDeck cars, dusk lighting, road repairs, tire marks, dust, course signs and synthesized engines. No upstream recordings. Use the local split screen option for a second driver. |

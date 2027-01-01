@@ -21,7 +21,7 @@ def build(out):
     shutil.copy(here / "NOTICE.txt", dest)
     license_text = (deps / "three/LICENSE").read_text()
     with ZipFile(dest / "source.zip", "w", ZIP_DEFLATED) as archive:
-        for p in [*here.glob("*.*"), *here.glob("src/**/*.js")]:
+        for p in [*here.glob("*.*"), *here.glob("src/**/*.js"), *here.glob("art/*")]:
             archive.write(p, p.relative_to(here))
         archive.writestr("THREE-LICENSE.txt", license_text)
         archive.writestr(
@@ -36,5 +36,5 @@ def build(out):
 OpenDeck added original visuals, controls, local menus and simplified tumble physics.
 No upstream media or network service is included.</p>
 <a href="./source.zip">Download source</a> · <a href="./NOTICE.txt">Original notices</a>
-<pre>{html.escape(license_text)}\n{html.escape((here / "NOTICE.txt").read_text())}</pre></html>"""
+<p>Sky by Poly Haven (Belfast Sunset Pure Sky, CC0). Rendering tools by Margin Systems. Anton by the Anton Project Authors.</p><pre>{html.escape((here / "KIT-LICENSE.txt").read_text())}\n{html.escape((here / "anton.txt").read_text())}\n{html.escape(license_text)}\n{html.escape((here / "NOTICE.txt").read_text())}</pre></html>"""
     )

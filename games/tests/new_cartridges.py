@@ -65,8 +65,15 @@ def check(browser, game):
             tap("PLAY")
             phone.get_by_role("button", name="VERSUS FIGHT BOTS").tap()
             phone.locator(".game-options button").first.filter(has_text="FIGHT").tap()
+        elif game == "fjordrush":
+            tap("Time trial")
+            frame.wait_for_function('deckScreen()==="play"')
+            tap("Menu")
+            tap("Main menu")
+            tap("Crown Run")
+            tap("Solo")
         else:
-            tap("Time trial" if game == "fjordrush" else "Solo")
+            tap("Solo")
         frame.wait_for_function('deckScreen()==="play"')
         phone.locator(".game-options").wait_for(state="hidden")
         if environ.get("SNAP"):

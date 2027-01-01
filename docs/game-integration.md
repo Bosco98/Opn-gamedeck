@@ -36,7 +36,7 @@ npm --prefix games run game:check -- --built
 npm --prefix console run build
 ```
 
-The catalog check verifies local covers, routes and manifest consistency. The built check also requires the generated entry pages. The type check covers Cloud Passage. The full games build fetches pinned external ports. With the console running on port 5174, run `python3 games/tests/new_cartridges.py sky-run` for the starter phone flow. Update the test if you change its menu labels.
+The catalog check verifies local covers, routes and manifest consistency. The built check also requires the generated entry pages. The type check covers Cloud Passage and Fjordrush. The full games build fetches pinned external ports. With the console running on port 5174, run `python3 games/tests/new_cartridges.py sky-run` for the starter phone flow. Update the test if you change its menu labels.
 
 ## Build and verify
 
