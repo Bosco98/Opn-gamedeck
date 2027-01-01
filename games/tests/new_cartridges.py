@@ -68,6 +68,8 @@ def check(browser, game):
         elif game == "fjordrush":
             tap("Last Light")
             frame.wait_for_function('deckScreen()==="play"')
+            frame.locator("#speed").wait_for()
+            assert not frame.locator("nav button:visible, #pause:visible, #keys:visible").count()
             tap("Menu")
             tap("Restart")
             frame.wait_for_function('deckScreen()==="play"')
