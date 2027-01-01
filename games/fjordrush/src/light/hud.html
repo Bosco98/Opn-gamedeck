@@ -87,11 +87,16 @@
     border-radius: 8px;
     padding: 13px 17px;
   }
+  :host(:not([standalone])) #keys,
+  #pause,
   nav {
     display: none;
   }
-  @media (pointer: coarse), (max-width: 750px) {
-    nav {
+  @media (pointer: coarse) {
+    :host([standalone]) #pause {
+      display: block;
+    }
+    :host([standalone]) nav {
       display: flex;
       position: absolute;
       bottom: 4%;
@@ -103,8 +108,12 @@
       padding: 17px 3px;
       flex: 1;
     }
-    footer {
+    :host([standalone]) footer {
       bottom: 13%;
+    }
+  }
+  @media (pointer: coarse), (max-width: 750px) {
+    footer {
       font-size: 11px;
     }
     #speed {

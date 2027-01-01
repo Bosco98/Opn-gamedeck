@@ -11,6 +11,7 @@ renderer.shadowMap.enabled = true
 renderer.shadowMap.type = T.PCFShadowMap
 import markup from './hud.html?raw'
 const host = document.createElement('div')
+host.toggleAttribute('standalone', window.self === window.top)
 const ui = host.attachShadow({ mode: 'open' })
 ui.innerHTML = markup
 ui.prepend(renderer.domElement)
