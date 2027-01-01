@@ -289,9 +289,15 @@ export function rushBike(index = 0) {
     const fly = p.style === "Superman" ? reach : 0;
     const table = p.style === "Tabletop" ? reach : 0;
     fork.rotation.y = -p.turn * 0.19 + 0.29 * table;
-    const tuck = Math.min(1, p.air * 3 + p.landing * 4 + p.crash * 3);
+    const preload = !p.air && p.ramp ? p.load : 0;
+    const tuck = Math.min(
+      1,
+      preload * 0.84 + p.air * 3 + p.landing * 4 + p.crash * 3,
+    );
     const compression =
-      0.051 * Math.min(1, p.landing * 5) + 0.008 * (p.brake ? 1 : 0);
+      0.035 * preload +
+      0.051 * Math.min(1, p.landing * 5) +
+      0.008 * (p.brake ? 1 : 0);
     // Tip the bike around the saddle while keeping contact points in
     // the same space as the rider's IK targets.
     frame.rotation.set(

@@ -9,7 +9,7 @@ export const disciplines = {
   },
   downhill: {
     name: "Downhill",
-    rule: "Race to the finish. Ride the blue arrows for speed. Hold jump on a ramp to reach the gold rings.",
+    rule: "Race to the finish. Ride the blue arrows for speed. Hold jump and release at the cue for extra height.",
   },
   style: {
     name: "Slopestyle",
@@ -101,6 +101,9 @@ export function rider(i, mode = "downhill") {
     ttl: 0,
     queue: 0,
     hop: 0,
+    poseQueue: 0,
+    popReady: false,
+    pop: false,
     load: 0,
     chainTime: 0,
     extension: 0,
@@ -159,8 +162,9 @@ export function rival(p, level) {
     power: [0.65, 0.87, 0.97][level],
   };
 }
-function launch(p, speed) {
-  p.shortHop = speed === 4.4;
+function launch(p, speed, shortHop = false) {
+  p.shortHop = shortHop;
+  p.popReady = p.pop = false;
   p.air = 0.001;
   p.load = 0;
   p.pending = 0;
@@ -169,24 +173,57 @@ function launch(p, speed) {
   p.ramp = null;
   p.hop = 0;
 }
+function launchRamp(p) {
+  const perfect = p.pop;
+  const lift = perfect ? 3.55 : max(3 * p.load, p.hop ? 1.7 : 0);
+  launch(p, 3.5 + 0.15 * p.v + lift);
+  if (perfect) {
+    p.pending = 100;
+    p.moves.push("Pop");
+    say(p, "Perfect pop");
+  }
+}
+// A straight hop only becomes a preload if it would intersect the deck.
+// The on-screen prompt must use the same bounds as the input handler.
+export function inLaunchZone(p, j = p.line.jumps[p.next]) {
+  return (
+    !!j &&
+    !p.air &&
+    p.v > 3 &&
+    Math.abs(p.x - j.x) <= j.w / 2 &&
+    j.s - j.len - p.s <= max(2, p.v * 0.65)
+  );
+}
 export function ride(p, input, dt, time) {
   if (p.finish) return;
   const { jumps, pads, obstacles } = p.line;
   const prev = p.s;
   if (!p.air && (p.chainTime -= dt) <= 0) p.chain = 0;
-  const styleTap = p.air && input.press.b;
   p.gas = input.a || input.y < -0.25;
   const braking = input.yBtn || input.y > 0.4;
   if (input.press.y || (braking && !p.brake)) bankScore(p);
   p.brake = braking;
-  for (const key of ["landing", "crash", "boost", "ttl", "queue", "hop"])
+  for (const key of [
+    "landing",
+    "crash",
+    "boost",
+    "ttl",
+    "queue",
+    "hop",
+    "poseQueue",
+  ])
     p[key] = max(0, p[key] - dt);
   p.turn += (input.x - p.turn) * (1 - exp(-(p.air ? 5 : 12) * dt));
   if (input.press.x) {
     p.queue = 0.45;
     p.direction = Math.sign(input.x) * (abs(input.x) > 0.3);
   }
-  if (input.press.b && !p.air && p.v > 3) p.hop = 0.23;
+  if (input.press.b) {
+    if (p.air) p.poseQueue = 0.18;
+    else if (p.v > 3) p.hop = 0.23;
+  }
+  if (p.popReady && !input.b) p.pop = true;
+  p.popReady = false;
   if (!p.air && input.b) p.load = min(1, p.load + dt * 2.5);
   else if (!p.hop) p.load = max(0, p.load - dt * 3);
   if (!p.air) {
@@ -203,28 +240,35 @@ export function ride(p, input, dt, time) {
             (abs(p.x) > 4.6 ? 3 : 0)),
     );
   }
+  const prevX = p.x;
   p.s += p.v * dt;
   p.x = max(
     -4.85,
     min(4.85, p.x + p.turn * min(p.v * 0.62, p.air ? 3.6 : 8.5) * dt),
   );
   const j = jumps[p.next];
+  // The deck is a landing surface even when we enter partway up a ramp.
+  // Slide along raised sides instead of snapping up onto the deck.
+  if (
+    j &&
+    abs(prevX - j.x) > j.w / 2 &&
+    abs(p.x - j.x) <= j.w / 2 &&
+    lip(j, p.s) > p.h + 0.22
+  )
+    p.x = prevX;
+  const onDeck = j && p.s >= j.s - j.len && abs(p.x - j.x) <= j.w / 2;
+  const floor = onDeck ? lip(j, p.s) : 0;
   if (!p.air) {
-    if (
-      j &&
-      prev <= j.s - j.len + 0.4 &&
-      p.s >= j.s - j.len &&
-      abs(p.x - j.x) < j.w / 2
-    )
+    if (onDeck) {
       p.ramp = j;
-    if (p.ramp) {
-      p.h = lip(j, p.s);
-      if (abs(p.x - j.x) > j.w / 2) launch(p, 1.5);
-      else if (p.s >= j.s)
-        launch(p, 3.5 + 0.15 * p.v + max(3 * p.load, p.hop ? 1.7 : 0));
-    } else if (p.hop && (!j || j.s - p.s > j.len + 2)) launch(p, 4.4);
+      p.h = floor;
+      p.popReady =
+        !!input.b && !p.pop && p.load >= 0.25 && j.s - p.s <= p.v * 0.2;
+      if (p.queue) p.queue = 0.45;
+      if (p.s >= j.s) launchRamp(p);
+    } else if (p.ramp) launch(p, 1.5);
+    else if (p.hop && !inLaunchZone(p, j)) launch(p, 4.4, true);
   }
-  if (j && p.s >= j.s) p.next++;
   if (p.air) {
     p.air += dt;
     p.vy -= 15 * dt;
@@ -241,7 +285,8 @@ export function ride(p, input, dt, time) {
       p.moves.push("Ring");
     }
     const remaining = (p.vy + Math.sqrt(max(0, p.vy ** 2 + 30 * p.h))) / 15;
-    if (styleTap && !p.style && remaining > 0.49) {
+    if (p.poseQueue && !p.style && remaining > 0.49) {
+      p.poseQueue = 0;
       p.style = ["Spread", "Superman", "Tabletop"][p.stunts++ % 3];
       p.stretch = 0;
     }
@@ -282,8 +327,9 @@ export function ride(p, input, dt, time) {
         p.roll = p.spin = p.yaw = 0;
       }
     }
-    if (p.h <= 0) {
-      p.h = p.vy = p.air = 0;
+    if (p.h <= floor) {
+      p.h = floor;
+      p.vy = p.air = 0;
       p.landing = 0.25;
       if (p.trick || p.pending) {
         if (p.trick) bump(p);
@@ -300,12 +346,17 @@ export function ride(p, input, dt, time) {
           say(p, p.moves.join(" + ") + "  +" + pts);
         }
       }
-      p.pending = p.queue = 0;
+      p.pending = p.queue = p.poseQueue = 0;
       p.trick = p.style = null;
       p.extension = 0;
       p.roll = p.spin = p.yaw = 0;
+      if (onDeck) {
+        p.ramp = j;
+        if (p.s >= j.s) launchRamp(p);
+      }
     }
   }
+  if (j && p.s >= j.s) p.next++;
   for (const pad of pads)
     if (prev < pad.s && p.s >= pad.s && abs(p.x - pad.x) < 1.1 && p.h < 0.16) {
       p.boost = 1.05;

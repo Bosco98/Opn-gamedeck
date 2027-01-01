@@ -87,21 +87,63 @@ body[data-title="timber"] {
     font-size: 4vmin;
     color: #ffed98;
   }
-  meter {
+  .race-strip {
     position: absolute;
-    bottom: 3%;
+    bottom: 4%;
     left: 4%;
     width: 92%;
-    height: 2vmin;
+    height: 0.7vmin;
+    background: linear-gradient(
+      90deg,
+      var(--accent) var(--mine),
+      #12242adf var(--mine)
+    );
+    box-shadow: 0 0 0 1px #0c171a70;
   }
-  meter::-webkit-meter-bar {
-    background: #15232ed9;
-    border: none;
+  .race-strip i,
+  .race-strip em {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    top: 50%;
+    background: white;
+    width: 2px;
+    height: 0.9vmin;
   }
-  meter::-webkit-meter-optimum-value {
+  .race-strip em {
+    width: 1.6vmin;
+    height: 1.6vmin;
+    border: 1px solid white;
+    border-radius: 100%;
+    box-shadow: 0 1px 3px #0009;
+    top: 15%;
+    left: var(--mine);
     background: var(--accent);
+    z-index: 1;
   }
-
+  .race-strip em:last-child {
+    top: 125%;
+    left: var(--other);
+    background: #53f3dc;
+    z-index: 0;
+  }
+  article + article .race-strip em:last-child {
+    background: #ffbc3c;
+  }
+  .pace.sprinting {
+    color: #7bffea;
+  }
+  .call.landed {
+    color: #fff7cd;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      #071f2ed9 26%,
+      #071f2ed9 74%,
+      transparent
+    );
+    font-size: 3.3vmin;
+    padding: 0.22em;
+  }
   article + article {
     border-left: 2px solid white;
     --accent: #57ebda;
@@ -161,4 +203,43 @@ body[data-title="timber"][data-split="true"] {
   .combo {
     top: 15%;
   }
+}
+body[data-title="timber"] article .call.loading {
+  width: max-content;
+  left: 50%;
+  transform: translateX(-50%) skew(-6deg);
+  padding: 0.18em 0.82em 0.28em;
+  background: #0a252de8;
+  border-radius: 0.15em;
+  color: white;
+  font-size: 3.3vmin;
+  top: 20%;
+  text-shadow: none;
+}
+body[data-title="timber"] .loading::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 0.13em;
+  width: var(--charge);
+  background: var(--accent);
+}
+body[data-title="timber"] article .call.ready {
+  background: var(--accent);
+  color: #102735;
+}
+body[data-title="timber"] article .ready::after {
+  background: white;
+}
+body[data-title="timber"] .line-guide:not(:empty) {
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 17%;
+  white-space: nowrap;
+  background: #0a252de8;
+  border-bottom: 0.14em solid var(--accent);
+  padding: 0.18em 0.7em;
+  color: white;
+  font-size: 3vmin;
 }

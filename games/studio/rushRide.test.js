@@ -9,6 +9,7 @@ import {
   length,
   reward,
   bank,
+  lip,
 } from "./rushRide.js";
 
 const dt = 1 / 120;
@@ -146,5 +147,75 @@ test("a rider who lines up and loads ramps can beat Club on either trail", () =>
       assert.ok(lanes[i].finish < cpu.finish);
       assert.ok(lanes[i].score > cpu.score);
     }
+  }
+});
+test("early preload stays grounded and a timed release beats assisted hold", () => {
+  const launches = ["hold", "release", "early"].map((mode) => {
+    const p = Object.assign(rider(0), { s: 29, v: 20 });
+    let held = true;
+    for (let i = 0; i < 160 && !p.air; i++) {
+      if (mode === "release" && p.popReady) held = false;
+      if (mode === "early" && p.ramp) held = false;
+      ride(p, { x: 0, a: true, b: held, press: { b: !i } }, dt, i * dt);
+    }
+    assert.ok(p.air && p.s >= 48);
+    assert.equal(p.pending, mode === "release" ? 100 : 0);
+    assert.equal(p.pop, false);
+    return p.vy;
+  });
+  assert.ok(launches[1] > launches[0] && launches[0] > launches[2]);
+});
+test("a descending hop meets the ramp deck and rides to the lip", () => {
+  const p = Object.assign(rider(0), { s: 25, v: 20 });
+  const j = p.line.jumps[0];
+  let touched = false;
+  race(
+    p,
+    (p, i) => {
+      if (p.s < j.s) assert.ok(p.h >= lip(j, p.s));
+      if (p.ramp) touched = true;
+      return { a: true, press: { b: !i } };
+    },
+    1.25,
+  );
+  assert.ok(touched && p.air && !p.shortHop);
+});
+test("flip direction survives the ramp and an early pose tap chains once", () => {
+  const p = Object.assign(rider(0), { s: 39, v: 15 });
+  let queued = false;
+  race(
+    p,
+    (p, i) => {
+      const tap = !queued && p.style && p.stretch > 0.36;
+      if (tap) queued = true;
+      return {
+        x: i === 1 ? -1 : 0,
+        a: true,
+        b: !p.air,
+        press: { x: i === 1, b: tap || (p.air > 0 && !p.stunts) },
+      };
+    },
+    2.25,
+  );
+  assert.ok(queued);
+  assert.deepEqual(
+    p.moves.filter((m) => m !== "Ring"),
+    ["Spread", "Front flip", "Superman"],
+  );
+  assert.equal(p.poseQueue, 0);
+});
+test("steering against a raised ramp side cannot teleport a rider onto it", () => {
+  const p = Object.assign(rider(0), { s: 46, x: 2.91, turn: -1, v: 20 });
+  race(p, () => ({ x: -1 }), 0.15);
+  assert.ok(p.s > 48 && p.x < 2.9);
+  assert.equal(p.h, 0);
+});
+test("jump taps beside a ramp still hop on both trails", () => {
+  for (const lane of [0, 1]) {
+    const p = Object.assign(rider(lane), { s: 105, next: 1, v: 25 });
+    ride(p, { x: 0, press: { b: true }, b: true }, dt, 5);
+    assert.ok(p.air > 0 && p.shortHop);
+    race(p, () => ({}), 0.7);
+    assert.ok(p.s > 119 && !p.air && !p.ramp);
   }
 });

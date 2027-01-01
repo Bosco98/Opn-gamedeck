@@ -86,39 +86,49 @@ function sunbeams() {
     pos.setX(i, pos.getX(i) + 1.35 * pos.getY(i));
   return new T.InstancedMesh(plane, mat, 7);
 }
-function tuft(rand, bloom) {
+function tuft(rand, broad) {
   const p = [],
     c = [];
-  for (let j = 0; j < 11; j++) {
-    const x = rand() - 0.5,
-      z = rand() - 0.5,
-      h = 0.3 + rand() * 0.65;
-    p.push(x - 0.072, 0, z, x + 0.072, 0, z, x * 1.6, h, z * 1.6);
-    c.push(0.24, 0.34, 0.11, 0.24, 0.34, 0.11, 1, 1, 0.66);
-    if (bloom && j < 5) {
-      const u = x * 1.6,
-        v = z * 1.6;
-      p.push(
-        u - 0.12,
-        h,
-        v,
-        u,
-        h + 0.165,
-        v,
-        u + 0.12,
-        h,
-        v,
-        u,
-        h,
-        v - 0.12,
-        u,
-        h + 0.165,
-        v,
-        u,
-        h,
-        v + 0.12,
+  // Clumps fan out from a shaded root. Broad leaves fold over at the
+  // shoulder, thinner blades catch the light along a single edge.
+  for (let j = 0; j < (broad ? 12 : 14); j++) {
+    const angle = j * 2.4 + rand() * 0.42,
+      dx = Math.sin(angle),
+      dz = Math.cos(angle),
+      r = 0.09 + rand() * 0.36,
+      h = 1.24 - r - rand() * 0.33,
+      w = broad ? 0.145 : 0.046,
+      x = r * dx,
+      z = r * dz,
+      tip = [x * 2.1, h, z * 2.1],
+      base = [x * 0.62, 0, z * 0.62];
+    if (broad) {
+      const left = [x * 1.4 - dz * w, h * 0.82, z * 1.4 + dx * w],
+        right = [x * 1.4 + dz * w, h * 0.82, z * 1.4 - dx * w];
+      p.push(...base, ...left, ...right, ...left, ...tip, ...right);
+      c.push(
+        0.05,
+        0.09,
+        0.05,
+        0.48,
+        0.63,
+        0.38,
+        0.25,
+        0.4,
+        0.23,
+        0.48,
+        0.63,
+        0.38,
+        1.24,
+        1.08,
+        0.59,
+        0.25,
+        0.4,
+        0.23,
       );
-      for (let i = 0; i < 6; i++) c.push(2, 1.32, 0.13);
+    } else {
+      p.push(x - dz * w, 0, z + dx * w, x + dz * w, 0, z - dx * w, ...tip);
+      c.push(0.09, 0.15, 0.08, 0.16, 0.22, 0.12, 1.32, 1.15, 0.82);
     }
   }
   return geometry(p, c);
@@ -129,9 +139,9 @@ export function rushLandscape(scene, { cx, cy, width, length }) {
   const rand = () =>
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   scene.background = new T.Color(0x8ac8de);
-  scene.fog = new T.FogExp2(0xb3c9d7, 0.0084);
-  scene.add(new T.HemisphereLight(0xe8f7ff, 0xa79b87, 1.48));
-  const sun = new T.DirectionalLight(0xffebc3, 2.94);
+  scene.fog = new T.FogExp2(0xb3c9d7, 0.0074);
+  scene.add(new T.HemisphereLight(0xdbeaff, 0x978773, 1.21));
+  const sun = new T.DirectionalLight(0xffebc8, 3.34);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, {
     near: 1,
@@ -166,13 +176,24 @@ export function rushLandscape(scene, { cx, cy, width, length }) {
   const forest = spruce(3),
     canopy = spruce(2),
     grass = tuft(rand, false),
-    flower = tuft(rand, true);
+    brush = tuft(rand, true);
   const pineMat = new T.MeshBasicMaterial({
     map: needles,
     side: T.DoubleSide,
     vertexColors: true,
-    alphaTest: 0.36,
+    alphaTest: 0.43,
   });
+  // Light the branch tips on the sunward side in world space. Card normals
+  // would light entire sheets and show the intersections between whorls.
+  pineMat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <color_vertex>",
+      `#include <color_vertex>
+       vec3 branch = mat3(instanceMatrix) * vec3(position.x, 0., position.z);
+       float facing = dot(normalize(branch), vec3(.91, 0., -.414));
+       vColor.rgb *= mix(vec3(.22,.31,.44),vec3(1.93,1.61,1.04),.5+.5*facing);`,
+    );
+  };
   const rays = sunbeams();
   scene.add(rays);
   const granite = new T.DodecahedronGeometry(1, 0);
@@ -235,7 +256,7 @@ export function rushLandscape(scene, { cx, cy, width, length }) {
       grove = [],
       rocks = [],
       tufts = [],
-      flowers = [];
+      shrubs = [];
     for (const side of [-1, 1]) {
       for (let s = start; s <= start + 48; s++) {
         for (let k = 0; k < offsets.length; k++) {
@@ -244,9 +265,9 @@ export function rushLandscape(scene, { cx, cy, width, length }) {
           const i = p.length / 3;
           p.push(x, height(s, Math.max(0, d), side), -s);
           uvs.push(x * 0.23, s * 0.23);
-          const tint = new T.Color(0x2d5229).lerp(
-            new T.Color(0x84943c),
-            0.48 + 0.23 * Math.sin(0.13 * s + d * 0.48) + 0.26 * rand(),
+          const tint = new T.Color(0x18372a).lerp(
+            new T.Color(0x87913b),
+            0.36 + 0.27 * Math.sin(0.31 * s + d * 0.87) + 0.31 * rand(),
           );
           if (k < 4) tint.lerp(new T.Color(0xb48750), 1 - k / 4);
           if (d > 10)
@@ -278,14 +299,22 @@ export function rushLandscape(scene, { cx, cy, width, length }) {
         )
           return;
         obj.updateMatrix();
+        if (dest === trees || dest === grove) {
+          // Slight wind lean and occasional crooked trunks.
+          obj.matrix.elements[4] += h * 0.047 * Math.sin(s * 37);
+          obj.matrix.elements[6] += h * 0.031 * Math.cos(d * 13);
+        }
         dest.push([obj.matrix.clone(), new T.Color(color)]);
       }
       for (let j = 0; j < 84; j++) {
         const s = start + 48 * rand(),
           d = 2.6 + rand() ** 1.35 * 52,
-          h = 4 + 16 * rand();
+          h =
+            4 +
+            (13 + 6 * Math.sin(s / 11 + side)) * rand() +
+            (j % 11 === 0 ? 6 : 0);
         if (d < 17 && Math.sin(s / 16 + side * 2.1) > 0.24) continue;
-        const w = Math.min(d * 5, h * (0.68 + 0.57 * rand()));
+        const w = Math.min(d * 5, h * (0.54 + 0.73 * rand()));
         scatter(
           d > 21 ? grove : trees,
           s,
@@ -293,7 +322,7 @@ export function rushLandscape(scene, { cx, cy, width, length }) {
           w,
           h,
           w,
-          [0xdef7ee, 0xd4e7d6, 0xffecba, 0xc2e0f3][j % 4],
+          [0xacc2cc, 0xc6dbbc, 0xffebb1, 0x8ca7ac][j % 4],
         );
       }
       for (let j = 0; j < 86; j++) {
@@ -311,21 +340,28 @@ export function rushLandscape(scene, { cx, cy, width, length }) {
           -0.24 * r,
         );
       }
-      for (let j = 0; j < 330; j++) {
+      // Group plants by species and shelter, leaving bare soil between patches.
+      for (let j = 0; j < 66; j++) {
         const s = start + rand() * 48,
-          d = 0.28 + rand() ** 2 * 7,
-          h = 0.19 + 0.61 * rand();
-        const bloom = rand() < 0.2;
-        scatter(
-          bloom ? flowers : tufts,
-          s,
-          d,
-          h,
-          h,
-          h,
-          bloom ? 0xefef91 : [0x97b22e, 0xc3bf44, 0x659b20][j % 3],
-          -0.105,
-        );
+          d = 0.39 + rand() ** 2 * 5.4,
+          shrub = j % 5 === 0,
+          h = shrub ? 0.59 + rand() * 0.49 : 0.22 + rand() * 0.39,
+          color = shrub
+            ? [0x699634, 0x478452, 0x92ad35][j % 3]
+            : [0xa4ae48, 0xcebc66, 0x668532, 0x899c39][j % 4];
+        for (let k = 0; k < 5; k++) {
+          const size = h * (1 - k * 0.11);
+          scatter(
+            shrub ? shrubs : tufts,
+            s + (rand() - 0.5) * 1.9,
+            Math.max(0.24, d + rand() - 0.5),
+            size * 1.35,
+            size,
+            size * 1.35,
+            color,
+            -0.067,
+          );
+        }
       }
     }
     // The island between the two trails widens and narrows with each bend.
@@ -342,21 +378,39 @@ export function rushLandscape(scene, { cx, cy, width, length }) {
       }
       if (s >= start + 48) continue;
       for (let j = 0; j < 10; j++) {
-        const h = rand() * 0.56 + 0.23;
+        const h = rand() * 0.51 + 0.27,
+          t = (rand() - 0.5) * 1.82,
+          along = s + rand();
         stamp.position.set(
-          cx(s) + extent * (rand() - 0.5) * 1.8,
-          cy(s) + 0.12,
-          -s - rand(),
+          cx(along) + extent * t,
+          cy(along) + 0.34 - 0.54 * t * t,
+          -along,
         );
-        stamp.scale.setScalar(h);
+        stamp.rotation.y = j * 2.4;
+        stamp.scale.set(h * 1.5, h, h * 1.5);
         stamp.updateMatrix();
-        tufts.push([stamp.matrix.clone(), new T.Color(0xa7b746)]);
+        const shrub = j === 0 || (s % 5 === 0 && j < 4);
+        (shrub ? shrubs : tufts).push([
+          stamp.matrix.clone(),
+          new T.Color(shrub ? 0x60912e : j % 2 ? 0xbcb250 : 0x7b9e37),
+        ]);
       }
       if (s > 26 && s % 8 === 0 && rand() > 0.32) {
         stamp.position.set(cx(s), cy(s) + 0.25, -s);
         stamp.scale.set(4 + rand() * 2, 6 + rand() * 10, 4);
         stamp.updateMatrix();
         trees.push([stamp.matrix.clone(), new T.Color(0xe7efca)]);
+      }
+    }
+    // Frame the start from outside each lane. The lower branches cast
+    // broken shadows across the boards before the first gate.
+    if (start === 0) {
+      for (const x of [0, split(3) + width + 3.1]) {
+        stamp.position.set(cx(3) + x, x ? height(3, 3.1, 1) : cy(3), -3);
+        stamp.rotation.y = x * 0.5;
+        stamp.scale.set(12, 14, 11);
+        stamp.updateMatrix();
+        trees.push([stamp.matrix.clone(), new T.Color(0xc4d6be)]);
       }
     }
     const slope = new T.Mesh(geometry(p, c, idx, uvs), earth);
@@ -377,8 +431,8 @@ export function rushLandscape(scene, { cx, cy, width, length }) {
     batch(canopy, pineMat, grove, false);
     const stones = batch(granite, rock, rocks, true);
     const herbs = batch(grass, lit, tufts, false);
-    const blooms = batch(flower, lit, flowers, false);
-    chunks.push({ g, start, pines, herbs, blooms, stones });
+    const bushes = batch(brush, lit, shrubs, false);
+    chunks.push({ g, start, pines, herbs, bushes, stones });
   }
   const light = new T.Vector3(39, 39, -18);
   function update(s) {
@@ -396,11 +450,11 @@ export function rushLandscape(scene, { cx, cy, width, length }) {
     rays.frustumCulled = false;
     sun.target.position.set(cx(s + 10), cy(s + 10), -s - 10);
     sun.position.copy(sun.target.position).add(light);
-    for (const { g, start, pines, herbs, blooms, stones } of chunks) {
+    for (const { g, start, pines, herbs, bushes, stones } of chunks) {
       g.visible = start < s + 242 && start + 48 > s - 32;
       stones.visible = start < s + 133;
       pines.geometry = start < s + 78 ? forest : canopy;
-      herbs.visible = blooms.visible = start < s + 65;
+      herbs.visible = bushes.visible = start < s + 65;
     }
   }
   update(0);
