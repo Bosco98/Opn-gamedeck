@@ -1,0 +1,107 @@
+import { connect } from "../runtime.js";
+import game from "./cartridge.json";
+import { hit, position } from "./rules.js";
+
+const nav = document.querySelector("nav");
+const marker = document.querySelector("i");
+let elapsed = 0,
+  state,
+  menu,
+  previous,
+  attempts = 0,
+  score = 0;
+window.deckScreen = () => state;
+
+function show(screen, title = document.title) {
+  state = screen;
+  document.querySelector("h1").textContent = title;
+  nav.replaceChildren();
+  if (state === "play") {
+    menu = null;
+    previous = performance.now();
+    return;
+  }
+  const actions =
+    state === "title"
+      ? [["Solo", start]]
+      : [
+          state === "pause" ? ["Resume", () => show("play")] : ["Retry", start],
+          ["Main menu", () => show("title")],
+        ];
+  menu = { title, actions };
+  for (const [label, run] of actions) {
+    const button = document.createElement("button");
+    button.textContent = label;
+    button.onclick = run;
+    nav.append(button);
+  }
+  nav.firstChild.focus();
+}
+function start() {
+  elapsed = attempts = score = 0;
+  marker.style.left = "0%";
+  show("play");
+}
+function pause() {
+  if (state === "play") show("pause", "Paused");
+}
+function press() {
+  if (menu) (nav.querySelector(":focus") || nav.firstChild).click();
+  else {
+    const success = hit(elapsed);
+    attempts++;
+    if (success) score++;
+    const feedback =
+      (success ? "On target" : "Missed") + " · " + score + " of 3";
+    if (attempts === 3) show("results", feedback);
+    else {
+      document.querySelector("h1").textContent = feedback;
+      elapsed = 0;
+      marker.style.left = "0%";
+    }
+  }
+}
+function frame(now) {
+  if (!menu) {
+    elapsed += Math.max(0, Math.min(100, now - previous));
+    previous = now;
+    marker.style.left = position(elapsed) * 99 + "%";
+  }
+  requestAnimationFrame(frame);
+}
+show("title");
+requestAnimationFrame(frame);
+window.addEventListener("keydown", (event) => {
+  if (event.repeat) return;
+  if (event.code === "Space" || event.code === "Enter") {
+    event.preventDefault();
+    press();
+  } else if (event.code === "KeyP" || event.code === "Escape") {
+    if (state === "pause") show("play");
+    else pause();
+  }
+});
+window.addEventListener("blur", pause);
+document.querySelector(".track").onclick = () => {
+  if (!menu) press();
+};
+connect({
+  game: game.id,
+  profile: game.profile,
+  maxPlayers: game.maxPlayers,
+  playing: () => !menu,
+  menu: () => menu,
+  pause,
+  onLeave: pause,
+  onInput(slot, event, data) {
+    if (slot !== 0) return;
+    if (event === "start") menu ? press() : pause();
+    if (event === "buttonDown" && data.button === "a") press();
+    if (
+      menu &&
+      event === "move" &&
+      (Math.abs(data.x) > 0.5 || Math.abs(data.y) > 0.5)
+    )
+      (data.x > 0.5 || data.y > 0.5 ? nav.lastChild : nav.firstChild).focus();
+  },
+});

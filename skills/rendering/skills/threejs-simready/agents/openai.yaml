@@ -1,0 +1,4 @@
+interface:
+  display_name: "Three.js SimReady"
+  short_description: "Convert verified NVIDIA SimReady props into Three.js GLBs"
+  default_prompt: "Use $threejs-simready to source a warehouse prop and verify its scale, PBR textures and credits."

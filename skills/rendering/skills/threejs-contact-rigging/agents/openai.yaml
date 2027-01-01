@@ -1,0 +1,4 @@
+interface:
+  display_name: "Three.js Contact Rigging"
+  short_description: "Keep skinned palms on moving props and measure slip"
+  default_prompt: "Use $threejs-contact-rigging to fit both hands to a moving prop and check pickup, hold and release."

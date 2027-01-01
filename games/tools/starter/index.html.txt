@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>__TITLE__</title>
+  <style>
+    body {
+      margin: 0;
+      display: grid;
+      place-items: center;
+      background: #081d2b;
+      color: #fff6e2;
+      text-align: center;
+      height: 100dvh;
+      font: 3vmin system-ui;
+    }
+    main {
+      width: 80vw;
+    }
+    button {
+      padding: 0.6em 1em;
+      background: #7dfad3;
+      border: 0;
+      font: inherit;
+      margin: 0.25em;
+      color: #081d2b;
+    }
+    button:focus-visible {
+      outline: 3px solid #ffaa45;
+    }
+    .track {
+      background: linear-gradient(
+        90deg,
+        #183d50 45%,
+        #10ab82 45% 55%,
+        #183d50 55%
+      );
+      margin: 2em 0;
+    }
+    i {
+      display: block;
+      background: #ffad46;
+      width: 1%;
+      height: 10vmin;
+      position: relative;
+    }
+  </style>
+  <main>
+    <h1></h1>
+    <div class="track"><i></i></div>
+    <p>
+      Stop in the green zone. You have three tries. Press Space or A. Press P to
+      pause.
+    </p>
+    <nav></nav>
+  </main>
+  <script type="module" src="./main.js"></script>
+</html>

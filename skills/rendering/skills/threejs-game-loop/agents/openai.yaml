@@ -1,0 +1,4 @@
+interface:
+  display_name: "Three.js Game Loop"
+  short_description: "Run fixed simulation ticks and smooth the follow camera"
+  default_prompt: "Use $threejs-game-loop to fix camera jitter at high refresh rates and check what happens after a long frame."

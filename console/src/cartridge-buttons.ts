@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 export const cartridgeButtons: Record<string, Record<string, string>> = {
   splotch: { a: "Light", b: "Heavy", x: "Dash", y: "Clear" },
   fjordrush: { a: "Jump" },
@@ -18,3 +19,11 @@ export const cartridgeButtons: Record<string, Record<string, string>> = {
   terrace: { a: "Push", b: "Ollie", x: "Slide / Flip", y: "Trick / Surge" },
   pass: { a: "Pedal", b: "Jump", x: "Tuck", y: "Brake" },
 };
+
+// New cartridges keep phone labels beside the game.
+const manifests = import.meta.glob<{
+  id: string;
+  buttons: Record<string, string>;
+}>("../../games/*/cartridge.json", { eager: true, import: "default" });
+for (const game of Object.values(manifests))
+  cartridgeButtons[game.id] = game.buttons;

@@ -9,12 +9,34 @@ The game also controls movement, rendering, and sound.
 
 ## Add a game
 
-1. Put the entry page, code and assets in `games/<id>/`. Add a test file with the suffix `.test.js`.
-2. Add the entry page to `games/vite.config.js`.
-3. Register the URL `games/<id>/index.html` in `console/public/games.json`.
-4. Import `connect` from `../runtime.js`. Give it the same controller profile and player limit as the registry.
-5. Map `onInput(slot, event, data)` to game actions. Slot numbers start at zero. Clear held controls in `onLeave(slot)`. Reconnect calls `onJoin(slot, name)` again.
-6. Keep keyboard controls available. Without the deck, the game runs without a room.
+Use Node 24. Install dependencies with `npm ci` in `sdk`, `games` and `console`. Build the SDK before starting Vite. Run these commands from the repo root. Replace the sample ID and title.
+
+```sh
+npm --prefix sdk run build
+npm --prefix games run game:new -- sky-run "Sky Run"
+npm --prefix games run dev
+```
+
+Open `/sky-run/` on the printed server. The starter runs a timing challenge. Press Space to start and again to stop in the green band. Test pause, retry and return to the menu. The tool creates a folder, cover, test and catalog entry. It refuses duplicate IDs and existing paths.
+
+1. Read the [gameplay and rendering skills](../skills/README.md). Define the goal, controls, risk, reward, failure and retry. Pick a representative camera view for visual tests.
+2. Replace the demo rules and tests. Keep simulation separate from rendering. Replace the placeholder cover and tagline. Record the source and permission for each imported asset.
+3. Keep `games/<id>/cartridge.json` beside the entry page. Vite discovers it and the console reads its classic button labels. Keep the profile and player count in sync with `console/public/games.json`. Studio games and imported ports retain their existing routes.
+4. Use `connect` from `games/runtime.js`. Keep menu actions available through the phone, keyboard, mouse and gamepad. A standalone game must start without a room. Clear held inputs on disconnect. Player slots start at zero.
+5. Run the checks below. Play once for controls and game balance. Fix issues. Play again through restart, pause, reconnect and exit. Save screenshots at matching points. Include split screen if supported.
+
+## Local checks
+
+```sh
+npm --prefix games run game:check
+npm --prefix games run typecheck
+npm --prefix games test
+npm --prefix games run build
+npm --prefix games run game:check -- --built
+npm --prefix console run build
+```
+
+The catalog check verifies local covers, routes and manifest consistency. The built check also requires the generated entry pages. The type check covers Cloud Passage. The full games build fetches pinned external ports. With the console running on port 5174, run `python3 games/tests/new_cartridges.py sky-run` for the starter phone flow. Update the test if you change its menu labels.
 
 ## Build and verify
 

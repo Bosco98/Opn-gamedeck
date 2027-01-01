@@ -1,8 +1,10 @@
 # Opn-gamedeck
 
-OpenDeck runs games on a shared screen. Choose a game and select Play. All four games support a keyboard, mouse or standard browser gamepad. Connect a phone only when you want to use it.
+OpenDeck runs games on a shared screen. Choose a game and select Play. Games support a keyboard, mouse or standard browser gamepad. Connect a phone only when you want to use it.
 
 [Open the live deck](https://bosco98.github.io/Opn-gamedeck/)
+
+[Add and test a game](docs/game-integration.md) · [Rendering and gameplay skills](skills/README.md) · [Full catalog](console/public/games.json)
 
 ## Repository
 

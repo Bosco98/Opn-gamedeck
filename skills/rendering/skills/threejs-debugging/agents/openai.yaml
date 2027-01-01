@@ -1,0 +1,4 @@
+interface:
+  display_name: "Three.js Debugging"
+  short_description: "Replay a failure and isolate the first incorrect tick"
+  default_prompt: "Use $threejs-debugging to reproduce an intermittent gameplay bug and find the first incorrect command, state or event."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Three.js Asset Loading"
+  short_description: "Share pending GLB loads and isolate spawned models"
+  default_prompt: "Use $threejs-asset-loading to make simultaneous GLB requests share one load and recover safely from failed downloads."

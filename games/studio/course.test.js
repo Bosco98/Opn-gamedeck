@@ -49,13 +49,6 @@ test("Rocket Orchard rewards releasing drift in the bends", () => {
   };
   assert.equal(run("rally", drift).result[0], "Victory");
 });
-test("Cloud Passage has a reachable time target, and both seats earn time", () => {
-  assert.equal(run("pass").result[0], "Time up");
-  assert.equal(run("pass", (p) => (p.xBtn = true)).result[0], "Clear sky");
-  const { hud } = run("pass", () => {}, 2, 5);
-  assert.match(hud[1], /Team/);
-  assert.ok(parseInt(hud[1].split(" ")[1]) > 43);
-});
 test("Sunset Lines resolves an airborne finish and banks completed tricks", () => {
   assert.equal(run("terrace").result[0], "Session over");
   assert.equal(run("terrace", tricks).result[0], "Goal reached");

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Three.js CAD Machinery"
+  short_description: "Check joint travel from CAD through Blender to Three.js"
+  default_prompt: "Use $threejs-cad-machinery to build and verify this articulated mechanism in Three.js."

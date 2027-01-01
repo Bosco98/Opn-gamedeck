@@ -1,0 +1,4 @@
+interface:
+  display_name: "Three.js Poly Haven Skies"
+  short_description: "Prepare 4K photographic skies and align lighting"
+  default_prompt: "Use $threejs-polyhaven-sky to select and verify a 4K Poly Haven sky for this Three.js game."

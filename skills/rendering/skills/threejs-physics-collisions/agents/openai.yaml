@@ -1,0 +1,4 @@
+interface:
+  display_name: "Three.js Physics and Collisions"
+  short_description: "Resolve contact without repeating impulses or damage"
+  default_prompt: "Use $threejs-physics-collisions to separate overlapping vehicles and prevent repeated damage during a scrape."

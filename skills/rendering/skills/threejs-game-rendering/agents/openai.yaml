@@ -1,0 +1,4 @@
+interface:
+  display_name: "Three.js Game Rendering"
+  short_description: "Light and verify high-fidelity Three.js browser games"
+  default_prompt: "Use $threejs-game-rendering to build and verify lighting and materials for this Three.js browser game."

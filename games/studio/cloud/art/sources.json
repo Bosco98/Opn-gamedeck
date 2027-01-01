@@ -1,0 +1,44 @@
+{
+  "stoneDiffuse.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cobblestone_floor_06/cobblestone_floor_06_diff_1k.jpg",
+    "license": "CC0-1.0",
+    "bytes": 878595,
+    "sha256": "8d9b2f0c41ac5e03c80a155ebe363f6f2f1adc954de06be475b0dec4210a1e57"
+  },
+  "stonenor_gl.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cobblestone_floor_06/cobblestone_floor_06_nor_gl_1k.jpg",
+    "license": "CC0-1.0",
+    "bytes": 1021828,
+    "sha256": "ab4554f04a0837de31d87fa7c92479a0e496f85b3331a8212f2188ad56e405c8"
+  },
+  "stonearm.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cobblestone_floor_06/cobblestone_floor_06_arm_1k.jpg",
+    "license": "CC0-1.0",
+    "bytes": 528667,
+    "sha256": "d60496c991768bca17e0c8106a6fedffbb995740a0f2a34db90fdfeb089ad467"
+  },
+  "rock_face_03Diffuse.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_face_03/rock_face_03_diff_1k.jpg",
+    "license": "CC0-1.0",
+    "bytes": 927082,
+    "sha256": "ea48e0e47ad42c8bd312476178b1248ec66f0eb19156a26a1c222f2a40caaf2d"
+  },
+  "rock_face_03nor_gl.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_face_03/rock_face_03_nor_gl_1k.jpg",
+    "license": "CC0-1.0",
+    "bytes": 1146788,
+    "sha256": "c6423169583f31715cf0636954bad524e806848a5f2861fcea6794275f726ff0"
+  },
+  "rock_face_03arm.jpg": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_face_03/rock_face_03_arm_1k.jpg",
+    "license": "CC0-1.0",
+    "bytes": 793241,
+    "sha256": "a1f8e60eaf4f119071840e36e165d3a9185be62bd3ac7068ab6d886aa639d29f"
+  },
+  "sky.hdr": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/kloppenheim_06_puresky_4k.hdr",
+    "license": "CC0-1.0",
+    "bytes": 17385661,
+    "sha256": "1bebd7cbbfb5c48a642f03d93bffbabb2c42d0b109061f37a72259d1cbdb3053"
+  }
+}

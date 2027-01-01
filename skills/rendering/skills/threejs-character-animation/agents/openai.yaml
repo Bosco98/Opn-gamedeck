@@ -1,0 +1,4 @@
+interface:
+  display_name: "Three.js Character Animation"
+  short_description: "Generate walking and running, or blend clips"
+  default_prompt: "Use $threejs-character-animation to move the character from code in every direction and check the feet, joints and transitions."

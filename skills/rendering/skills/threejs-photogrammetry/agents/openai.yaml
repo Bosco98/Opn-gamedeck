@@ -1,0 +1,4 @@
+interface:
+  display_name: "Three.js Photogrammetry"
+  short_description: "Prepare Poly Haven scans for Three.js environments"
+  default_prompt: "Use $threejs-photogrammetry to source, scale and verify Poly Haven scans for this Three.js game."

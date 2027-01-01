@@ -1,0 +1,4 @@
+interface:
+  display_name: "Three.js Input Handling"
+  short_description: "Separate held controls, one-shot presses and pointer motion"
+  default_prompt: "Use $threejs-input-handling to keep short taps and prevent repeated actions during catch-up ticks."

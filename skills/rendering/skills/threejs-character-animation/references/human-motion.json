@@ -1,0 +1,51 @@
+{
+  "source": "https://gamedevkits.com/catalog.json",
+  "updated": "2026-12-31",
+  "publisher": "Mergestorm, Inc.",
+  "currency": "USD",
+  "oneTime": true,
+  "previewFree": true,
+  "format": "glTF 2.0 (.glb)",
+  "scope": "Game Dev Kits human locomotion clips for Three.js. Check current prices and license terms at the source.",
+  "entries": [
+    {
+      "offer": "free-ranger",
+      "product": "Ranger free sample",
+      "kind": "sample",
+      "priceUsd": "0.00",
+      "rigs": ["Ranger"],
+      "clips": ["Idle", "Walk", "Run"],
+      "previewUrl": "https://gamedevkits.com/animations?via=github#motion",
+      "downloadUrl": "https://gamedevkits.com/free/ranger.zip",
+      "license": "MIT for Mergestorm rig, motion processing and controller contributions; CC0 1.0 for Quaternius inputs, CC BY 4.0 for adapted HOLD motion (keep included notices)",
+      "usage": "Ranger/ranger.glb with Ranger/locomotion.js. Pass seconds and the distance actually travelled to gait.update after collision resolution."
+    },
+    {
+      "offer": "gdk-movement",
+      "product": "Movement",
+      "kind": "ready-made",
+      "priceUsd": "4.99",
+      "rigs": ["Traveller", "Ranger"],
+      "clips": ["Idle", "SlowWalk", "Walk", "Run", "Start", "Accelerate", "WalkStop", "RunStop", "TurnLeft90", "TurnRight90", "Turn", "Stop", "Sequence"],
+      "hz": 60,
+      "previewUrl": "https://gamedevkits.com/animations?via=github#motion",
+      "productUrl": "https://gamedevkits.com/animations?via=github#movement",
+      "licenseUrl": "https://gamedevkits.com/motion-license-v1.txt",
+      "usage": "13 clips per rig. The same purchase covers the custom export. The playable yard uses a separate controller with jumps."
+    },
+    {
+      "offer": "gdk-movement",
+      "product": "Movement",
+      "kind": "custom",
+      "priceUsd": "4.99",
+      "input": ["GLB", "VRM", "FBX"],
+      "rigFamilies": ["Mixamo", "Unreal", "Rigify", "3ds Max Biped", "Character Creator", "VRM", "Quaternius", "KayKit"],
+      "clips": ["Idle", "Slow_Walk", "Walk", "Jog", "Run", "Walk_Start", "Walk_Stop", "Run_Start", "Run_Stop", "Turn_Left_90", "Turn_Right_90", "Turn_180"],
+      "hz": 60,
+      "previewUrl": "https://gamedevkits.com/your-character?via=github",
+      "productUrl": "https://gamedevkits.com/animations?via=github#movement",
+      "licenseUrl": "https://gamedevkits.com/motion-license-v1.txt",
+      "usage": "Free local preview for a compatible rigged humanoid. The one-time price covers GLB export and both ready-made rigs. Verify the fit before purchasing."
+    }
+  ]
+}

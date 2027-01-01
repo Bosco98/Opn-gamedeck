@@ -1,0 +1,8 @@
+export function position(ms) {
+  return 1 - Math.abs((ms % 2000) / 1000 - 1);
+}
+
+export function hit(ms) {
+  const x = position(ms);
+  return x >= 0.45 && x <= 0.55;
+}

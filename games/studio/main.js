@@ -64,14 +64,16 @@ const titles = {
   ],
   pass: [
     "Cloud Passage",
-    "Highlands   /   Gate trial",
+    "The Sky Viaduct   /   1,280 m",
     "#83ffed",
-    "Ride the sky road before time runs out. Thread gold arches for extra seconds on the shared clock. Jump fallen beams and lean into turns.",
+    "Beat the clock. Take the jade arch for 1 second or jump the amber barrier for 3 seconds and a burst of speed. In pairs, each gate adds half the time. Both riders must finish.",
     "Pedal · Jump · Tuck · Brake",
   ],
 };
 const request = new URLSearchParams(location.search).get("game");
 const game = Object.hasOwn(titles, request) ? request : "nightshift";
+const mountain = game === "pass";
+let passGame;
 const cycling = game === "timber";
 const skating = game === "terrace";
 const soccer = game === "goldengoal",
@@ -178,7 +180,7 @@ function hud(...parts) {
 }
 function show(mode, title, detail, items) {
   const holdGas =
-    (game === "rally" || skating || cycling) &&
+    (game === "rally" || skating || cycling || mountain) &&
     ((mode === "pause" && state === "play") ||
       (mode === "play" && state === "pause" && !fresh));
   navigating = false;
@@ -241,6 +243,10 @@ function show(mode, title, detail, items) {
     (mode === "title"
       ? "\nEnter or A for solo   ·   2 or B for two players"
       : "");
+  if (mountain) {
+    $("footer").textContent =
+      "W  Pedal     A D  Steer     Space  Jump     L  Tuck     S  Brake     P  Pause\nPad  A B X Y    ·    P2  Arrows + 1 2 3 4";
+  }
   if (cycling) {
     if (mode === "title" || mode === "pause") {
       $("small").textContent =
@@ -504,7 +510,7 @@ function rushModes() {
 function home() {
   if (cycling) settings.heat = null;
   previewSlot = 0;
-  if ((game === "rally" || skating || cycling) && !fresh) {
+  if ((game === "rally" || skating || cycling || mountain) && !fresh) {
     players = 1;
     fresh = true;
     setup();
@@ -567,11 +573,13 @@ function setup(racing = false) {
   step = (
     rooftop
       ? court
-      : cycling
-        ? rush
-        : skating && run !== "park"
-          ? sunset
-          : course
+      : mountain
+        ? passGame
+        : cycling
+          ? rush
+          : skating && run !== "park"
+            ? sunset
+            : course
   )({
     bar,
     scene,
@@ -600,7 +608,7 @@ function start(n) {
     !fresh ||
     (game === "rally" && step.race.mode !== selectedMode)
   ) {
-    if (game === "rally" || skating || cycling) {
+    if (game === "rally" || skating || cycling || mountain) {
       held.clear();
       inputs.forEach((input) => Object.assign(input, blank()));
     }
@@ -630,7 +638,10 @@ function onInput(i, event, d = {}) {
     p.y = d.y;
     return;
   }
-  if ((game === "rally" || skating || cycling) && state === "pause") {
+  if (
+    (game === "rally" || skating || cycling || mountain) &&
+    state === "pause"
+  ) {
     if (event === "buttonUp" && d.button === "a") p.a = false;
     if (event === "move") {
       p.x = d.x;
@@ -638,7 +649,10 @@ function onInput(i, event, d = {}) {
     }
   }
   if (state !== "play") {
-    if ((game === "rally" || skating || cycling) && event === "move") {
+    if (
+      (game === "rally" || skating || cycling || mountain) &&
+      event === "move"
+    ) {
       const axis = Math.abs(d.y) > Math.abs(d.x) ? d.y : d.x;
       if (!navigating && Math.abs(axis) > 0.55) {
         const buttons = Array.from(panel.querySelectorAll("button"));
@@ -657,7 +671,7 @@ function onInput(i, event, d = {}) {
       else if (game === "rally" && state === "title" && d.button === "x")
         garage();
       else if (
-        (game === "rally" || skating || cycling) &&
+        (game === "rally" || skating || cycling || mountain) &&
         d.button === "a" &&
         panel.contains(document.activeElement)
       )
@@ -736,7 +750,7 @@ function keyboard(e) {
     e.preventDefault();
     onInput(idx >= 4 && idx < 8 ? 1 : 0, down ? "buttonDown" : "buttonUp", {
       button:
-        cycling && k === "Space"
+        (cycling || mountain) && k === "Space"
           ? "b"
           : skating && run !== "park" && k === "Space"
             ? "x"
@@ -843,12 +857,20 @@ function boot() {
 
   requestAnimationFrame(render);
 }
-if (skating || cycling) {
+if (skating || cycling || mountain) {
   $("h1").textContent = name;
-  $("p").textContent = cycling ? "Loading the pass…" : "Loading the coast…";
-  (cycling
-    ? Promise.all([loadRushBike(), loadLandscape(), loadTrail()])
-    : loadSunsetModels()
+  $("p").textContent =
+    mountain || cycling ? "Loading the pass…" : "Loading the coast…";
+  (mountain
+    ? Promise.all([import("./cloud/game.ts"), import("./cloud/light.ts")]).then(
+        ([game, light]) => {
+          passGame = game.passage;
+          return light.loadPass();
+        },
+      )
+    : cycling
+      ? Promise.all([loadRushBike(), loadLandscape(), loadTrail()])
+      : loadSunsetModels()
   )
     .then(boot)
     .catch((error) => {

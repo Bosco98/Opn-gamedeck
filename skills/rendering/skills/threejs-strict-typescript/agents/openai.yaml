@@ -1,0 +1,4 @@
+interface:
+  display_name: "Three.js Strict TypeScript"
+  short_description: "One strict TypeScript starter and one CI for every game"
+  default_prompt: "Use $threejs-strict-typescript to start this Three.js game from the shared starter, with strict types, lint, an AGENTS.md and the full set of CI checks."

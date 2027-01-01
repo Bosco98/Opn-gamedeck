@@ -1,0 +1,3 @@
+[submodule "skills/game-mechanics"]
+	path = skills/game-mechanics
+	url = https://github.com/luisMDev/game-mechanics-skill.git

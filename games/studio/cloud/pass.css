@@ -1,0 +1,120 @@
+body[data-title="pass"] {
+  section {
+    background: linear-gradient(
+      90deg,
+      #0d2431ef,
+      #102534be 32%,
+      transparent 74%
+    );
+  }
+  small {
+    font-weight: 700;
+    letter-spacing: 0.3em;
+    color: #ffdb99;
+  }
+  h1 {
+    color: #fff7dc;
+    font:
+      italic 700 min(14vmin, 10vw)/0.87 Georgia,
+      serif;
+    letter-spacing: -0.065em;
+    max-width: 5ch;
+    text-transform: none;
+    margin: 0.2em 0;
+  }
+  p {
+    max-width: 37ch;
+    color: #fff7e7;
+  }
+  button {
+    background: #112f38d9;
+    border: 1px solid #ffefcd80;
+    border-radius: 0;
+    padding: 1em 2em;
+  }
+  button:first-child,
+  button:hover,
+  button:focus-visible {
+    background: #ffd688;
+    color: #182a34;
+  }
+  button:focus-visible {
+    outline: 3px solid white;
+  }
+  header {
+    padding: 0;
+    align-items: stretch;
+  }
+  article {
+    flex: 1;
+    position: relative;
+    background: linear-gradient(
+      #13213475,
+      transparent 25%,
+      transparent 78%,
+      #10253890
+    );
+  }
+  article + article {
+    border-left: 2px solid #ffedc4;
+  }
+  article > * {
+    position: absolute;
+    text-shadow: 0 2px 5px #102534aa;
+  }
+  output,
+  strong {
+    top: 5%;
+    font-weight: 700;
+    font-size: 2.65vmin;
+    padding: 0.4em 0.72em;
+    background: #0c2330ed;
+    letter-spacing: 0.04em;
+  }
+  output {
+    left: 4%;
+    color: #fff3ca;
+  }
+  strong {
+    right: 4%;
+    color: #69ffe5;
+  }
+  .vault,
+  .last {
+    color: #ffb054;
+  }
+  em {
+    bottom: 8%;
+    left: 4%;
+    font: italic 4.3vmin Anton;
+  }
+  article span {
+    bottom: 9%;
+    right: 4%;
+    font-weight: 700;
+  }
+  meter {
+    width: 92%;
+    bottom: 4%;
+    left: 4%;
+    height: 1.6vmin;
+  }
+  meter::-webkit-meter-bar {
+    border: 0;
+    background: #162b36;
+  }
+  meter::-webkit-meter-optimum-value {
+    background: #ffdd99;
+  }
+  @media (max-aspect-ratio: 1/1) {
+    section {
+      background: #102534b5;
+    }
+    article span {
+      bottom: 15%;
+    }
+    strong {
+      top: 14%;
+    }
+  }
+}

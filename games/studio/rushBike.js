@@ -50,14 +50,17 @@ function bend(first, last, a, b, normal, len) {
   bone(last, joint, b);
 }
 
-export function rushBike(index = 0) {
+export function rushBike(index = 0, palette) {
   const ink = 0x141827,
     navy = 0x354564,
     white = 0xfff4d6,
     steel = 0x99afc2,
     rubber = 0x161522;
   const [paint, gold, mirror] =
-    index % 2 ? [0x00dec9, 0xc1ff56, 0xff4574] : [0xff4c0d, 0xffbf16, 0x27cafb];
+    palette ??
+    (index % 2
+      ? [0x00dec9, 0xc1ff56, 0xff4574]
+      : [0xff4c0d, 0xffbf16, 0x27cafb]);
   const colors = { ink, navy, white, paint, gold, mirror };
   const { add, bar, oval, block, ring, finish } = workshop();
   function part(parent, key) {

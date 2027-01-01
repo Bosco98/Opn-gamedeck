@@ -1,0 +1,8 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { hit } from "./rules.js";
+
+test("__ID__ scores in both directions", () => {
+  assert.ok(hit(500) && hit(1500));
+  assert.ok(!hit(0) && !hit(1000));
+});

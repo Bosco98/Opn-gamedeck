@@ -1,0 +1,4 @@
+interface:
+  display_name: "Three.js Multiplayer Sync"
+  short_description: "Smooth remote motion through jitter, gaps and teleports"
+  default_prompt: "Use $threejs-multiplayer-sync to smooth remote players under uneven packet delivery and check teleport behavior."

@@ -1,0 +1,32 @@
+{
+  "origin": [
+    -3,
+    0.25,
+    -32
+  ],
+  "spacing": [
+    1,
+    1,
+    1
+  ],
+  "counts": [
+    7,
+    4,
+    33
+  ],
+  "atlas": [
+    0,
+    -16,
+    8,
+    32
+  ],
+  "albedo": [
+    0.24,
+    0.18,
+    0.13
+  ],
+  "range": 0.18058982491493225,
+  "samples": 48,
+  "resolution": 512,
+  "clippedColorChannels": 0
+}
