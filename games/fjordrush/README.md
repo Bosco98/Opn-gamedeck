@@ -1,10 +1,16 @@
-# Fjordrush · Nordvik
+# Fjordrush · Last Light and Nordvik
 
 The game started from the Margin Systems strict Three.js starter, revision 7f67988. The old port is retired. The OpenDeck build attaches its Classic controller bridge to this page. Standalone play uses the keyboard.
 
 Run `npm ci` and `npm run check` here with Node 24. Use `npm run dev` to play or `npm run build` to produce the self-contained site in dist. The parent games build includes this page in OpenDeck. Its source archive includes the game and the generated assets.
 
-## Play
+## Last Light
+
+The first menu option opens a solo forest race. Use A and D or the arrow keys to carve, W to tuck, S to brake and Space to jump. On a controller, use the stick and A. Release steering to keep the current heading. Each miss adds 1.5 seconds across 14 gates. Escape opens the standard menu.
+
+The sunset course uses the [Belfast Sunset sky](https://polyhaven.com/a/belfast_sunset_puresky), [Snow 03](https://polyhaven.com/a/snow_03) and [Rock Face 03](https://polyhaven.com/a/rock_face_03) from Poly Haven under CC0. The terrain and racer meshes are built at runtime.
+
+## Nordvik
 
 - Time trial and split screen use the same timed course. The lowest time wins.
 - Crown Run changes the gate layout. Points decide the winner. Time breaks a tie. Bronze starts at 800, silver at 1,400 and gold at 2,000.
