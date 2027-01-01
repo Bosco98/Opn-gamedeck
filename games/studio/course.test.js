@@ -40,10 +40,6 @@ function run(game, drive = () => {}, players = 1, seconds = 125) {
 const tricks = (p, i) => {
   if (i % 85 === 0) p.press = { b: true, x: true };
 };
-test("Copper Rush rewards finished rotations", () => {
-  assert.equal(run("timber").result[0], "Rival wins");
-  assert.equal(run("timber", tricks).result[0], "Victory");
-});
 test("Rocket Orchard rewards releasing drift in the bends", () => {
   assert.equal(run("rally").result[0], "Rival wins");
   const drift = (p, i) => {

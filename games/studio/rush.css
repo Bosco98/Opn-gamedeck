@@ -1,0 +1,164 @@
+body[data-title="timber"] {
+  --accent: #ffbc3c;
+  section {
+    background: linear-gradient(
+      95deg,
+      #09212afc,
+      #0b202be3 29%,
+      transparent 66%
+    );
+  }
+  h1 {
+    max-width: 5em;
+    font-size: min(15vmin, 10vw);
+    line-height: 0.98;
+    letter-spacing: -0.025em;
+    color: #fff5d8;
+  }
+  p {
+    max-width: 35ch;
+  }
+  nav {
+    max-width: 43vw;
+  }
+  button {
+    border-radius: 2em;
+    background: #122d34;
+  }
+  button:first-child,
+  button:hover {
+    background: var(--accent);
+    color: #09212a;
+  }
+  button:focus-visible {
+    outline: 3px solid white;
+  }
+  header {
+    padding: 0;
+    gap: 2px;
+    align-items: stretch;
+  }
+  article {
+    position: relative;
+    flex: 1;
+    background: linear-gradient(
+      #09202b66,
+      transparent 22%,
+      transparent 78%,
+      #09202b66
+    );
+  }
+  article div {
+    position: absolute;
+    text-shadow: 0 2px 4px #15212799;
+    font: italic 3.3vmin Anton;
+    letter-spacing: 0.035em;
+    text-transform: uppercase;
+  }
+  .rank {
+    top: 4%;
+    left: 4%;
+    background: #0a252de6;
+    padding: 0.26em 0.7em;
+    border-left: 5px solid var(--accent);
+  }
+  .clock {
+    right: 4%;
+    top: 5%;
+  }
+  .pace {
+    bottom: 7%;
+    left: 4%;
+    font-size: 5.2vmin;
+  }
+  .gap {
+    bottom: 8%;
+    right: 4%;
+  }
+  .combo {
+    left: 4%;
+    top: 16%;
+    color: var(--accent);
+  }
+  .call {
+    top: 15%;
+    width: 100%;
+    text-align: center;
+    font-size: 4vmin;
+    color: #ffed98;
+  }
+  meter {
+    position: absolute;
+    bottom: 3%;
+    left: 4%;
+    width: 92%;
+    height: 2vmin;
+  }
+  meter::-webkit-meter-bar {
+    background: #15232ed9;
+    border: none;
+  }
+  meter::-webkit-meter-optimum-value {
+    background: var(--accent);
+  }
+
+  article + article {
+    border-left: 2px solid white;
+    --accent: #57ebda;
+  }
+  @media (max-aspect-ratio: 1/1) {
+    nav {
+      max-width: 90vw;
+    }
+    section {
+      background: #10243399;
+    }
+  }
+}
+
+body[data-title="timber"] {
+  .call.count {
+    text-shadow: 0 3px 10px black;
+    color: white;
+    font-size: 9vmin;
+    top: 41%;
+    line-height: 0.95;
+  }
+  .call.count:after {
+    content: "Hold pedal";
+    display: block;
+    font: 700 2.3vmin DM;
+    letter-spacing: 0.12em;
+    margin-top: 0.5em;
+  }
+  .risk {
+    top: 24%;
+    left: 4%;
+    color: #fff6d9;
+    font-size: 2.7vmin;
+  }
+  .run {
+    bottom: 8%;
+    left: 42%;
+    font-size: 2.5vmin;
+  }
+  .clock,
+  .combo:not(:empty),
+  .risk:not(:empty) {
+    padding: 0.15em 0.38em;
+    background: #0d202acf;
+    border-radius: 0.2em;
+  }
+}
+body[data-title="timber"][data-split="true"] {
+  .call:not(.count) {
+    top: 30%;
+    font-size: 3.1vmin;
+  }
+  .risk {
+    top: 22%;
+  }
+  .combo {
+    top: 15%;
+  }
+}

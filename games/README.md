@@ -119,7 +119,7 @@ Use `/studio/?game=nightshift`, or substitute an ID from this table. OpenDeck su
 | goldengoal | Golden Goal | Reach 3 goals or lead after 2 minutes. Ties go to sudden death. Aim up or down and release in green. | Shoot or tackle / pass or switch / sprint / step over |
 | nightshift | Night Shift | Get 11 points. Release in the green zone. Cyan attacks right. | Shoot or steal / pass or switch / sprint / spin |
 | rally | Rocket Orchard | Choose from three circuits, eight drivers and three chassis in Garage. Race one to three laps. Draft, drift and collect up to three gadgets. The fast lane reduces grip. | Gas / drift / gadget or bank / brake |
-| timber | Copper Rush | Win the descent. Land a full rotation for extra speed. | Pedal / jump / spin / brake |
+| timber | Copper Rush | Choose Downhill, Slopestyle, Twin Peaks Cup or Double Down. Hold jump on ramps, tap it in the air for style. | Pedal / jump or style / flip / brake or bank |
 | terrace | Sunset Lines | Race on the coast, glide through rings or skate the boardwalk. | Push / jump / slide / trick or surge |
 | pass | Cloud Passage | Reach the last arch in time. Both riders can extend the clock. | Pedal / jump / tuck / brake |
 

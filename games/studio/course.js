@@ -43,7 +43,6 @@ const dark = 0x1e2236,
   white = 0xfff9dc;
 const themes = {
   rally: [0x47485e, 0x95c65c, 0xffbd2d],
-  timber: [0xb96a43, 0x818c43, 0xffc03b],
   terrace: [0x9f8797, 0x5da3be, 0xff4398],
   pass: [0x87776c, 0x56877e, 0xffcb45],
 };
@@ -60,8 +59,7 @@ export function course({
 }) {
   const kart = game === "rally",
     skate = game === "terrace",
-    wall = game === "pass",
-    bike = game === "timber";
+    wall = game === "pass";
   const [asphalt, grass, gold] = themes[game];
   const width = kart ? 7 : wall ? 3.7 : 5,
     length = kart ? 792 : skate ? 920 : wall ? 1380 : 1200;
@@ -80,8 +78,7 @@ export function course({
   const cy = (s) =>
     kart
       ? grade(circuit, s)
-      : Math.sin(s * 0.037) * 1.6 -
-        s * (bike ? 0.19 : wall ? 0.1 : skate ? 0.025 : 0);
+      : Math.sin(s * 0.037) * 1.6 - s * (wall ? 0.1 : skate ? 0.025 : 0);
   const yaw = (s) => -Math.atan((cx(s + 1) - cx(s - 1)) / 2);
   const pitch = (s) => Math.atan((cy(s + 1) - cy(s - 1)) / 2);
   let seed = 1277;
@@ -136,7 +133,7 @@ export function course({
   band(-width, width, 0, asphalt);
   for (const sign of [-1, 1]) {
     const a = sign * width;
-    band(a, a + sign * 0.26, 0.015, bike ? 0x966441 : wall ? 0xe4c797 : white);
+    band(a, a + sign * 0.26, 0.015, wall ? 0xe4c797 : white);
     if (!kart && (!skate || sign < 0))
       band(
         a + sign * 0.25,
@@ -319,7 +316,7 @@ export function course({
   for (
     let s = kart ? 93 : 30, j = 0;
     s < finish - 12;
-    s += kart ? 44 : skate ? 30 : bike ? 39 : 36, j++
+    s += kart ? 44 : skate ? 30 : 36, j++
   ) {
     const lane = ((j % 3) - 1) * (wall ? 1.9 : 2.6);
     if (kart) {
@@ -329,7 +326,6 @@ export function course({
       } else add(j % 3 === 1 ? "pad" : "ramp", s, j % 2 ? 2.4 : -2.4);
     }
     if (skate) add(j % 2 ? "ramp" : "rail", s, lane);
-    if (bike) add(j % 3 === 2 ? "log" : "ramp", s, lane);
     if (wall) add(j % 4 === 3 ? "log" : "gate", s, lane);
   }
   if (heist)
@@ -383,11 +379,7 @@ export function course({
   }
   batches.clear();
   const all = [];
-  for (
-    let i = 0;
-    i < (isolated ? players : kart ? 8 : bike ? 3 : players);
-    i++
-  ) {
+  for (let i = 0; i < (isolated ? players : kart ? 8 : players); i++) {
     all.push({
       ...buildModel({
         index: i,
@@ -402,9 +394,7 @@ export function course({
               ? "#22dfcf"
               : skate
                 ? "#f7477a"
-                : bike
-                  ? "#ff6e12"
-                  : paint[0]
+                : paint[0]
             : wall
               ? "#ff7134"
               : paint[i],
@@ -507,8 +497,8 @@ export function course({
         (drift ? 0.37 : 1)
       : 0;
     const cap =
-      (kart ? [55, 53, 58][p.kartId] : skate ? 16 : bike ? 25 : 23) *
-        (human ? 1 : bike ? 0.96 + i * 0.027 : 0.86 + i * 0.011) *
+      (kart ? [55, 53, 58][p.kartId] : skate ? 16 : 23) *
+        (human ? 1 : 0.86 + i * 0.011) *
         (1 - scrub) +
       (p.boost > 0 ? (kart ? 14 : 10) : 0) +
       (p.slick ? 9 : 0) +
@@ -605,19 +595,6 @@ export function course({
         p.msg = "Grinding";
         p.ttl = 0.3;
       }
-      if (
-        kind === "log" &&
-        bike &&
-        !human &&
-        dx < 2.3 &&
-        s > old &&
-        s - p.s < 9 &&
-        !p.h &&
-        (i + Math.floor(s / 39)) % 4 !== 0
-      ) {
-        p.h = 0.06;
-        p.vy = 7.6;
-      }
       if (old >= s || p.s < s) continue;
       if (
         heist &&
@@ -668,14 +645,7 @@ export function course({
       jump();
       tell(p, "Rail exit", 720);
     }
-    if (
-      (skate || bike) &&
-      p.h > 0 &&
-      !p.spin &&
-      human &&
-      !closing &&
-      pad.press.x
-    ) {
+    if (skate && p.h > 0 && !p.spin && human && !closing && pad.press.x) {
       p.spin = 0.001;
       fx(510);
     }
@@ -712,12 +682,14 @@ export function course({
       p.pending = 0;
       p.combo = 0;
     }
-    if ((kart && !isolated) || bike) {
+    if (kart && !isolated) {
       for (const q of all.slice(0, i)) {
         const gap = p.x - q.x,
-          space = kart ? 1.88 : 1.06;
+          space = 1.88;
         if (
-          (!kart || (!q.out && !q.finished && Math.abs(p.h - q.h) < 1.1)) &&
+          !q.out &&
+          !q.finished &&
+          Math.abs(p.h - q.h) < 1.1 &&
           Math.abs(p.s - q.s) < 1.94 &&
           Math.abs(gap) < space
         ) {
@@ -746,7 +718,7 @@ export function course({
     p.rig.position.y = p.h;
     p.rig.rotation.set(
       tuck ? -0.12 : 0,
-      bike ? p.spin : 0,
+      0,
       (skate ? p.spin : 0) - steer * (kart ? 0.035 : 0.19),
     );
     p.pose(p, dt, gas, kart ? p.turn : steer, tuck);

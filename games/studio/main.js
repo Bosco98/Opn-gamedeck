@@ -1,3 +1,8 @@
+import { loadTrail } from "./rushTrail.js";
+import { rush, settings, levels } from "./rush.js";
+import { loadLandscape } from "./rushLandscape.js";
+import { loadRushBike } from "./rushBike.js";
+import { disciplines } from "./rushRide.js";
 import { loadSunsetModels } from "./sunsetAssets.js";
 import { sunset } from "./sunset.js";
 import { runs } from "./sunsetRide.js";
@@ -67,6 +72,7 @@ const titles = {
 };
 const request = new URLSearchParams(location.search).get("game");
 const game = Object.hasOwn(titles, request) ? request : "nightshift";
+const cycling = game === "timber";
 const skating = game === "terrace";
 const soccer = game === "goldengoal",
   rooftop = soccer || game === "nightshift";
@@ -172,7 +178,7 @@ function hud(...parts) {
 }
 function show(mode, title, detail, items) {
   const holdGas =
-    (game === "rally" || skating) &&
+    (game === "rally" || skating || cycling) &&
     ((mode === "pause" && state === "play") ||
       (mode === "play" && state === "pause" && !fresh));
   navigating = false;
@@ -235,6 +241,15 @@ function show(mode, title, detail, items) {
     (mode === "title"
       ? "\nEnter or A for solo   ·   2 or B for two players"
       : "");
+  if (cycling) {
+    if (mode === "title" || mode === "pause") {
+      $("small").textContent =
+        "Copper Pass   /   " + disciplines[settings.mode].name;
+      $("p").textContent = disciplines[settings.mode].rule;
+    }
+    $("footer").textContent =
+      "W  Pedal    A D  Steer    S  Brake    Space  Jump / Style    L  Flip    P  Pause\nPad  A  Pedal    B  Jump / Style    X  Flip    Y  Brake     ·     P2  Arrows + 1 2 3 4";
+  }
   if (skating) {
     document.body.dataset.run = run;
     if (mode === "title" || mode === "pause") {
@@ -282,7 +297,21 @@ function courtLegend() {
     "Pad  A / B / X / Y     ·     Player 2  Arrows + 1 / 2 / 3 / 4";
   footer.append(line);
 }
-function end(title, detail) {
+function end(title, detail, heat) {
+  if (cycling && heat) {
+    show("results", title, detail, [
+      [
+        "Heat 2",
+        () => {
+          settings.heat = heat;
+          start(players);
+        },
+      ],
+      ["Main menu", home],
+    ]);
+    return;
+  }
+  if (cycling) settings.heat = null;
   show("results", title, detail, [
     ["Play again", () => start(players)],
     ["Main menu", home],
@@ -459,9 +488,23 @@ function chooseRun() {
     if (id === run) b.focus();
   }
 }
+function rushModes() {
+  show("runs", "Events", "Choose your goal for this descent.", [
+    ...Object.entries(disciplines).map(([id, d]) => [
+      d.name,
+      () => {
+        settings.mode = id;
+        fresh = false;
+        home();
+      },
+    ]),
+    ["Back", home],
+  ]);
+}
 function home() {
+  if (cycling) settings.heat = null;
   previewSlot = 0;
-  if ((game === "rally" || skating) && !fresh) {
+  if ((game === "rally" || skating || cycling) && !fresh) {
     players = 1;
     fresh = true;
     setup();
@@ -470,6 +513,19 @@ function home() {
   show("title", name, goal, [
     ["Solo", () => start(1)],
     ["Two players", () => start(2)],
+    ...(cycling
+      ? [
+          ["Events", rushModes],
+          [
+            "CPU · " + levels[settings.level],
+            () => {
+              settings.level = (settings.level + 1) % levels.length;
+              home();
+              $("nav").lastChild.focus();
+            },
+          ],
+        ]
+      : []),
     ...(skating ? [["Modes", chooseRun]] : []),
     ...(game === "rally"
       ? [
@@ -508,7 +564,15 @@ function setup(racing = false) {
   });
   resources.forEach((r) => r.dispose());
   scene = new T.Scene();
-  step = (rooftop ? court : skating && run !== "park" ? sunset : course)({
+  step = (
+    rooftop
+      ? court
+      : cycling
+        ? rush
+        : skating && run !== "park"
+          ? sunset
+          : course
+  )({
     bar,
     scene,
     starters,
@@ -536,7 +600,7 @@ function start(n) {
     !fresh ||
     (game === "rally" && step.race.mode !== selectedMode)
   ) {
-    if (game === "rally" || skating) {
+    if (game === "rally" || skating || cycling) {
       held.clear();
       inputs.forEach((input) => Object.assign(input, blank()));
     }
@@ -566,7 +630,7 @@ function onInput(i, event, d = {}) {
     p.y = d.y;
     return;
   }
-  if ((game === "rally" || skating) && state === "pause") {
+  if ((game === "rally" || skating || cycling) && state === "pause") {
     if (event === "buttonUp" && d.button === "a") p.a = false;
     if (event === "move") {
       p.x = d.x;
@@ -574,7 +638,7 @@ function onInput(i, event, d = {}) {
     }
   }
   if (state !== "play") {
-    if ((game === "rally" || skating) && event === "move") {
+    if ((game === "rally" || skating || cycling) && event === "move") {
       const axis = Math.abs(d.y) > Math.abs(d.x) ? d.y : d.x;
       if (!navigating && Math.abs(axis) > 0.55) {
         const buttons = Array.from(panel.querySelectorAll("button"));
@@ -593,7 +657,7 @@ function onInput(i, event, d = {}) {
       else if (game === "rally" && state === "title" && d.button === "x")
         garage();
       else if (
-        (game === "rally" || skating) &&
+        (game === "rally" || skating || cycling) &&
         d.button === "a" &&
         panel.contains(document.activeElement)
       )
@@ -672,7 +736,11 @@ function keyboard(e) {
     e.preventDefault();
     onInput(idx >= 4 && idx < 8 ? 1 : 0, down ? "buttonDown" : "buttonUp", {
       button:
-        skating && run !== "park" && k === "Space" ? "x" : "abxy"[idx % 4],
+        cycling && k === "Space"
+          ? "b"
+          : skating && run !== "park" && k === "Space"
+            ? "x"
+            : "abxy"[idx % 4],
     });
     return;
   }
@@ -775,10 +843,13 @@ function boot() {
 
   requestAnimationFrame(render);
 }
-if (skating) {
-  $("h1").textContent = "Sunset Lines";
-  $("p").textContent = "Loading the coast…";
-  loadSunsetModels()
+if (skating || cycling) {
+  $("h1").textContent = name;
+  $("p").textContent = cycling ? "Loading the pass…" : "Loading the coast…";
+  (cycling
+    ? Promise.all([loadRushBike(), loadLandscape(), loadTrail()])
+    : loadSunsetModels()
+  )
     .then(boot)
     .catch((error) => {
       console.error(error);
